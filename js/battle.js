@@ -2175,13 +2175,16 @@ class Battle {
           break;
         }
       }
-      if (!hit && p.wrap > 0 && (p.x < -10 || p.x > this.w + 10 || p.y < -10 || p.y > this.h + 10)) {
+      if (!hit && p.wrap > 0 && (p.bx < -10 || p.bx > this.w + 10 || p.by < -10 || p.by > this.h + 10)) {
         // ทะลุมิติ: โผล่อีกฝั่งของสนามแล้วบินต่อทิศเดิม (รีเซ็ตรายชื่อที่โดนไปแล้ว)
-        this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, p.x)), y: Math.max(0, Math.min(this.h, p.y)), color: p.color });
-        if (p.x < -10) p.x = this.w + 5; else if (p.x > this.w + 10) p.x = -5;
-        if (p.y < -10) p.y = this.h + 5; else if (p.y > this.h + 10) p.y = -5;
+        // ตำแหน่งจริงคำนวณจากฐาน bx,by ทุกเฟรม ต้องย้ายที่ฐาน ไม่งั้นเฟรมถัดไปจะกลับไปนอกสนามแล้วถูกลบทิ้ง
+        const out = { x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)) };
+        this.events.push({ type: "rift", x: out.x, y: out.y, color: p.color });
+        if (p.bx < -10) p.bx = this.w - 2; else if (p.bx > this.w + 10) p.bx = 2;
+        if (p.by < -10) p.by = this.h - 2; else if (p.by > this.h + 10) p.by = 2;
+        p.x = p.bx; p.y = p.by;
         p.wrap--; p.hits = [];
-        this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, p.x)), y: Math.max(0, Math.min(this.h, p.y)), color: p.color });
+        this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)), color: p.color });
       } else if (!hit && (p.x < -30 || p.x > this.w + 30 || p.y < -30 || p.y > this.h + 30)) p.dead = true;
     }
     // กระสุนของคนละฝ่ายชนกัน -> แตกทั้งคู่

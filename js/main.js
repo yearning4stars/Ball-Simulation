@@ -147,7 +147,7 @@ function waveCharKey() {
   // ธีมประจำตัวละครของผู้เล่นที่ยังรอด (เลือกตัวที่เลือดเหลือมากที่สุดที่มีธีม)
   if (!battle) return null;
   const heroes = battle.fighters.filter((f) => f.team === 0 && f.hp > 0).sort((x, y) => y.hp / y.maxHp - x.hp / x.maxHp);
-  for (const f of heroes) { const k = "char:" + charKey(f.def); if (sfx.hasMusic(k)) return k; }
+  for (const f of heroes) { const ck = charKey(f.def); for (const k of ["char:" + ck, "char:" + rootOf(ck)]) if (sfx.hasMusic(k)) return k; } // ร่างแยกไม่มีธีมของตัวเองใช้ธีมตัวหลัก
   return null;
 }
 function waveMusicSet(info) {
@@ -195,8 +195,9 @@ function updateMusic(b) {
   const mates = b.fighters.filter((f) => f.team === ms.team && f.hp > 0).sort((x, y) => y.hp / y.maxHp - x.hp / x.maxHp);
   let pick = null;
   for (const f of mates) {
-    const k = "char:" + charKey(f.def);
-    if (sfx.hasMusic(k)) { pick = k; break; }
+    const ck = charKey(f.def);
+    const k = ["char:" + ck, "char:" + rootOf(ck)].find((q) => sfx.hasMusic(q));
+    if (k) { pick = k; break; }
   }
   if (!pick && sfx.hasMusic("advantage")) pick = "advantage";
   if (pick) sfx.musicPlay(pick, 1.2);
@@ -433,13 +434,23 @@ function randomizeAll() {
   playerSels.forEach((_, i) => choose(i, keys[Math.floor(Math.random() * keys.length)]));
 }
 
-// ---------- หน้าต่างเลือกสกิน (เหมือนหน้าต่างเลือกตัวละคร) ----------
+// ---------- ร่างแยก (formOf) ----------
+// ตัวละครที่มี formOf: "<key>" เป็นร่างแยกของตัวนั้น: ไม่โชว์ในหน้าต่างเลือกตัวละครหลัก ต้องเลือกตัวหลักก่อน แล้วเลือกร่างจากหน้าต่าง "ร่าง/สกิน"
+const rootOf = (key) => (CHARACTERS[key] && CHARACTERS[key].formOf && CHARACTERS[CHARACTERS[key].formOf] ? CHARACTERS[key].formOf : key);
+const formsOf = (key) => {
+  const root = rootOf(key);
+  return [root].concat(Object.keys(CHARACTERS).filter((k) => k !== root && rootOf(k) === root));
+};
+const formLabel = (key) => CHARACTERS[key].formName || (rootOf(key) === key ? "ต้นฉบับ" : CHARACTERS[key].name);
+
+// ---------- หน้าต่างเลือกร่างแยกและสกิน (เหมือนหน้าต่างเลือกตัวละคร) ----------
 function openSkinPicker(i) {
   closePicker();
   const sel = playerSels[i];
   if (!sel) return;
   pickerFor = i;
   const key = sel.value, d = CHARACTERS[key];
+  const forms = formsOf(key);
   const ov = document.createElement("div");
   ov.className = "pk-overlay";
   ov.addEventListener("mousedown", (e) => { if (e.target === ov) closePicker(); });
@@ -450,7 +461,7 @@ function openSkinPicker(i) {
   head.className = "pk-head";
   const title = document.createElement("div");
   title.className = "pk-title";
-  title.textContent = "เลือกสกิน — " + d.name + " (" + layout.labels[i] + ")";
+  title.textContent = (forms.length > 1 ? "เลือกร่าง / สกิน — " : "เลือกสกิน — ") + CHARACTERS[rootOf(key)].name + " (" + layout.labels[i] + ")";
   if (layout.colors) title.style.color = layout.colors[i];
   const x = document.createElement("button");
   x.type = "button"; x.className = "secondary"; x.textContent = "✕"; x.title = "ปิด (Esc)";
@@ -458,26 +469,69 @@ function openSkinPicker(i) {
   head.appendChild(title); head.appendChild(x);
   const body = document.createElement("div");
   body.className = "pk-body";
-  const gr = document.createElement("div");
-  gr.className = "pk-grid";
-  for (const id of skinsOf(key)) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "pk-card" + (id === sel.skin ? " cur" : "");
-    card.style.setProperty("--c", d.color);
-    const img = document.createElement("img");
-    img.onerror = () => { img.style.visibility = "hidden"; };
-    img.src = thumbSrc(key, id); img.alt = SKINS[id].name;
-    const nm = document.createElement("div");
-    nm.className = "pk-name"; nm.textContent = SKINS[id].name;
-    const st = document.createElement("div");
-    st.className = "pk-stat"; st.textContent = id === sel.skin ? "กำลังใช้อยู่" : "กดเพื่อใช้สกินนี้";
-    card.appendChild(img); card.appendChild(nm); card.appendChild(st);
-    card.addEventListener("click", () => { setSkin(i, id); closePicker(); });
-    gr.appendChild(card);
+  const section = (label) => {
+    const sec = document.createElement("div");
+    sec.className = "pk-cat";
+    const h = document.createElement("div");
+    h.className = "pk-cat-title";
+    h.textContent = label;
+    const gr = document.createElement("div");
+    gr.className = "pk-grid";
+    sec.appendChild(h); sec.appendChild(gr); body.appendChild(sec);
+    return gr;
+  };
+  if (forms.length > 1) { // ส่วนเลือกร่าง
+    const gr = section("ร่าง (" + forms.length + ")");
+    for (const fk of forms) {
+      const fd = CHARACTERS[fk];
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "pk-card" + (fk === key ? " cur" : "");
+      card.style.setProperty("--c", fd.color);
+      const img = document.createElement("img");
+      img.onerror = () => { img.style.visibility = "hidden"; };
+      img.src = thumbSrc(fk, sel.skin); img.alt = fd.name;
+      const nm = document.createElement("div");
+      nm.className = "pk-name"; nm.textContent = fd.name;
+      const st = document.createElement("div");
+      st.className = "pk-stat"; st.textContent = "ร่าง" + formLabel(fk) + " · HP " + fd.hp + " · เร็ว " + fd.speed;
+      const sks = document.createElement("div");
+      sks.className = "pk-skills";
+      for (const sk of skillsOf(fd)) {
+        const it = document.createElement("div");
+        it.className = "pk-sk";
+        it.textContent = (sk.name || sk.type) + " · " + sk.cooldown + " วิ";
+        sks.appendChild(it);
+      }
+      card.appendChild(img); card.appendChild(nm); card.appendChild(st); card.appendChild(sks);
+      card.addEventListener("click", () => { if (fk !== key) choose(i, fk); openSkinPicker(i); }); // เปลี่ยนร่างแล้วเปิดหน้าต่างใหม่ (สกินเปลี่ยนตามร่าง)
+      gr.appendChild(card);
+    }
   }
-  body.appendChild(gr);
-  box.appendChild(head); box.appendChild(body);
+  const skins = skinsOf(key);
+  if (skins.length > 1 || forms.length < 2) { // ส่วนเลือกสกิน
+    const gr = section(forms.length > 1 ? "สกิน — " + d.name : "สกิน");
+    for (const id of skins) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "pk-card" + (id === sel.skin ? " cur" : "");
+      card.style.setProperty("--c", d.color);
+      const img = document.createElement("img");
+      img.onerror = () => { img.style.visibility = "hidden"; };
+      img.src = thumbSrc(key, id); img.alt = SKINS[id].name;
+      const nm = document.createElement("div");
+      nm.className = "pk-name"; nm.textContent = SKINS[id].name;
+      const st = document.createElement("div");
+      st.className = "pk-stat"; st.textContent = id === sel.skin ? "กำลังใช้อยู่" : "กดเพื่อใช้สกินนี้";
+      card.appendChild(img); card.appendChild(nm); card.appendChild(st);
+      card.addEventListener("click", () => { setSkin(i, id); closePicker(); });
+      gr.appendChild(card);
+    }
+  }
+  const done = document.createElement("button");
+  done.type = "button"; done.className = "secondary"; done.textContent = "เสร็จ"; done.style.marginTop = "8px";
+  done.addEventListener("click", closePicker);
+  box.appendChild(head); box.appendChild(body); box.appendChild(done);
   ov.appendChild(box);
   document.body.appendChild(ov);
   pickerEl = ov;
@@ -488,7 +542,7 @@ function openSkinPicker(i) {
 function openPicker(i) {
   closePicker();
   pickerFor = i;
-  const keys = Object.keys(CHARACTERS);
+  const keys = Object.keys(CHARACTERS).filter((k) => rootOf(k) === k); // ร่างแยกไม่โชว์ที่นี่ (เลือกตัวหลักแล้วเลือกร่างต่อ)
   const ov = document.createElement("div");
   ov.className = "pk-overlay";
   ov.addEventListener("mousedown", (e) => { if (e.target === ov) closePicker(); });
@@ -506,7 +560,7 @@ function openPicker(i) {
   rnd.type = "button";
   rnd.className = "secondary";
   rnd.textContent = "สุ่ม";
-  rnd.addEventListener("click", () => { choose(i, keys[Math.floor(Math.random() * keys.length)]); closePicker(); });
+  rnd.addEventListener("click", () => { const all = Object.keys(CHARACTERS); choose(i, all[Math.floor(Math.random() * all.length)]); closePicker(); });
   const x = document.createElement("button");
   x.type = "button";
   x.className = "secondary";
@@ -517,7 +571,7 @@ function openPicker(i) {
   head.appendChild(rnd);
   head.appendChild(x);
 
-  const cur = playerSels[i].value;
+  const cur = rootOf(playerSels[i].value);
   const makeCard = (k) => {
     const d = CHARACTERS[k];
     const card = document.createElement("button");
@@ -555,7 +609,19 @@ function openPicker(i) {
       tag.textContent = "ผู้เล่น " + others.join(", ");
       card.appendChild(tag);
     }
-    card.addEventListener("click", () => { choose(i, k); closePicker(); });
+    const nf = formsOf(k).length;
+    if (nf > 1) { // มีร่างแยก: ป้ายบอกบนการ์ด
+      const fb = document.createElement("div");
+      fb.className = "pk-tag pk-form";
+      fb.textContent = "มี " + (nf - 1) + " ร่างแยก";
+      card.appendChild(fb);
+    }
+    card.addEventListener("click", () => {
+      const keep = rootOf(playerSels[i].value) === k; // กดตัวเดิมที่ใช้อยู่ = ไม่รีเซ็ตร่างที่เลือกไว้
+      if (!keep) choose(i, k);
+      closePicker();
+      if (nf > 1) openSkinPicker(i); // เลือกตัวที่มีร่างแยกแล้ว เปิดหน้าต่างเลือกร่างต่อเลย
+    });
     return card;
   };
 
@@ -793,7 +859,7 @@ function assembleTeams(slotEls) {
 
 // สร้างช่องเลือกตัวละครตามจำนวนผู้เล่นของโหมด (เก็บค่าที่เลือกไว้เดิมตามลำดับ)
 function rebuildPlayers() {
-  const keys = Object.keys(CHARACTERS);
+  const keys = Object.keys(CHARACTERS).filter((k) => rootOf(k) === k); // ค่าเริ่มต้นไม่หยิบร่างแยก
   const old = playerSels.map((sel) => sel.value);
   const oldSkins = playerSels.map((sel) => sel.skin);
   layout = currentLayout();
@@ -811,7 +877,7 @@ function rebuildPlayers() {
     // select ถูกซ่อนไว้เก็บค่าที่เลือก (โค้ดส่วนอื่นอ่านค่าจากตรงนี้) ผู้เล่นเลือกผ่านปุ่ม/หน้าต่างเลือกตัวละครแทน
     const sel = document.createElement("select");
     sel.hidden = true;
-    for (const k of keys) {
+    for (const k of Object.keys(CHARACTERS)) { // select เก็บค่าของทุกตัวรวมร่างแยก
       const opt = document.createElement("option");
       opt.value = k;
       opt.textContent = CHARACTERS[k].name;
@@ -844,8 +910,13 @@ function rebuildPlayers() {
     skinBtn.title = "เลือกสกินตัวละคร";
     const fillSkins = () => {
       sel.skin = fixSkin(sel.value, sel.skin);
-      skinBtn.textContent = SKINS[sel.skin].name;
-      skinBtn.hidden = skinsOf(sel.value).length < 2;
+      const nForms = formsOf(sel.value).length, nSkins = skinsOf(sel.value).length;
+      const parts = [];
+      if (nForms > 1) parts.push("ร่าง" + formLabel(sel.value));
+      if (nSkins > 1) parts.push(SKINS[sel.skin].name);
+      skinBtn.textContent = parts.join(" · ");
+      skinBtn.title = nForms > 1 ? "เลือกร่างแยกและสกินของตัวละคร" : "เลือกสกินตัวละคร";
+      skinBtn.hidden = nForms < 2 && nSkins < 2;
     };
     fillSkins();
     skinBtn.addEventListener("click", () => { sfx.unlock(); sfx.click(); openSkinPicker(i); });

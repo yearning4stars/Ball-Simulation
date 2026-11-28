@@ -222,6 +222,7 @@ const CHARACTERS = {
   // ภาพ: assets/characters/funx/idle.png, erase.png (ท่าตัดเวลา), rewind.png (ท่าย้อนเวลา)  ส่วนดาบเกมวาดให้เองด้วยโค้ด
   funx: {
     name: "FuNx",
+    formName: "ปกติ", // ชื่อร่างต้นฉบับ (ใช้เมื่อมีร่างแยก formOf: "funx")
     color: "#d6315a",
     hp: 100,
     speed: 180,
@@ -286,6 +287,8 @@ const CHARACTERS = {
   // ภาพ: assets/characters/funxprime/idle.png, throw.png (ท่าปา) — ตอนนี้เป็นภาพชั่วคราวของ FuNx ใส่ภาพจริงทับชื่อเดิมได้เลย
   funxprime: {
     name: "FuNx (Prime)",
+    formOf: "funx", // เป็นร่างแยกของ funx: ไม่โชว์ในหน้าต่างเลือกตัวละครหลัก เลือกได้ผ่านปุ่ม "ร่าง/สกิน" หลังเลือก FuNx
+    formName: "Prime", // ชื่อร่างที่โชว์ในปุ่ม/หน้าต่างเลือกร่าง
     color: "#9b6bff",
     hp: 130,
     speed: 170,
