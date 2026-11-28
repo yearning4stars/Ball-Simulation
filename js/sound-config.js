@@ -30,6 +30,7 @@ const SOUND_CONFIG = {
       redmist: "assets/music/redmist.mp3",
       isagi: "assets/music/isagi.mp3",
       singer: "assets/music/luka.mp3",
+      funxprime: "assets/music/funxprime1.mp3",
       // funx: "assets/music/funx.mp3",
       // florentino: "assets/music/florentino.mp3",
     },
