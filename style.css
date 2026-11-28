@@ -472,3 +472,5 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
   .setup-top { flex-wrap: nowrap; justify-content: space-between; }
   .setup-actions button { padding: 4px 7px; }
 }
+.pk-tag.pk-form { top: auto; bottom: 6px; background: #5a3fa0; color: #efe6ff; }
+.pk-box.pk-box-sm { width: min(560px, 100%); }
