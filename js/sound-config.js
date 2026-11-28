@@ -16,7 +16,7 @@ const SOUND_CONFIG = {
     rewind: "assets/sfx/rewind.mp3",
     slow: "assets/sfx/slow.mp3",
     accel: "assets/sfx/accel.mp3",
-    wave: "assets/sfx/wave.mp3", // คลื่นเสียงของ Warden / Wither
+    singerWave: "assets/sfx/singer-wave.mp3",
     // singerWave: "assets/sfx/singer-wave.mp3", // คลื่นเสียงของ Singer (ไม่ใส่ = ใช้เสียงสังเคราะห์ของ Singer เอง)
     // shoot: "assets/sfx/shoot.mp3",
     // hit: ["assets/sfx/hit1.mp3", "assets/sfx/hit2.mp3"],
