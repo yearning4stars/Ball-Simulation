@@ -1859,7 +1859,10 @@ class Battle {
       t: 0,
       spin: (this.rng() - 0.5) * 0.6,
     });
-    if (sk.warp) f.tridentAway++; // ตรีศูลออกจากมือ: อาวุธหาย + โล่ขึ้น จนกว่าจะวาร์ปกลับ
+    if (sk.warp) {
+      f.tridentAway++; // ตรีศูลออกจากมือ: อาวุธหาย + โล่ขึ้น จนกว่าจะถูกเรียกคืน
+      this.events.push({ type: "tear", x: x + dx * 30, y: y + dy * 30, ang });
+    }
     this.events.push({ type: "muzzle", x, y, sound: sk.sound || "shoot" });
   }
 

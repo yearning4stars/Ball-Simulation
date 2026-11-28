@@ -320,8 +320,8 @@ const CHARACTERS = {
         cooldown: 6,
         initialCooldown: 1.5,
         frame: "throw",
-        duration: 0.6,
-        fireDelay: 0.25,
+        duration: 0.85,
+        fireDelay: 0.5, // ช่วงง้างหอกก่อนปา
         count: 1,
         damage: 14,
         projectileSpeed: 900,

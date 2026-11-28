@@ -1697,9 +1697,18 @@ function handleEvents(events) {
       if (e.kind === "freeze") sfx.erase && sfx.erase();
     } else if (e.type === "shieldBlock") { // โล่ FuNx Prime กันดาเมจ
       for (let i = 0; i < 4; i++) spawnParticles(e.x, e.y, "#e9ddff", 1, 120);
-    } else if (e.type === "rift") { // ตรีศูลแหวกมิติ: วงรอยแยกม่วงที่จุดเข้า/ออก
+    } else if (e.type === "tear") { // ปล่อยตรีศูล: รอยแยกมิติใหญ่เปิดตรงหน้า + คลื่นกระแทก
+      addTear(e.x, e.y, e.ang + Math.PI / 2, 190, 0.6);
+      addTear(e.x + Math.cos(e.ang) * 26, e.y + Math.sin(e.ang) * 26, e.ang + Math.PI / 2 + 0.3, 110, 0.45);
+      addRing(e.x, e.y, 120, 0.5);
+      for (let i = 0; i < 18; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 260);
+      shake = Math.max(shake, 7);
+      screenFlash = Math.max(screenFlash || 0, 0.12);
+    } else if (e.type === "rift") { // รอยแยกมิติที่จุดเข้า/ออก (หอกวาร์ปโผล่ หายเข้ากำแพง ตรีศูลกลับมือ)
+      addTear(e.x, e.y, Math.random() * Math.PI, 100, 0.5);
+      addRing(e.x, e.y, 60, 0.35);
       for (let i = 0; i < 10; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 180);
-      shake = Math.max(shake, 5);
+      shake = Math.max(shake, 4);
     } else if (e.type === "summon") {
       screenFlash = 0.1;
       floaters.push({ x: e.x, y: e.y - 62, text: "เรียก " + e.name + "!", life: 1.0, color: e.color || "#ffd65a", size: 28 });
@@ -2792,18 +2801,104 @@ function drawTeamMark(f, color, num) {
 }
 
 // ---------- Florentino: ลูกดอก ดอกไม้ และเส้นดวล ----------
-// Dimensional Trident ที่ถือหมุนรอบตัว (วาดด้วยโค้ด): ด้ามม่วงเข้ม หัวสามง่ามเรืองแสงม่วง
+// ---------- เอฟเฟกต์แหวกมิติ (รอยแยก): รอยฉีกขาดเรืองแสงสีม่วง/ฟ้าที่เปิดออกแล้วหุบ ----------
+const tears = []; // {x,y,rot,len,t0,life,seed,color}
+function addTear(x, y, rot, len, life, seed) {
+  tears.push({ x, y, rot, len, t0: performance.now(), life: life * 1000, seed: seed || Math.random() * 1000 });
+  if (tears.length > 120) tears.shift();
+}
+function addRing(x, y, r, life) { tears.push({ ring: true, x, y, len: r, t0: performance.now(), life: life * 1000 }); }
+const tearRnd = (seed, i) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+// วาดรอยแยกหนึ่งอัน: open 0..1 = เปิดกว้างแค่ไหน (แกนรอยแยกคือแนวตั้งในพิกัดที่หมุนด้วย rot)
+function drawTearShape(x, y, rot, len, open, seed, alpha) {
+  if (open <= 0.01) return;
+  const n = 11, half = len / 2, maxW = len * 0.13 * open;
+  const L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1), y0 = -half + u * len;
+    const bulge = Math.pow(Math.sin(Math.PI * u), 0.75) * maxW;
+    L.push([-bulge * (0.6 + 0.8 * tearRnd(seed, i)), y0 + (tearRnd(seed, i + 40) - 0.5) * len * 0.05]);
+    R.push([bulge * (0.6 + 0.8 * tearRnd(seed, i + 20)), y0 + (tearRnd(seed, i + 60) - 0.5) * len * 0.05]);
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.globalAlpha = alpha;
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, -half);
+    for (const q of L) ctx.lineTo(q[0], q[1]);
+    ctx.lineTo(0, half);
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+    ctx.closePath();
+  };
+  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, Math.max(8, maxW * 2.2));
+  g.addColorStop(0, "#f2e6ff"); g.addColorStop(0.25, "#7a4dff"); g.addColorStop(0.6, "#1c0745"); g.addColorStop(1, "#05000f");
+  ctx.fillStyle = g;
+  path(); ctx.fill();
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 22;
+  ctx.lineWidth = 4; ctx.strokeStyle = "rgba(150,100,255,0.45)"; path(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.save(); ctx.translate(-2, 0); ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(80,230,255,0.85)"; path(); ctx.stroke(); ctx.restore(); // ขอบเหลื่อมสีฟ้า
+  ctx.save(); ctx.translate(2, 0); ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(255,80,200,0.8)"; path(); ctx.stroke(); ctx.restore(); // ขอบเหลื่อมสีชมพู
+  ctx.lineWidth = 1.2; ctx.strokeStyle = "#fff"; path(); ctx.stroke();
+  // รอยร้าวแตกออกจากปลายทั้งสองข้าง
+  ctx.lineWidth = 1.4; ctx.strokeStyle = "rgba(235,220,255,0.9)";
+  for (const dir of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(0, dir * half);
+    let cx = 0, cy = dir * half;
+    for (let k = 1; k <= 3; k++) { cx += (tearRnd(seed, 80 + k * dir) - 0.5) * len * 0.16; cy += dir * len * 0.07 * open; ctx.lineTo(cx, cy); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawTears() {
+  const now = performance.now();
+  for (let i = tears.length - 1; i >= 0; i--) {
+    const t = tears[i], k = (now - t.t0) / t.life;
+    if (k >= 1) { tears.splice(i, 1); continue; }
+    if (t.ring) { // คลื่นกระแทกวงกลม
+      ctx.save();
+      ctx.globalAlpha = 0.7 * (1 - k);
+      ctx.strokeStyle = "#cdb6ff"; ctx.lineWidth = 3 * (1 - k) + 1;
+      ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(t.x, t.y, t.len * Math.sqrt(k), 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    // เปิดเร็ว (0-30%) ค้างแล้วหุบ
+    const open = k < 0.3 ? k / 0.3 : 1 - Math.pow((k - 0.3) / 0.7, 1.6);
+    drawTearShape(t.x, t.y, t.rot, t.len, open, t.seed, Math.min(1, 1.4 * (1 - k * k)));
+  }
+}
+
+// Dimensional Trident ที่ถือในมือ: ปกติหมุนรอบตัว / ตอนเริ่มปาจะ "ง้าง" ดึงถอยหลังยกขึ้นพร้อมพลังม่วงรวมที่ปลาย
 function drawTrident(f) {
   const wp = f.weapon;
   const s0 = f.r * (wp.startRatio || 0.5);
   const reach = f.r + wp.length;
   const hot = f.weaponCd > (wp.hitCooldown || 0.4) - 0.12;
   const t = performance.now() / 1000;
+  const c = f.cast && f.cast.sk && f.cast.sk.warp ? f.cast : null;
+  let ang = f.weaponAng, pull = 0, k = 0;
+  if (c) { // ง้างหอก: หันไปทางเป้า ถอยหลังเข้าหาตัว ยกปลายขึ้นเล็กน้อย
+    const foe = battle && battle._target ? battle._target(f) : null;
+    const aim = foe ? Math.atan2(foe.y - f.y, foe.x - f.x) : ang;
+    k = Math.min(1, c.t / Math.max(0.05, c.sk.fireDelay || 0.25));
+    const e = k * k * (3 - 2 * k);
+    let d = aim - ang; d = Math.atan2(Math.sin(d), Math.cos(d));
+    ang = ang + d * Math.min(1, e * 2.2) - 0.45 * e * (foe && foe.x < f.x ? -1 : 1);
+    pull = e * 46;
+  }
   ctx.save();
   ctx.translate(f.x, f.y);
-  ctx.rotate(f.weaponAng);
-  ctx.shadowColor = hot ? "#ffffff" : "#9b6bff";
-  ctx.shadowBlur = hot ? 20 : 10;
+  ctx.rotate(ang);
+  ctx.translate(-pull, 0);
+  ctx.shadowColor = hot || c ? "#ffffff" : "#9b6bff";
+  ctx.shadowBlur = hot ? 20 : 10 + 16 * k;
   ctx.strokeStyle = "#2b1b4d"; ctx.lineWidth = 6; ctx.lineCap = "round"; // ด้าม
   ctx.beginPath(); ctx.moveTo(s0 - 6, 0); ctx.lineTo(reach - 18, 0); ctx.stroke();
   ctx.strokeStyle = "#b99cff"; ctx.lineWidth = 2.5;
@@ -2816,19 +2911,34 @@ function drawTrident(f) {
   }
   ctx.shadowBlur = 0;
   ctx.fillStyle = "rgba(190,150,255," + (0.35 + 0.25 * Math.sin(t * 8)).toFixed(2) + ")"; // รอยแยกมิติที่ปลาย
-  ctx.beginPath(); ctx.arc(reach + 10, 0, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(reach + 10, 0, 5 + 10 * k, 0, Math.PI * 2); ctx.fill();
+  if (c) { // พลังรวมที่ปลายหอก: วงแสงหมุน + ประกายถูกดูดเข้า
+    ctx.globalAlpha = 0.4 + 0.6 * k;
+    ctx.strokeStyle = "#e9ddff"; ctx.lineWidth = 2.5; ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 18;
+    for (let j = 0; j < 3; j++) { const a = t * 9 + (j * Math.PI * 2) / 3; ctx.beginPath(); ctx.arc(reach + 10, 0, 16 + 10 * (1 - k), a, a + 1.2); ctx.stroke(); }
+    ctx.fillStyle = "#fff";
+    for (let j = 0; j < 6; j++) {
+      const ph = (t * 3 + j / 6) % 1, ra = (1 - ph) * 40 * (1.2 - 0.5 * k), a2 = j * 1.047 + t * 2;
+      ctx.globalAlpha = 0.8 * ph; ctx.fillRect(reach + 10 + Math.cos(a2) * ra - 1.5, Math.sin(a2) * ra - 1.5, 3, 3);
+    }
+  }
   ctx.restore();
 }
 
-// ตรีศูลที่ถูกปา: บินพร้อมรอยแยกมิติเป็นหาง
+// ตรีศูลที่ถูกปา: ขนาดเท่ากับตอนถือ (ยาว ~130px) บินพร้อมรอยแยกมิติเป็นหาง และทิ้งรอยฉีกเป็นระยะตามทาง
 function drawTridentProj(p) {
   const a = Math.atan2(p.dy, p.dx);
   const t = performance.now() / 1000;
+  if (!p._tx || Math.hypot(p.x - p._tx, p.y - p._ty) > 80) { // ทิ้งรอยฉีกเล็กๆ ขวางทางบิน
+    if (p._tx !== undefined) addTear(p.x, p.y, a + Math.PI / 2, 46, 0.35);
+    p._tx = p.x; p._ty = p.y;
+  }
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(a);
-  for (let k = 0; k < 6; k++) { // หางมิติเรืองแสง
-    ctx.globalAlpha = 0.5 * (1 - k / 6);
+  ctx.scale(1.9, 1.9);
+  for (let k = 0; k < 7; k++) { // หางมิติเรืองแสง
+    ctx.globalAlpha = 0.5 * (1 - k / 7);
     ctx.fillStyle = k % 2 ? "#7a4dff" : "#d9c7ff";
     ctx.beginPath(); ctx.ellipse(-24 - k * 14, 0, 14 - k, 5 + Math.sin(t * 20 + k) * 2, 0, 0, Math.PI * 2); ctx.fill();
   }
@@ -2856,21 +2966,21 @@ function drawTridentShield(f) {
   ctx.restore();
 }
 
-// หอกวาร์ป: ช่วงเตรียมเป็นเงาโปร่งกับวงรอยแยก ช่วงพุ่ง/กลับวาดเป็นหอกเต็มทิศตามมุม
+// หอกวาร์ป: ช่วงเตรียมมีรอยแยกมิติเปิดออกแล้วหอกค่อยโผล่ออกมาจากรอยแยก ช่วงพุ่งมีหาง ช่วงหายเข้ากำแพงจะมีรอยแยกเปิดที่ขอบ
 function drawWarpSpear(s) {
   const tele = s.phase === "tele";
+  const wait = s.phase === "wait";
   const t = performance.now() / 1000;
+  const T = s.warp ? s.warp.tele : 0.3;
+  const k = tele ? Math.min(1, s.t / T) : 1;
+  if (tele) drawTearShape(s.x, s.y, s.ang + Math.PI / 2, 120, Math.min(1, k * 1.6), (s.x * 7.3 + s.y * 3.1) | 0, 0.95); // รอยแยกที่หอกจะโผล่ออกมา
   ctx.save();
   ctx.translate(s.x, s.y);
-  if (tele) {
-    const k = Math.min(1, s.t / (s.warp ? s.warp.tele : 0.3));
-    ctx.globalAlpha = 0.25 + 0.5 * k;
-    ctx.strokeStyle = "#cdb6ff"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(0, 0, 10 + 14 * (1 - k), 22 * (1 - 0.4 * k), s.ang, 0, Math.PI * 2); ctx.stroke(); // วงรอยแยก
-  }
   ctx.rotate(s.ang);
-  if (!tele) for (let k = 1; k <= 4; k++) { ctx.globalAlpha = 0.35 * (1 - k / 5); ctx.fillStyle = "#7a4dff"; ctx.beginPath(); ctx.ellipse(-26 - k * 12, 0, 12 - k, 4, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.globalAlpha = tele ? 0.35 + 0.4 * Math.min(1, s.t / 0.28) : 1;
+  if (tele) ctx.translate(-(1 - k) * 50, 0); // หอกค่อยๆ เลื่อนออกมาจากรอยแยก
+  ctx.scale(2, 2);
+  if (!tele && !wait) for (let j = 1; j <= 5; j++) { ctx.globalAlpha = 0.4 * (1 - j / 6); ctx.fillStyle = j % 2 ? "#7a4dff" : "#d9c7ff"; ctx.beginPath(); ctx.ellipse(-26 - j * 11, 0, 12 - j, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.globalAlpha = tele ? 0.2 + 0.8 * k : 1;
   ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 12;
   ctx.strokeStyle = "#b99cff"; ctx.lineWidth = 3; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(8, 0); ctx.stroke();
@@ -4314,6 +4424,7 @@ function render() {
     }
     for (const gu of battle.guests || []) drawGuest(gu);
     for (const sp of battle.spears || []) drawWarpSpear(sp);
+    drawTears();
     for (const fl of battle.flowers) drawFlower(fl);
     drawBallTrail();
     for (const b of battle.balls) drawBall(b);
