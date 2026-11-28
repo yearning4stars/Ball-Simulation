@@ -6,7 +6,7 @@
 //  อยากลองโดยไม่แก้โค้ด: กดปุ่ม "🎵 ตั้งค่าเสียง" ในเกมแล้วเลือกไฟล์จากเครื่องได้เลย (ไฟล์ที่เลือกในเกมจะ "ทับ" ไฟล์ในนี้)
 //
 //  ชื่อเสียงเอฟเฟกต์ที่ใส่ได้:
-//    click start shoot kick meta dodge hit dash note wave deflect
+//    click start shoot kick meta dodge hit dash note wave singerWave deflect
 //    slash erase rewind accel slow word breakdown ko win draw
 // ============================================================
 const SOUND_CONFIG = {
@@ -16,7 +16,8 @@ const SOUND_CONFIG = {
     rewind: "assets/sfx/rewind.mp3",
     slow: "assets/sfx/slow.mp3",
     accel: "assets/sfx/accel.mp3",
-    wave: "assets/sfx/wave.mp3",
+    wave: "assets/sfx/wave.mp3", // คลื่นเสียงของ Warden / Wither
+    // singerWave: "assets/sfx/singer-wave.mp3", // คลื่นเสียงของ Singer (ไม่ใส่ = ใช้เสียงสังเคราะห์ของ Singer เอง)
     // shoot: "assets/sfx/shoot.mp3",
     // hit: ["assets/sfx/hit1.mp3", "assets/sfx/hit2.mp3"],
     // slash: "assets/sfx/slash.ogg",

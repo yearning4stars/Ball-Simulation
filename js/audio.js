@@ -177,6 +177,16 @@ class SoundFX {
     this._noise(0.45, 0.22, "lowpass", 1800, 150);
   }
 
+  singerWave() { // คลื่นเสียงของ Singer (Luka): คอร์ดร้องก้องแล้วสะบัดขึ้น ต่างจากเสียงกระแทกของตัวละครอื่น
+    if (!this._throttle("singerWave", 150)) return;
+    const base = 392.0; // ซอล: ไล่คอร์ดเมเจอร์ ซอล-ซี-เร
+    [base, base * 1.26, base * 1.5].forEach((f, i) => {
+      this._tone(f * 0.8, f * 1.25, 0.55, "sine", 0.13, i * 0.04);
+      this._tone(f * 2, f * 2.5, 0.35, "triangle", 0.04, i * 0.04);
+    });
+    this._noise(0.4, 0.1, "bandpass", 2400, 6000);
+  }
+
   deflect() { // คลื่นเสียงผลัก/หยุดกระสุนศัตรู
     if (!this._throttle("deflect", 80)) return;
     this._tone(1400, 800, 0.1, "triangle", 0.1);
@@ -419,7 +429,7 @@ class SoundFX {
 // ชื่อเสียงที่ปรับแต่งได้ (ชื่อเมธอด -> คำอธิบายภาษาไทย) ใช้ในหน้า "ตั้งค่าเสียง" และ js/sound-config.js
 const SFX_LABELS = {
   click: "กดปุ่ม", start: "เริ่มสู้", shoot: "ยิงปืน", kick: "เตะบอล", meta: "Meta Vision", dodge: "หลบ",
-  hit: "โดนตี", dash: "พุ่ง", note: "โน้ตดนตรี", wave: "คลื่นเสียง", deflect: "ปัดกระสุน/ผลักกระสุน",
+  hit: "โดนตี", dash: "พุ่ง", note: "โน้ตดนตรี", wave: "คลื่นเสียง", singerWave: "คลื่นเสียง Singer", deflect: "ปัดกระสุน/ผลักกระสุน",
   slash: "ฟันดาบ", erase: "ตัดเวลา", rewind: "ย้อนเวลา", accel: "เร่งเวลา", slow: "ชะลอเวลา",
   word: "คำพูดบั่นทอนใจ", breakdown: "สติแตก", ko: "น็อก", win: "ชนะ", draw: "เสมอ",
 };

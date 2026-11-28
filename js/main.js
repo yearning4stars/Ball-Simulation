@@ -1512,7 +1512,8 @@ function handleEvents(events) {
       spawnParticles(e.x, e.y, e.style === "witherburst" ? "#ffffff" : e.style ? "#2de0d0" : "#ffffff", 14, 260);
       shake = Math.max(shake, e.style === "roar" || e.style === "witherburst" ? 9 : 5);
       if (e.style === "roar" || e.style === "witherburst") screenFlash = Math.max(screenFlash, 0.12);
-      sfx.wave();
+      if (e.sound === "singerWave") sfx.singerWave();
+      else sfx.wave();
     } else if (e.type === "hear") {
       // วอร์เดนได้ยินเสียง: วงคลื่นเสียงจางๆ ที่ต้นเสียง + วงหูฟังรอบตัว
       spawnParticles(e.x, e.y, "#2de0d0", 6, 120);

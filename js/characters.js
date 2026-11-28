@@ -213,7 +213,7 @@ const CHARACTERS = {
         waveRange: 620,
         waveArcDeg: 80,
         knockback: 520,
-        sound: "wave",
+        sound: "singerWave",
       },
     ],
   },
