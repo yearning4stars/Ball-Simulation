@@ -1695,6 +1695,8 @@ function handleEvents(events) {
       screenFlash = 0.18;
       shake = Math.max(shake, e.kind === "freeze" ? 8 : 3);
       if (e.kind === "freeze") sfx.erase && sfx.erase();
+    } else if (e.type === "shieldBlock") { // โล่ FuNx Prime กันดาเมจ
+      for (let i = 0; i < 4; i++) spawnParticles(e.x, e.y, "#e9ddff", 1, 120);
     } else if (e.type === "rift") { // ตรีศูลแหวกมิติ: วงรอยแยกม่วงที่จุดเข้า/ออก
       for (let i = 0; i < 10; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 180);
       shake = Math.max(shake, 5);
@@ -2837,6 +2839,44 @@ function drawTridentProj(p) {
   ctx.fillStyle = "#ece2ff"; ctx.strokeStyle = "#ece2ff"; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(6, -11); ctx.quadraticCurveTo(14, -12, 12, 0); ctx.quadraticCurveTo(14, 12, 6, 11); ctx.stroke();
   for (const y of [-11, 0, 11]) { ctx.beginPath(); ctx.moveTo(6, y - 3); ctx.lineTo(26 + (y === 0 ? 8 : 0), y); ctx.lineTo(6, y + 3); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+
+// โล่ iframe ของ FuNx (Prime) ตอนตรีศูลอยู่นอกมือ: ฟองม่วงหมุนเป็นเกลียว
+function drawTridentShield(f) {
+  const t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 10);
+  ctx.fillStyle = "#9b6bff";
+  ctx.beginPath(); ctx.arc(0, 0, f.r + 12, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.9;
+  ctx.strokeStyle = "#e9ddff"; ctx.lineWidth = 3; ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 14;
+  for (let k = 0; k < 3; k++) { const a = t * 4 + (k * Math.PI * 2) / 3; ctx.beginPath(); ctx.arc(0, 0, f.r + 12, a, a + 1.4); ctx.stroke(); }
+  ctx.restore();
+}
+
+// หอกวาร์ป: ช่วงเตรียมเป็นเงาโปร่งกับวงรอยแยก ช่วงพุ่ง/กลับวาดเป็นหอกเต็มทิศตามมุม
+function drawWarpSpear(s) {
+  const tele = s.phase === "tele";
+  const t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  if (tele) {
+    const k = Math.min(1, s.t / (s.warp ? s.warp.tele : 0.3));
+    ctx.globalAlpha = 0.25 + 0.5 * k;
+    ctx.strokeStyle = "#cdb6ff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 10 + 14 * (1 - k), 22 * (1 - 0.4 * k), s.ang, 0, Math.PI * 2); ctx.stroke(); // วงรอยแยก
+  }
+  ctx.rotate(s.ang);
+  if (!tele) for (let k = 1; k <= 4; k++) { ctx.globalAlpha = 0.35 * (1 - k / 5); ctx.fillStyle = "#7a4dff"; ctx.beginPath(); ctx.ellipse(-26 - k * 12, 0, 12 - k, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.globalAlpha = tele ? 0.35 + 0.4 * Math.min(1, s.t / 0.28) : 1;
+  ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 12;
+  ctx.strokeStyle = "#b99cff"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(8, 0); ctx.stroke();
+  ctx.fillStyle = "#ece2ff"; ctx.strokeStyle = "#ece2ff"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(5, -9); ctx.quadraticCurveTo(12, -10, 10, 0); ctx.quadraticCurveTo(12, 10, 5, 9); ctx.stroke();
+  for (const y of [-9, 0, 9]) { ctx.beginPath(); ctx.moveTo(5, y - 2.5); ctx.lineTo(22 + (y === 0 ? 7 : 0), y); ctx.lineTo(5, y + 2.5); ctx.closePath(); ctx.fill(); }
   ctx.restore();
 }
 
@@ -4217,7 +4257,7 @@ function render() {
       if (f.isEnemy) drawEnemyBar(f);
       ctx.globalAlpha = 1;
       if (f === battle.eraser) ctx.filter = "none";
-      if (f.weapon && !f.disarmed) (f.weapon.type === "compass" ? drawCompass(f) : f.weapon.type === "trident" ? drawTrident(f) : drawKatana(f));
+      if (f.weapon && !f.disarmed && !(f.tridentAway > 0)) (f.weapon.type === "compass" ? drawCompass(f) : f.weapon.type === "trident" ? drawTrident(f) : drawKatana(f));
       if (f.cast && f.cast.sk.type === "timeaccel") drawAccelAura(f);
       if (f.cast && f.cast.sk.type === "squeeze") drawHamster(f);
       if (f.cast && f.cast.sk.type === "metavision") drawMetaAura(f);
@@ -4225,6 +4265,7 @@ function render() {
       if (f.def.armorAt) drawWitherSelf(f);
       if (f.bleedT > 0) drawBleed(f);
       if (f.mind > 4 || f.stun > 0 || battle.isDazed(f)) drawMindAura(f);
+      if (f.tridentAway > 0 && f.def.tridentShield) drawTridentShield(f);
       if (f.freezeT > 0) drawFreezeAura(f);
       if (f.hasteT > 0) drawHasteAura(f);
     });
@@ -4272,6 +4313,7 @@ function render() {
       ctx.globalAlpha = 1;
     }
     for (const gu of battle.guests || []) drawGuest(gu);
+    for (const sp of battle.spears || []) drawWarpSpear(sp);
     for (const fl of battle.flowers) drawFlower(fl);
     drawBallTrail();
     for (const b of battle.balls) drawBall(b);

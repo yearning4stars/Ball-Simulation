@@ -295,6 +295,7 @@ const CHARACTERS = {
     radius: 40,
     toughMax: 0.6, // เลือดหมด = ลดดาเมจที่โดน 60% (เลือดเต็ม 0%)
     toughKnock: 0.8, // เลือดหมด = กระเด็นน้อยลง 80%
+    tridentShield: true, // ปาตรีศูลแล้วอาวุธหายจากมือ มีโล่ iframe จนกว่าตรีศูลและหอกวาร์ปทุกเล่มจะวาร์ปกลับมา
     frames: {
       idle: "assets/characters/funxprime/idle.png",
       throw: "assets/characters/funxprime/throw.png",
@@ -332,6 +333,9 @@ const CHARACTERS = {
         unblockable: true, // ปัดป้อง/ชนกระสุนไม่แตก
         rip: true, // แหวกมิติ: หลบไม่ได้ ไม่โดนเกราะลดดาเมจ
         wrap: 1, // หลุดขอบสนามแล้วทะลุมิติโผล่อีกฝั่ง 1 ครั้ง
+        // ใครโดนตรีศูลที่ปา = ถูกหอกวาร์ปโผล่รอบตัวแบบสุ่มแล้วพุ่งแทง ปล่อยทุก interval วินาทีนาน dur วินาที (ไม่จำกัดเล่ม)
+        // หอกวาร์ปไม่ทำให้เกิดหอกซ้ำ แทงเสร็จวาร์ปกลับหา FuNx
+        warp: { dur: 2.2, interval: 0.1, damage: 4, tele: 0.28, speed: 1400, minDist: 140, maxDist: 320, knockback: 40 },
         hpRush: 2, // เลือดน้อยยิ่งปาถี่ (เลือดหมด = คูลดาวน์เดิน 2 เท่า)
         sound: "shoot",
       },

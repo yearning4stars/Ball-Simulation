@@ -50,6 +50,8 @@ class Battle {
 
     // บอลบนสนาม: สร้างเมื่อมีตัวละครที่มีสกิล ballkick (Isagi)
     this.balls = [];
+    this.spears = []; // หอกวาร์ปของ FuNx (Prime): {owner,target,x,y,phase:"tele"|"strike"|"stuck"|"return",t,ang,dmg,...}
+    this.warpMarks = []; // เป้าที่โดนตรีศูลปาใส่: ถูกหอกวาร์ปพุ่งแทงแบบสุ่มต่อเนื่องจนหมดเวลา {owner,target,t,next,warp}
     this.guests = []; // เพื่อนที่ Solar เรียกมาโจมตี {name, owner, target, x, y, phase, t, g}
     this.flowers = []; // ดอกไม้ของ Florentino (จาก Blossom): เก็บแล้วเติมพลังงานและรีเซ็ต Triple Threat
     // แป้นบาส: สร้างเมื่อมีตัวละครที่มีสกิลที่ตั้ง toHoop (Solar) ตั้งอยู่กลางขอบบนของสนาม
@@ -202,6 +204,7 @@ class Battle {
       slowT: 0, // ถูกชะลอความเร็ว (วินาทีที่เหลือ) ตัวคูณอยู่ที่ slowMult
       slowMult: 1,
       boostT: 0, // วิ่งเร็วขึ้น +50% หลัง Shuffle
+      tridentAway: 0, // จำนวนตรีศูล/หอกวาร์ปที่ยังไม่กลับมาหาเจ้าของ (FuNx Prime): >0 = ไม่มีอาวุธในมือ + มีโล่กันดาเมจ (iframe) ถ้า def.tridentShield
       freezeT: 0, // เวลาหยุด (วินาทีที่เหลือ): ขยับ/ใช้สกิล/คูลดาวน์เดินไม่ได้ (FuNx ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
       hasteT: 0, // ถูกเร่งเวลา (วินาทีที่เหลือ) เร็วขึ้น hasteRate เท่า (Johan ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
       hasteRate: 1,
@@ -363,13 +366,14 @@ class Battle {
       }
     }
     for (const f of this.fighters) {
-      if (f.hp > 0 && f.weapon && !f.disarmed && !(f.freezeT > 0)) this._updateWeapon(f, this._target(f), f.tdt);
+      if (f.hp > 0 && f.weapon && !f.disarmed && !(f.tridentAway > 0) && !(f.freezeT > 0)) this._updateWeapon(f, this._target(f), f.tdt);
     }
     this._updateProjectiles(dt);
     this._updateLooseBalls(dt);
     this._updateBalls(dt);
     this._updateFlowers(dt);
     this._updateGuests(dt);
+    this._updateSpears(dt);
     this._updateWaves(dt);
     this._updateHamsters(dt);
     // ตัดเวลาอาจจบกลางก้าวนี้ (cast ถูกเคลียร์) ให้สถานะที่ตัววาดอ่านตรงกับความจริงเสมอ
@@ -614,6 +618,7 @@ class Battle {
       // Lunge (โจมตีปกติ) ใช้ได้เมื่อพร้อม และไม่ใช้ระหว่างวงจรรำ (ยังมีดอกไม้ให้เก็บ หรือ Triple Threat พร้อมแทง)
       if (s2.requires === "lunge" && (!f.lunge || this.flowers.some((fl) => fl.owner === f) || this._stabReady(f, enemy))) continue;
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
+      if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
       if (s2.type === "summon" && !this._summonChoices(f, s2).length) continue; // ไม่มีเพื่อนให้เรียก (ต้องสู้กับคนนั้นอยู่)
       if (s2.requires === "ego" && !f.ego) continue; // ท่าของ E.G.O. ใช้ได้หลังปรากฏเท่านั้น
       if (s2.energyCost && f.energy < s2.energyCost) continue; // พลังงานไม่พอ
@@ -1444,7 +1449,7 @@ class Battle {
   }
 
   _weaponClash(a, b) {
-    if (!a.weapon || !b.weapon || a.disarmed || b.disarmed) return;
+    if (!a.weapon || !b.weapon || a.disarmed || b.disarmed || a.tridentAway > 0 || b.tridentAway > 0) return;
     if (a === this.eraser || b === this.eraser) return; // คนที่อยู่นอกความจริง อาวุธทะลุผ่านหมด
     if (a.clashCd > 0 || b.clashCd > 0 || a.hp <= 0 || b.hp <= 0) return;
     let hit = null;
@@ -1831,6 +1836,7 @@ class Battle {
       mindDamage: sk.threeRange ? (hoopShot || !three ? sk.mindNear || 0 : sk.mindDamage) : sk.mindDamage || 0, // บั่นทอน (ลูกที่ไปโดนหน้าศัตรูระหว่างทาง = เบา)สติ/ความมั่นใจเท่าไรเมื่อโดน
       unblockable: !!sk.unblockable, // ปัดไม่ได้เลย: ดาบ/คลื่น/กระสุนอื่นไม่มีผล (Blossom)
       indestructible: !!sk.indestructible || !!sk.unblockable, // ปัดทิ้ง/ชนแล้วไม่แตก
+      warp: sk.warp || null, // ตรีศูลที่ปา: โดนใครแล้วเรียกหอกวาร์ปมาแทงคนนั้น พอสิ้นสุดแล้ววาร์ปกลับมาหาเจ้าของ
       rip: !!sk.rip, // แหวกมิติ: หลบ (Meta Vision) ไม่ได้ และไม่โดนเกราะลดดาเมจ (Dimensional Trident ของ FuNx Prime)
       wrap: sk.wrap || 0, // หลุดขอบสนามแล้วทะลุมิติโผล่อีกฝั่ง (กี่ครั้ง) โดนซ้ำตัวเดิมได้อีก
       pierce: !!sk.pierce, // ทะลุเป้า: โดนแล้วบินต่อ โดนศัตรูแต่ละตัวได้ครั้งเดียวต่อลูก (โน้ต/คำพูดของ Luka)
@@ -1853,6 +1859,7 @@ class Battle {
       t: 0,
       spin: (this.rng() - 0.5) * 0.6,
     });
+    if (sk.warp) f.tridentAway++; // ตรีศูลออกจากมือ: อาวุธหาย + โล่ขึ้น จนกว่าจะวาร์ปกลับ
     this.events.push({ type: "muzzle", x, y, sound: sk.sound || "shoot" });
   }
 
@@ -2106,6 +2113,65 @@ class Battle {
   }
 
   // ---------- กระสุน / โน้ต ----------
+  // ---------- หอกวาร์ป (FuNx Prime) ----------
+  // เป้าที่โดนตรีศูลปาใส่ จะถูกหอกวาร์ปโผล่รอบตัวแบบสุ่มแล้วพุ่งแทง ไม่จำกัดจำนวนหอก (ปล่อยต่อเนื่องจนหมด warp.dur)
+  // หอกวาร์ปแทงแล้วไม่ทำให้เกิดหอกวาร์ปซ้ำ (ไม่ต่อโซ่) แทงเสร็จวาร์ปกลับหาเจ้าของ ครบทุกเล่มแล้วอาวุธกลับมือและโล่หาย
+  _warpMark(owner, target, w) {
+    const ex = this.warpMarks.find((m) => m.owner === owner && m.target === target);
+    if (ex) { ex.t = 0; ex.next = 0; return; } // โดนซ้ำ: ต่อเวลา ไม่ซ้อนเป็นสองชุด
+    this.warpMarks.push({ owner, target, t: 0, next: 0, warp: w });
+  }
+
+  _updateSpears(dt) {
+    for (const m of this.warpMarks) {
+      m.t += dt;
+      if (m.owner.hp <= 0 || m.target.hp <= 0) { m.t = Infinity; continue; }
+      while (m.next <= m.t && m.t <= m.warp.dur) {
+        const a = this.rng() * Math.PI * 2;
+        const d = m.warp.minDist + this.rng() * (m.warp.maxDist - m.warp.minDist);
+        const x = Math.max(20, Math.min(this.w - 20, m.target.x + Math.cos(a) * d));
+        const y = Math.max(20, Math.min(this.h - 20, m.target.y + Math.sin(a) * d));
+        m.owner.tridentAway++;
+        this.spears.push({ owner: m.owner, target: m.target, x, y, phase: "tele", t: 0, ang: Math.atan2(m.target.y - y, m.target.x - x), warp: m.warp });
+        this.events.push({ type: "rift", x, y, color: m.owner.def.color });
+        m.next += m.warp.interval;
+      }
+    }
+    this.warpMarks = this.warpMarks.filter((m) => m.t <= m.warp.dur);
+    for (const s of this.spears) {
+      s.t += dt;
+      const o = s.owner;
+      if (o.hp <= 0) { s.phase = "gone"; continue; }
+      if (s.phase === "tele" || s.phase === "strike" || s.phase === "stuck") {
+        const t = s.target;
+        if (t.hp <= 0 || t === this.eraser) { s.phase = "return"; s.t = 0; }
+        else if (s.phase === "tele") {
+          s.ang = Math.atan2(t.y - s.y, t.x - s.x);
+          if (s.t >= s.warp.tele) { s.phase = "strike"; s.t = 0; }
+        } else if (s.phase === "strike") {
+          const dx = t.x - s.x, dy = t.y - s.y, dist = Math.hypot(dx, dy) || 1;
+          s.ang = Math.atan2(dy, dx);
+          const step = s.warp.speed * dt;
+          if (dist <= t.r + 12 || dist <= step) {
+            this._damage(t, this._out(o, s.warp.damage), t.x - (dx / dist) * t.r, t.y - (dy / dist) * t.r, true);
+            this._knock(t, dx, dy, s.warp.knockback || 0);
+            this.events.push({ type: "slash", x: t.x, y: t.y, ang: s.ang });
+            s.phase = "stuck"; s.t = 0;
+          } else { s.x += (dx / dist) * step; s.y += (dy / dist) * step; }
+          if (s.t > 1.2) { s.phase = "return"; s.t = 0; }
+        } else if (s.t >= 0.12) { s.phase = "return"; s.t = 0; } // แทงแล้วค้างแวบเดียว ก่อนวาร์ปกลับ
+      } else if (s.phase === "return") {
+        const dx = o.x - s.x, dy = o.y - s.y, dist = Math.hypot(dx, dy) || 1;
+        s.ang = Math.atan2(dy, dx);
+        const step = 1700 * dt;
+        if (dist <= o.r + 6 || dist <= step) { s.phase = "gone"; this.events.push({ type: "rift", x: o.x, y: o.y, color: o.def.color }); }
+        else { s.x += (dx / dist) * step; s.y += (dy / dist) * step; }
+      }
+    }
+    for (const s of this.spears) if (s.phase === "gone") s.owner.tridentAway = Math.max(0, s.owner.tridentAway - 1);
+    this.spears = this.spears.filter((s) => s.phase !== "gone");
+  }
+
   _updateProjectiles(dt) {
     for (const p of this.projectiles) {
       const ps = this._timeScale(p.x, p.y, p.owner); // อยู่ในวงชะลอเวลาของ Johan -> ช้าลง
@@ -2169,6 +2235,7 @@ class Battle {
           if (p.flowers) this._spawnFlowers(p.owner, target, p.flowers, p.flowerDist);
           if (p.energyRefill) p.owner.energy = p.owner.def.energyMax || p.owner.energy; // ปาโดนแล้วพร้อมแทงต่อทันที
           p.owner.combatT = 0;
+          if (p.warp) this._warpMark(p.owner, target, p.warp); // โดนตรีศูลแล้ว = ถูกหอกวาร์ปพุ่งแทงแบบสุ่ม
           if (p.pierce) { p.hits.push(target); continue; } // ทะลุไปโดนตัวถัดไปได้
           p.dead = true;
           hit = true;
@@ -2204,6 +2271,15 @@ class Battle {
           this.events.push({ type: "deflect", x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, effect: "clash" });
           break;
         }
+      }
+    }
+    for (const p of this.projectiles) { // ตรีศูลที่ปาไปสุดทางแล้ว: วาร์ปกลับมาหาเจ้าของ
+      if (p.dead && p.warp && !p.homed) {
+        p.homed = true;
+        const o = p.owner;
+        if (o.hp > 0) this.spears.push({ owner: o, target: null, x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)), phase: "return", t: 0, ang: Math.atan2(o.y - p.by, o.x - p.bx), main: true });
+        else o.tridentAway = Math.max(0, o.tridentAway - 1);
+        this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)), color: p.color });
       }
     }
     this.projectiles = this.projectiles.filter((p) => !p.dead);
@@ -2424,6 +2500,11 @@ class Battle {
   }
 
   _damage(f, amount, x, y, melee, noEvent) {
+    // โล่ของ FuNx (Prime): ตรีศูล/หอกวาร์ปยังอยู่นอกมือ = iframe ไม่โดนอะไรเลย
+    if (f.tridentAway > 0 && f.def.tridentShield) {
+      if (!noEvent) this.events.push({ type: "shieldBlock", x: f.x, y: f.y });
+      return;
+    }
     // Gentleman's Duel: ระหว่างดวล ดาเมจระยะใกล้ (แทง/ฟัน/พุ่งชน) ที่โดน Florentino ลดลง 50%
     if (melee && f.duel) amount *= 1 - (f.duel.resist || 0);
     // ป้องกันตัว (def.evade / def.block): ทำได้ตอนไม่ได้ใช้สกิล และไม่ใช้กับเลือดไหล
