@@ -1620,6 +1620,10 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 56, text: "สตัน!", life: 0.8, color: "#ffe27a", size: 26 });
     } else if (e.type === "triple") {
       floaters.push({ x: e.x, y: e.y - 62, text: "Triple Threat!", life: 1.0, color: "#ffd65a", size: 28 });
+    } else if (e.type === "teamSkill") { // Solar เรียกเพื่อนร่วมทีม: หยุดเวลา / เร่งเวลา / ฮีลทั้งทีม
+      screenFlash = 0.18;
+      shake = Math.max(shake, e.kind === "freeze" ? 8 : 3);
+      if (e.kind === "freeze") sfx.erase && sfx.erase();
     } else if (e.type === "summon") {
       screenFlash = 0.1;
       floaters.push({ x: e.x, y: e.y - 62, text: "เรียก " + e.name + "!", life: 1.0, color: e.color || "#ffd65a", size: 28 });
@@ -3443,6 +3447,33 @@ function drawWord(p) {
 }
 
 // ---------- ออร่าสติแตก: สัญลักษณ์วนรอบหัว + แสงม่วง ----------
+// เวลาหยุด (FuNx ของ Solar): วงสีแดงเข้มกับเข็มนาฬิกาค้าง
+function drawFreezeAura(f) {
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = "#ff2a55";
+  ctx.beginPath(); ctx.arc(0, 0, f.r + 6, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.9;
+  ctx.strokeStyle = "#ffd6df"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, -f.r - 22, 12, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -f.r - 22); ctx.lineTo(0, -f.r - 30); ctx.moveTo(0, -f.r - 22); ctx.lineTo(7, -f.r - 22); ctx.stroke();
+  ctx.restore();
+}
+
+// ถูกเร่งเวลา (Johan ของ Solar): เส้นความเร็วสีฟ้าเขียววิ่งวนรอบตัว
+function drawHasteAura(f) {
+  const t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.strokeStyle = "#7ff5dc"; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
+  for (let i = 0; i < 3; i++) {
+    const a = t * 8 + (i * Math.PI * 2) / 3;
+    ctx.beginPath(); ctx.arc(0, 0, f.r + 8, a, a + 0.9); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawMindAura(f) {
   const lvl = battle && battle.isDazed(f) ? Math.max(0.5, f.mind / 100) : Math.min(1, f.mind / 100);
   const t = performance.now() / 1000;
@@ -4061,6 +4092,8 @@ function render() {
       if (f.def.armorAt) drawWitherSelf(f);
       if (f.bleedT > 0) drawBleed(f);
       if (f.mind > 4 || f.stun > 0 || battle.isDazed(f)) drawMindAura(f);
+      if (f.freezeT > 0) drawFreezeAura(f);
+      if (f.hasteT > 0) drawHasteAura(f);
     });
     gray(false);
     // ตัวที่ถูกชะลอเวลา: โชว์ป้ายความเร็วเหนือหัว

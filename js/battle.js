@@ -202,6 +202,9 @@ class Battle {
       slowT: 0, // ถูกชะลอความเร็ว (วินาทีที่เหลือ) ตัวคูณอยู่ที่ slowMult
       slowMult: 1,
       boostT: 0, // วิ่งเร็วขึ้น +50% หลัง Shuffle
+      freezeT: 0, // เวลาหยุด (วินาทีที่เหลือ): ขยับ/ใช้สกิล/คูลดาวน์เดินไม่ได้ (FuNx ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
+      hasteT: 0, // ถูกเร่งเวลา (วินาทีที่เหลือ) เร็วขึ้น hasteRate เท่า (Johan ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
+      hasteRate: 1,
       bleedT: 0, // เลือดไหล (วินาทีที่เหลือ) เสียเลือด bleedDps ต่อวินาที (Red Mist)
       bleedDps: 0,
       bleedAcc: 0,
@@ -274,12 +277,18 @@ class Battle {
       let enemy = this._target(f);
       if (this.isDazed(f) && this.phantom) enemy = this.phantom;
       if (f.def.blind) enemy = this._soundTarget(f, enemy); // ตาบอด: เล็ง/เดินเข้าหา "ที่มาของเสียง" แทนตัวศัตรู
+      if (f.freezeT > 0) { // เวลาหยุด: ค้างทุกอย่าง (ยังโดนตีได้)
+        f.freezeT -= dt;
+        f.vx = 0; f.vy = 0; f.knockX = 0; f.knockY = 0; f.tdt = 0;
+        continue;
+      }
       f.facing = enemy.x >= f.x ? 1 : -1;
       f.hitFlash = Math.max(0, f.hitFlash - dt);
       // เวลาที่ตัวนี้ "รู้สึก": ถูกชะลอ (ts) และ/หรือเร่งเอง (rate)
       // cdt = นาฬิกาของสกิลที่กำลังร่าย (ไม่คูณ rate เพราะ duration ของเร่งเวลาเป็นวินาทีจริง)
       const ts = this._timeScale(f.x, f.y, f);
-      const rate = f.cast && f.cast.sk.type === "timeaccel" ? f.cast.sk.rate || 2 : 1;
+      let rate = f.cast && f.cast.sk.type === "timeaccel" ? f.cast.sk.rate || 2 : 1;
+      if (f.hasteT > 0) { f.hasteT -= dt; rate *= f.hasteRate || 2; } // ถูกเร่งเวลา (เพื่อนร่วมทีมของ Solar)
       const fdt = dt * ts * rate;
       const cdt = dt * ts;
       f.tdt = fdt;
@@ -354,7 +363,7 @@ class Battle {
       }
     }
     for (const f of this.fighters) {
-      if (f.hp > 0 && f.weapon && !f.disarmed) this._updateWeapon(f, this._target(f), f.tdt);
+      if (f.hp > 0 && f.weapon && !f.disarmed && !(f.freezeT > 0)) this._updateWeapon(f, this._target(f), f.tdt);
     }
     this._updateProjectiles(dt);
     this._updateLooseBalls(dt);
@@ -735,16 +744,49 @@ class Battle {
 
   // ---------- Solar: เรียกเพื่อน ----------
   // เรียกได้เฉพาะเพื่อนที่ไม่ได้เป็นศัตรูของตัวเอง (ถ้าต้องสู้กับ FuNx อยู่ก็เรียก FuNx ไม่ได้)
+  // เพื่อนร่วมทีมตัวจริงบนสนามที่ชื่อตรงกับเพื่อนที่จะเรียก (ถ้ามี = ใช้สกิลพิเศษของทีมแทนการไปโจมตี)
+  _teamMate(f, g) {
+    return g.team ? this.fighters.find((m) => m !== f && m.team === f.team && m.hp > 0 && m.def.name === g.name) || null : null;
+  }
+
   _summonChoices(f, sk) {
     const foes = this._foes(f);
-    return (sk.guests || []).filter((g) => !foes.some((o) => o.hp > 0 && o.def.name === g.name)
-      && !(g.squeeze && f.hp > f.maxHp * (g.useBelow || 0.85))); // เพื่อนสายฮีล: เลือดยังเกือบเต็มไม่เรียก
+    return (sk.guests || []).filter((g) => {
+      if (this._teamMate(f, g)) { // เพื่อนคนนี้อยู่ทีมเดียวกัน: เรียกได้เสมอ ยกเว้นฮีลตอนทุกคนเลือดเกือบเต็ม
+        if (g.team.kind === "heal") return this.fighters.some((m) => m.team === f.team && m.hp > 0 && m.hp <= m.maxHp * (g.useBelow || 0.85));
+        return foes.some((o) => o.hp > 0); // หยุดเวลา/เร่งเวลา: ต้องมีศัตรูให้สู้
+      }
+      return !foes.some((o) => o.hp > 0 && o.def.name === g.name)
+        && !(g.squeeze && f.hp > f.maxHp * (g.useBelow || 0.85)); // เพื่อนสายฮีล: เลือดยังเกือบเต็มไม่เรียก
+    });
+  }
+
+  // สกิลพิเศษของทีม (เพื่อนที่เรียกเป็นเพื่อนร่วมทีม): หยุดเวลาศัตรู / เร่งเวลาทั้งทีม / ฮีลทั้งทีม
+  _teamSummon(f, g) {
+    const t = g.team;
+    const mates = this.fighters.filter((m) => m.team === f.team && m.hp > 0);
+    const side = f.x > this.w / 2 ? -1 : 1;
+    const gu = { g, name: g.name, owner: f, target: f, x: f.x + side * (f.r + 44), y: f.y, phase: "out", t: 0, facing: -side, acc: 0, tick: 0 };
+    if (t.kind === "freeze") {
+      for (const o of this._foes(f)) if (o.hp > 0) o.freezeT = Math.max(o.freezeT, t.dur);
+      this.guests.push(gu);
+    } else if (t.kind === "haste") {
+      for (const m of mates) { m.hasteT = Math.max(m.hasteT, t.dur); m.hasteRate = t.rate || 2; }
+      this.guests.push(gu);
+    } else if (t.kind === "heal") {
+      gu.phase = "teamsqueeze"; // ตามเจ้าของ บีบแฮมสเตอร์ ฮีลทุกคนในทีมต่อเนื่อง
+      gu.accMap = new Map();
+      this.guests.push(gu);
+    }
+    this.events.push({ type: "summon", x: f.x, y: f.y, name: g.name, say: t.say || g.say, color: g.color });
+    this.events.push({ type: "teamSkill", kind: t.kind, x: f.x, y: f.y, color: g.color });
   }
 
   _summon(f, enemy, sk) {
     const list = this._summonChoices(f, sk);
     if (!list.length) { f.cds[f.cast.i] = 1; return; }
     const g = list[Math.floor(this.rng() * list.length)];
+    if (this._teamMate(f, g)) { this._teamSummon(f, g); return; }
     // เป้าหมายต้องเป็นตัวจริง (ตอน FuNx ตัดเวลา ศัตรูเล็งไปที่ภาพลวง ไม่ใช่ตัวจริง)
     if (!enemy.def) enemy = this._foes(f).find((g2) => g2.hp > 0) || enemy;
     // เพื่อนโผล่จากขอบสนามฝั่งไกลจากศัตรู แล้วพุ่งเข้าหา
@@ -766,6 +808,26 @@ class Battle {
       gu.t += dt;
       if (gu.owner.hp <= 0) { gu.phase = "dead"; continue; }
       const t = gu.target;
+      if (gu.phase === "teamsqueeze") {
+        const o = gu.owner, g = gu.g, side = -gu.facing;
+        gu.x = o.x + side * (o.r + 44); gu.y = o.y;
+        gu.tick += dt;
+        for (const m of this.fighters) {
+          if (m.team !== o.team || m.hp <= 0) continue;
+          const h = Math.min(m.maxHp - m.hp, (g.healPerSec || 0) * dt);
+          m.hp += h;
+          gu.accMap.set(m, (gu.accMap.get(m) || 0) + h);
+        }
+        const done = gu.t >= (g.duration || 2.5);
+        if (gu.tick >= 0.4 || done) {
+          for (const [m, a] of gu.accMap) if (a >= 0.5) this.events.push({ type: "heal", x: m.x, y: m.y, amount: Math.round(a) });
+          gu.accMap.clear();
+          this.events.push({ type: "squeeze", x: gu.x, y: gu.y });
+          gu.tick = 0;
+        }
+        if (done) { gu.phase = "out"; gu.t = 0; }
+        continue;
+      }
       if (gu.phase === "squeeze") {
         // ตามเจ้าของ บีบแฮมสเตอร์ใกล้ๆ: ฟื้นเลือดให้เจ้าของต่อเนื่อง แจ้งเลขฟื้นทุก 0.4 วิ
         const o = gu.owner, g = gu.g, side = -gu.facing;
