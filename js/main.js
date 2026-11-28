@@ -1252,6 +1252,10 @@ function skillDetail(sk) {
   }
   if (sk.knockback) parts.push("ผลัก " + sk.knockback);
   if (sk.bleed) parts.push("เลือดไหล " + sk.bleed + " วิ");
+  if (sk.guard) parts.push("ตั้งการ์ดลดดาเมจ " + Math.round(sk.guard.reduce * 100) + "%");
+  if (sk.strength) parts.push("โดนแล้วได้ Strength +" + sk.strength.add + " ชั้น (ดาเมจ +" + Math.round(sk.strength.pct * 100) + "%/ชั้น สูงสุด " + sk.strength.max + ")");
+  if (sk.strongAt) parts.push("โดนแรง (ดาเมจ ≥ " + sk.strongAt + ") = คูลดาวน์ −" + sk.strongCdCut + " วิ");
+  if (sk.breakOne) parts.push("ทำลายสกิลเดียวของศัตรู (+" + sk.breakOne + " วิ)");
   if (sk.slowDuration) parts.push("ชะลอ " + sk.slowDuration + " วิ");
   if (sk.silence) parts.push("ใบ้สกิล " + sk.silence + " วิ");
   if (["timeerase", "timeaccel", "timeslow", "rewind"].includes(sk.type) && sk.duration) parts.push("นาน " + sk.duration + " วิ");
@@ -1338,6 +1342,23 @@ function refreshInfo() {
       b.addEventListener("click", () => { sfx.unlock(); sfx.click(); labSel = { slot: i, skill: j }; refreshInfo(); if (window.innerWidth <= 1000) setSetupTab("center"); }); // มือถือ: เลือกสกิลแล้วพาไปดูการจำลองเลย
       card.appendChild(b);
     });
+    if (def.passives && def.passives.length) { // พาสซีฟ (แสดงอย่างเดียว ไม่มีการจำลอง)
+      const ps = document.createElement("div");
+      ps.className = "card-sec"; ps.textContent = "พาสซีฟ";
+      card.appendChild(ps);
+      for (const p of def.passives) {
+        const row = document.createElement("div");
+        row.className = "skrow";
+        const top = document.createElement("div");
+        top.className = "sk-top";
+        const nm = document.createElement("span"); nm.textContent = p.name;
+        top.appendChild(nm);
+        const det = document.createElement("div");
+        det.className = "sk-det"; det.textContent = p.desc;
+        row.append(top, det);
+        card.appendChild(row);
+      }
+    }
     cardsEl.appendChild(card);
   });
   startLab();
@@ -1753,6 +1774,12 @@ function handleEvents(events) {
       witherRings.push({ x: e.x, y: e.y, r: e.r || 300, t: 0, life: 0.8, blue: true, big: true });
       witherRings.push({ x: e.x, y: e.y, r: (e.r || 300) * 0.6, t: -0.12, life: 0.7, blue: false, big: true });
       floaters.push({ x: e.x, y: e.y - 80, text: "เกราะ Wither!", life: 1.6, color: "#ffffff", size: 36 });
+    } else if (e.type === "retaliate") {
+      floaters.push({ x: e.x, y: e.y - 60, text: "Retaliate!", life: 0.8, color: "#ff6a7a", size: 26 });
+    } else if (e.type === "strength") {
+      floaters.push({ x: e.x, y: e.y - 56, text: "Strength ×" + e.stacks, life: 0.9, color: "#ffb35a", size: 24 });
+    } else if (e.type === "redMistStack") {
+      floaters.push({ x: e.x, y: e.y - 74, text: "Red Mist ×" + e.stacks, life: 1.1, color: "#ff3b4f", size: 28 });
     } else if (e.type === "cdBreak") {
       floaters.push({ x: e.x, y: e.y - 70, text: "สกิลถูกบั่นทอน!", life: 1.0, color: "#ff9aa6", size: 26 });
     } else if (e.type === "hoop") {

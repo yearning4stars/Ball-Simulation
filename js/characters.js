@@ -685,6 +685,17 @@ const CHARACTERS = {
     radius: 40,
     egoAt: 0.5, // เลือดเหลือครึ่งเดียว = E.G.O. ปรากฏ
     egoMult: 1.75, // E.G.O.: ดาเมจ x1.2
+    // ---- Passive (อ้างอิง Reception ของ Kali ใน Library of Ruina) ----
+    egoFloor: true, // Kali: ก่อน E.G.O. ปรากฏ เลือดไม่ลดต่ำกว่าเส้น egoAt (ตายไม่ได้จนกว่าจะเข้า E.G.O.) พอปรากฏ = ฟื้นสติเต็ม
+    retaliate: { damage: 6, reach: 190, cd: 5, knockback: 140 }, // Retaliate: โดนตีระยะประชิดแล้วสวนด้วยฟันทันที (พัก cd วินาที) ศัตรูไกลกว่า reach = สวนไม่ได้
+    strongest: { speedMult: 1.1 }, // The Strongest: ลูกเต๋าความเร็วต่ำสุดถูกยกเป็นสูงสุด -> เคลื่อนที่เร็วขึ้นเสมอ
+    redMist: { max: 5, pct: 0.08 }, // Red Mist (ตอน E.G.O.): ฆ่าศัตรูได้ +1 ชั้น สูงสุด max ชั้น ชั้นละ +pct ของดาเมจ
+    passives: [
+      { name: "Kali", desc: "ก่อน E.G.O. ปรากฏ เลือดไม่ลดต่ำกว่าครึ่ง (ตายไม่ได้) พอ E.G.O. ปรากฏ ฟื้นสติเต็ม" },
+      { name: "Retaliate", desc: "โดนตีระยะประชิดแล้วสวนกลับด้วยฟันทันที (ดาเมจ 6) พัก 5 วิ" },
+      { name: "The Strongest", desc: "เคลื่อนที่เร็วขึ้นถาวร +10%" },
+      { name: "The Red Mist (E.G.O.)", desc: "ตอน E.G.O. ฆ่าศัตรูได้ +1 ชั้น ดาเมจ +8% ต่อชั้น สูงสุด 5 ชั้น" },
+    ],
     // ภาพตัวละครตามสถานะ/ท่า (autoPose): idle ยืนนิ่ง/ติดสถานะ, move เคลื่อนที่, slash/pierce/blunt ตอนใช้สกิล, block ป้องกัน,
     // evade หลบ, damaged โดนตี ส่วนชุด ego* ใช้แทนเมื่อ E.G.O. ปรากฏ (ถ้าไม่มีไฟล์ของ ego* จะใช้ชุดปกติแทน) egosplit = ท่า Greater Split
     autoPose: true,
@@ -750,6 +761,8 @@ const CHARACTERS = {
         knockback: 110,
         bleed: 4, // เลือดไหล 4 วินาที
         bleedDps: 3,
+        strongAt: 12, // โดนแรง (ดาเมจหลังตัวคูณ >= 12 เช่นตอน E.G.O.) = คูลดาวน์ท่านี้ลด 1.5 วิ
+        strongCdCut: 1.5,
       },
       {
         // Onrush: พุ่งกระชาก ถ้าโดนศัตรูจะใช้ซ้ำได้เกือบทันที
@@ -795,6 +808,61 @@ const CHARACTERS = {
         knockback: 260,
         cdPenalty: 3,
         projectileEffect: "stop",
+      },
+      {
+        // Upstanding Slash: ฟาดทื่อตั้งตรง (Blunt) โดนแรง (ดาเมจถึง strongAt) = คูลดาวน์ท่านี้ลดลง
+        type: "slash",
+        name: "Upstanding Slash (ฟาดตั้งตรง)",
+        cooldown: 3.6,
+        initialCooldown: 1,
+        frame: "blunt",
+        duration: 0.55,
+        fireDelay: 0.22,
+        reach: 130,
+        arcDeg: 70,
+        step: 600,
+        maxRange: 230,
+        damage: 8,
+        knockback: 200,
+        strongAt: 9, // ปกติ 8 ไม่ถึง แต่ตอน E.G.O. (x1.75 = 14) ถึงทุกครั้ง
+        strongCdCut: 1.5,
+      },
+      {
+        // Focus Spirit: ตั้งการ์ดลดดาเมจ 70% ระหว่างง้างท่า แล้วฟาดทื่อ โดนแล้วได้ Strength (ดาเมจ +6%/ชั้น 10 วิ สูงสุด 6 ชั้น)
+        type: "slash",
+        name: "Focus Spirit (ตั้งการ์ด+ฟาด)",
+        cooldown: 8,
+        initialCooldown: 4,
+        frame: "block",
+        strikeFrame: "blunt",
+        duration: 1.0,
+        fireDelay: 0.6,
+        guard: { reduce: 0.7, dur: 0.75 },
+        reach: 120,
+        arcDeg: 80,
+        step: 450,
+        maxRange: 240,
+        damage: 7,
+        knockback: 160,
+        strength: { add: 2, max: 6, pct: 0.06, dur: 10 },
+      },
+      {
+        // Greater Split: Vertical: ฟันตั้งแนวตรงยาว (มุมแคบ) ดาเมจหนัก ทำลาย "สกิลเดียว" แบบสุ่มของศัตรู (คูลดาวน์ +6 วิ)
+        type: "slash",
+        name: "Greater Split: Vertical",
+        cooldown: 11,
+        initialCooldown: 5,
+        frame: "slash",
+        fx: "levelslash",
+        duration: 0.75,
+        fireDelay: 0.32,
+        reach: 300,
+        arcDeg: 36,
+        step: 700,
+        maxRange: 340,
+        damage: 20,
+        knockback: 230,
+        breakOne: 6,
       },
     ],
   },

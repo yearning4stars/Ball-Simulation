@@ -219,6 +219,13 @@ class Battle {
       hurtT: 0, // เพิ่งโดนตี (ใช้เลือกภาพ damaged)
       ego: false, // E.G.O. ปรากฏแล้ว (Red Mist: เลือดต่ำกว่า egoAt ครั้งเดียวต่อแมตช์)
       egoUsed: false,
+      guardT: 0, // กำลังตั้งการ์ดจากสกิล (Focus Spirit): ลดดาเมจ guardReduce
+      guardReduce: 0,
+      strength: 0, // Strength (Focus Spirit): ดาเมจเพิ่มตามจำนวนชั้น ชั่วคราว strengthT วินาที
+      strengthT: 0,
+      strengthPct: 0,
+      retaliateCd: 0, // Retaliate (Red Mist): พักการสวนกลับ 0 = พร้อม
+      redMist: 0, // Red Mist stacks (ฆ่าศัตรูตอน E.G.O. แล้วดาเมจเพิ่ม)
       ccT: 0, // กันสถานะ (สตัน/ใบ้) หลัง Shuffle
       duel: null, // กำลังดวลกับใคร {target, t, mult}
       adStacks: 0, // พลังโจมตีถาวรจากการชนะดวล (สูงสุด 10)
@@ -312,6 +319,9 @@ class Battle {
         }
       } else { f.bleedAcc = 0; f.bleedKind = "blood"; }
       f.blockT = Math.max(0, f.blockT - fdt);
+      f.guardT = Math.max(0, f.guardT - fdt);
+      f.retaliateCd = Math.max(0, f.retaliateCd - fdt);
+      if (f.strengthT > 0) { f.strengthT -= fdt; if (f.strengthT <= 0) f.strength = 0; }
       f.blockCd = Math.max(0, f.blockCd - fdt);
       f.evadeT = Math.max(0, f.evadeT - fdt);
       f.evadeCd = Math.max(0, f.evadeCd - fdt);
@@ -691,6 +701,12 @@ class Battle {
   // ---------- ฟัน (slash): ก้าวเข้าหา แล้วฟันครั้งเดียวเป็นส่วนโค้งหน้าตัว ไม่ใช่คลื่นที่แผ่ออกไป ----------
   // reach = ระยะฟันจากกลางตัว, arcDeg = มุมกว้าง (360 = ฟันรอบตัว), step = ความเร็วก้าวเข้าหา (px/วิ) ก่อนฟัน
   _slashRun(f, enemy, sk, c, dt) {
+    if (sk.guard && !c.guarded) { // Focus Spirit: ตั้งการ์ดระหว่างง้างท่า ลดดาเมจที่โดน
+      c.guarded = true;
+      f.guardT = sk.guard.dur;
+      f.guardReduce = sk.guard.reduce;
+      this.events.push({ type: "block", x: f.x, y: f.y });
+    }
     if (c.fired) return;
     const dx = enemy.x - f.x;
     const dy = enemy.y - f.y;
@@ -718,6 +734,8 @@ class Battle {
     const full = (sk.arcDeg || 100) >= 360;
     const half = ((sk.arcDeg || 100) * Math.PI) / 360;
     this.events.push({ type: "slashFx", x: f.x, y: f.y, ang: c.ang, arc: sk.arcDeg || 100, reach, fx: sk.fx || "slash", color: f.def.color, owner: f });
+    if (sk.strikeFrame) f.frame = sk.strikeFrame; // เปลี่ยนท่าตอนฟันจริง (Focus Spirit: การ์ด -> ฟาดทื่อ)
+    let landed = false;
     for (const t of this._foes(f)) {
       if (t.hp <= 0 || t === this.eraser || this._evaded(c, t)) continue; // ตัดเวลาอยู่ / หลบ (Meta Vision) ไปแล้ว
       const dx = t.x - f.x;
@@ -732,13 +750,19 @@ class Battle {
       }
       const hx = t.x - (dx / dist) * t.r;
       const hy = t.y - (dy / dist) * t.r;
-      this._damage(t, this._out(f, sk.damage * this._dmgMult(f, t)), hx, hy, true);
+      const dealt = sk.damage * this._dmgMult(f, t);
+      this._damage(t, this._out(f, dealt), hx, hy, true);
       this._knock(t, dx, dy, sk.knockback || 0);
       this._applyExtras(t, sk);
       this._duelExtend(f, t);
       f.combatT = 0;
       this.events.push({ type: "slash", x: hx, y: hy, ang: Math.atan2(dy, dx) });
+      landed = true;
+      // โดนแรง (ดาเมจถึง strongAt): คูลดาวน์ของท่านี้ลดลง strongCdCut วินาที (เหมือนต้นฉบับที่ลดคอสต์หน้าเพจ)
+      if (sk.strongAt && sk.strongCdCut && dealt >= sk.strongAt && c.i !== undefined) f.cds[c.i] = Math.max(0, f.cds[c.i] - sk.strongCdCut);
+      if (t.hp <= 0) this._noteKill(f);
     }
+    if (landed && sk.strength) this._gainStrength(f, sk.strength);
     if (sk.projectileEffect === "stop") { // ฟันรอบตัวทำลายกระสุนศัตรูที่อยู่ในระยะ
       for (const p of this.projectiles) {
         if (p.owner.team !== f.team && !p.dead && !p.indestructible && !p.hoop && Math.hypot(p.x - f.x, p.y - f.y) <= reach + p.r) p.dead = true;
@@ -881,7 +905,9 @@ class Battle {
   // ---------- Florentino ----------
   // ตัวคูณดาเมจ: พลังโจมตีถาวรสะสม (+4% ต่อสแต็ก) x โบนัสตอนดวลกับเป้าหมายนั้น
   _dmgMult(f, target) {
-    return (f.ego ? f.def.egoMult || 1 : 1) * (1 + 0.04 * (f.adStacks || 0)) * (f.duel && f.duel.target === target ? f.duel.mult : 1);
+    const strength = f.strengthT > 0 ? 1 + (f.strengthPct || 0) * f.strength : 1; // Strength (Focus Spirit)
+    const redMist = f.def.redMist ? 1 + f.def.redMist.pct * (f.redMist || 0) : 1; // Red Mist stacks
+    return (f.ego ? f.def.egoMult || 1 : 1) * strength * redMist * (1 + 0.04 * (f.adStacks || 0)) * (f.duel && f.duel.target === target ? f.duel.mult : 1);
   }
 
   // ตีคู่ดวลซ้ำ = เพิ่มเวลาดวล (หลอดดวล) ให้รำต่อได้ ไม่เกิน cap
@@ -1901,7 +1927,7 @@ class Battle {
   _move(f, dt) {
     const dashing = f.dashTimer > 0;
     if (dashing) f.dashTimer -= dt;
-    const target = f.def.speed * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * this._moveFatigue(f);
+    const target = f.def.speed * (f.def.strongest ? f.def.strongest.speedMult : 1) * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * this._moveFatigue(f);
     const cur = Math.hypot(f.vx, f.vy) || 1;
     f.vx = (f.vx / cur) * target;
     f.vy = (f.vy / cur) * target;
@@ -1997,6 +2023,7 @@ class Battle {
     if (dsk.maxMult) mult = Math.min(dsk.maxMult, mult);
     if (dsk.killChain) attacker.chainMult = 1;
     this._damage(target, this._out(attacker, dsk.damage * mult), attacker.x + nx * attacker.r, attacker.y + ny * attacker.r, true);
+    if (target.hp <= 0) this._noteKill(attacker);
     if (dsk.killChain && target.hp <= 0) {
       // ฆ่าได้: ครั้งต่อไปดาเมจ x killMult แล้วพุ่งใส่ตัวต่อไปทันที (ไม่รอคูลดาวน์) ทำซ้ำได้ไม่จำกัด
       attacker.chainMult = dsk.killMult || 3;
@@ -2482,6 +2509,47 @@ class Battle {
     }
   }
 
+  // Strength: ฟาดโดนแล้วได้ชั้นพลังเพิ่ม (st.add ต่อครั้ง สูงสุด st.max) นาน st.dur วินาที ชั้นละ st.pct ของดาเมจ
+  _gainStrength(f, st) {
+    f.strength = Math.min(st.max, (f.strength || 0) + st.add);
+    f.strengthT = st.dur;
+    f.strengthPct = st.pct;
+    this.events.push({ type: "strength", x: f.x, y: f.y, stacks: f.strength });
+  }
+
+  // Red Mist stacks (passive ตอน E.G.O.): ฆ่าศัตรูได้ +1 ชั้น (สูงสุด def.redMist.max)
+  _noteKill(f) {
+    const rm = f.def.redMist;
+    if (!rm || !f.ego || (f.redMist || 0) >= rm.max) return;
+    f.redMist = (f.redMist || 0) + 1;
+    this.events.push({ type: "redMistStack", x: f.x, y: f.y, stacks: f.redMist });
+  }
+
+  // Retaliate (passive): โดนตีระยะประชิดแล้วสวนกลับด้วยฟันทันที (ศัตรูต้องอยู่ในระยะ reach) แล้วพัก cd วินาที
+  _retaliate(f) {
+    const rt = f.def.retaliate;
+    let best = null;
+    let bd = Infinity;
+    for (const t of this._foes(f)) {
+      if (t === this.eraser) continue;
+      const d = Math.hypot(t.x - f.x, t.y - f.y) - t.r;
+      if (d < bd) { bd = d; best = t; }
+    }
+    if (!best || bd > rt.reach) return; // ไกลเกิน (โดนกระสุน/ของระยะไกล) = สวนไม่ได้
+    f.retaliateCd = rt.cd;
+    const dx = best.x - f.x;
+    const dy = best.y - f.y;
+    const dist = Math.hypot(dx, dy) || 0.0001;
+    const hx = best.x - (dx / dist) * best.r;
+    const hy = best.y - (dy / dist) * best.r;
+    this.events.push({ type: "slashFx", x: f.x, y: f.y, ang: Math.atan2(dy, dx), arc: 70, reach: rt.reach, fx: "slash", color: f.def.color, owner: f });
+    this.events.push({ type: "retaliate", x: f.x, y: f.y });
+    this._damage(best, this._out(f, rt.damage * this._dmgMult(f, best)), hx, hy, true);
+    this._knock(best, dx, dy, rt.knockback || 0);
+    this.events.push({ type: "slash", x: hx, y: hy, ang: Math.atan2(dy, dx) });
+    if (best.hp <= 0) this._noteKill(f);
+  }
+
   // ผลพ่วงของสกิล: เลือดไหล (bleed/bleedDps) และทำลายสกิลศัตรู (cdPenalty) ใช้ร่วมกันทั้งการพุ่งและคลื่น
   _applyExtras(t, src) {
     if (src.bleed) {
@@ -2492,6 +2560,10 @@ class Battle {
     }
     if (src.cdPenalty) {
       for (let i = 0; i < t.cds.length; i++) t.cds[i] += src.cdPenalty;
+      this.events.push({ type: "cdBreak", x: t.x, y: t.y });
+    }
+    if (src.breakOne && t.cds.length) { // Greater Split: Vertical: ทำลาย "สกิลเดียว" แบบสุ่ม (คูลดาวน์พุ่งเพิ่ม breakOne วินาที)
+      t.cds[Math.floor(this.rng() * t.cds.length)] += src.breakOne;
       this.events.push({ type: "cdBreak", x: t.x, y: t.y });
     }
   }
@@ -2552,10 +2624,13 @@ class Battle {
         this.events.push({ type: "block", x, y });
       }
     }
+    if (!noEvent && f.guardT > 0) amount *= 1 - f.guardReduce; // ตั้งการ์ดจากสกิล (Focus Spirit)
     // อึด (toughMax): ยิ่งเลือดน้อยยิ่งลดดาเมจที่โดน เลือดเต็ม = ไม่ลด -> เลือดหมด = ลด toughMax (เช่น 0.6 = ลด 60%) FuNx (Prime)
     if (f.def.toughMax) amount *= 1 - f.def.toughMax * (1 - Math.max(0, f.hp) / f.maxHp);
     if (!noEvent) f.hurtT = 0.3;
-    f.hp = Math.max(0, f.hp - amount);
+    // Kali (passive egoFloor): ก่อน E.G.O. ปรากฏ เลือดไม่ลดต่ำกว่าเส้น egoAt (ตายไม่ได้ ต้องเข้า E.G.O. ก่อน)
+    const hpFloor = f.def.egoFloor && f.def.egoAt && !f.egoUsed ? Math.min(f.hp, f.maxHp * f.def.egoAt) : 0;
+    f.hp = Math.max(hpFloor, f.hp - amount);
     f.hitFlash = 0.15;
     f.combatT = 0;
     this.events.push({ type: "hit", x, y, amount });
@@ -2568,8 +2643,12 @@ class Battle {
       f.ego = true;
       f.stun = 0;
       f.silence = 0;
+      f.mind = 0; // E.G.O. ปรากฏ = ฟื้นสติ/Stagger เต็ม
+      f.mindHold = 0;
       this.events.push({ type: "ego", x: f.x, y: f.y });
     }
+    // Retaliate: โดนตีจริง (ไม่ใช่เลือดไหล) แล้วสวนกลับ
+    if (!noEvent && amount > 0 && f.def.retaliate && f.retaliateCd <= 0 && f.hp > 0 && f.stun <= 0 && f.freezeT <= 0 && f !== this.eraser) this._retaliate(f);
     if (f.hp <= 0 && !f.dead) {
       // ตายกลางแมตช์ (โหมดหลายคน): หยุดสกิล แล้วให้ตัววาดทำให้แตกกระจาย
       f.dead = true;
