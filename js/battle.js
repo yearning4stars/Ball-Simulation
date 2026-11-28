@@ -50,8 +50,7 @@ class Battle {
 
     // บอลบนสนาม: สร้างเมื่อมีตัวละครที่มีสกิล ballkick (Isagi)
     this.balls = [];
-    this.spears = []; // หอกวาร์ปของ FuNx (Prime): {owner,target,x,y,phase:"tele"|"strike"|"stuck"|"return",t,ang,dmg,...}
-    this.warpMarks = []; // เป้าที่โดนตรีศูลปาใส่: ถูกหอกวาร์ปพุ่งแทงแบบสุ่มต่อเนื่องจนหมดเวลา {owner,target,t,next,warp}
+    this.spears = []; // หอกวาร์ปของ FuNx (Prime): {owner,target,x,y,phase:"tele"|"strike"|"stuck"|"exit"|"wait"|"return",t,ang,dmg,...}
     this.guests = []; // เพื่อนที่ Solar เรียกมาโจมตี {name, owner, target, x, y, phase, t, g}
     this.flowers = []; // ดอกไม้ของ Florentino (จาก Blossom): เก็บแล้วเติมพลังงานและรีเซ็ต Triple Threat
     // แป้นบาส: สร้างเมื่อมีตัวละครที่มีสกิลที่ตั้ง toHoop (Solar) ตั้งอยู่กลางขอบบนของสนาม
@@ -1836,6 +1835,7 @@ class Battle {
       mindDamage: sk.threeRange ? (hoopShot || !three ? sk.mindNear || 0 : sk.mindDamage) : sk.mindDamage || 0, // บั่นทอน (ลูกที่ไปโดนหน้าศัตรูระหว่างทาง = เบา)สติ/ความมั่นใจเท่าไรเมื่อโดน
       unblockable: !!sk.unblockable, // ปัดไม่ได้เลย: ดาบ/คลื่น/กระสุนอื่นไม่มีผล (Blossom)
       indestructible: !!sk.indestructible || !!sk.unblockable, // ปัดทิ้ง/ชนแล้วไม่แตก
+      warpDone: [], // ตัวที่ถูกหอกวาร์ปเรียกมาแล้วในการปาครั้งนี้
       warp: sk.warp || null, // ตรีศูลที่ปา: โดนใครแล้วเรียกหอกวาร์ปมาแทงคนนั้น พอสิ้นสุดแล้ววาร์ปกลับมาหาเจ้าของ
       rip: !!sk.rip, // แหวกมิติ: หลบ (Meta Vision) ไม่ได้ และไม่โดนเกราะลดดาเมจ (Dimensional Trident ของ FuNx Prime)
       wrap: sk.wrap || 0, // หลุดขอบสนามแล้วทะลุมิติโผล่อีกฝั่ง (กี่ครั้ง) โดนซ้ำตัวเดิมได้อีก
@@ -2114,37 +2114,27 @@ class Battle {
 
   // ---------- กระสุน / โน้ต ----------
   // ---------- หอกวาร์ป (FuNx Prime) ----------
-  // เป้าที่โดนตรีศูลปาใส่ จะถูกหอกวาร์ปโผล่รอบตัวแบบสุ่มแล้วพุ่งแทง ไม่จำกัดจำนวนหอก (ปล่อยต่อเนื่องจนหมด warp.dur)
-  // หอกวาร์ปแทงแล้วไม่ทำให้เกิดหอกวาร์ปซ้ำ (ไม่ต่อโซ่) แทงเสร็จวาร์ปกลับหาเจ้าของ ครบทุกเล่มแล้วอาวุธกลับมือและโล่หาย
-  _warpMark(owner, target, w) {
-    const ex = this.warpMarks.find((m) => m.owner === owner && m.target === target);
-    if (ex) { ex.t = 0; ex.next = 0; return; } // โดนซ้ำ: ต่อเวลา ไม่ซ้อนเป็นสองชุด
-    this.warpMarks.push({ owner, target, t: 0, next: 0, warp: w });
+  // ตัวที่โดนตรีศูลที่ปา (ตัวละ 1 เล่มต่อการปา 1 ครั้ง ไม่จำกัดจำนวนตัว) จะถูกหอกวาร์ปโผล่ที่สุ่มรอบตัวแล้วพุ่งแทง
+  // แทงเสร็จหอกวาร์ปพุ่งต่อไปหายเข้ากำแพง (ไม่กลับมา) พอหอกวาร์ปหายหมดทุกเล่ม ตรีศูลจริงถึงจะวาร์ปกลับมาหา FuNx
+  // หอกวาร์ปไม่ทำให้เกิดหอกซ้ำ (ไม่ต่อโซ่)
+  _warpSpawn(owner, target, w) {
+    const a = this.rng() * Math.PI * 2;
+    const d = w.minDist + this.rng() * (w.maxDist - w.minDist);
+    const x = Math.max(20, Math.min(this.w - 20, target.x + Math.cos(a) * d));
+    const y = Math.max(20, Math.min(this.h - 20, target.y + Math.sin(a) * d));
+    owner.tridentAway++;
+    this.spears.push({ owner, target, x, y, phase: "tele", t: 0, ang: Math.atan2(target.y - y, target.x - x), warp: w });
+    this.events.push({ type: "rift", x, y, color: owner.def.color });
   }
 
   _updateSpears(dt) {
-    for (const m of this.warpMarks) {
-      m.t += dt;
-      if (m.owner.hp <= 0 || m.target.hp <= 0) { m.t = Infinity; continue; }
-      while (m.next <= m.t && m.t <= m.warp.dur) {
-        const a = this.rng() * Math.PI * 2;
-        const d = m.warp.minDist + this.rng() * (m.warp.maxDist - m.warp.minDist);
-        const x = Math.max(20, Math.min(this.w - 20, m.target.x + Math.cos(a) * d));
-        const y = Math.max(20, Math.min(this.h - 20, m.target.y + Math.sin(a) * d));
-        m.owner.tridentAway++;
-        this.spears.push({ owner: m.owner, target: m.target, x, y, phase: "tele", t: 0, ang: Math.atan2(m.target.y - y, m.target.x - x), warp: m.warp });
-        this.events.push({ type: "rift", x, y, color: m.owner.def.color });
-        m.next += m.warp.interval;
-      }
-    }
-    this.warpMarks = this.warpMarks.filter((m) => m.t <= m.warp.dur);
     for (const s of this.spears) {
       s.t += dt;
       const o = s.owner;
       if (o.hp <= 0) { s.phase = "gone"; continue; }
       if (s.phase === "tele" || s.phase === "strike" || s.phase === "stuck") {
         const t = s.target;
-        if (t.hp <= 0 || t === this.eraser) { s.phase = "return"; s.t = 0; }
+        if (t.hp <= 0 || t === this.eraser) { s.phase = "exit"; s.t = 0; } // เป้าตายก่อนถึง: พุ่งต่อไปหายเข้ากำแพง
         else if (s.phase === "tele") {
           s.ang = Math.atan2(t.y - s.y, t.x - s.x);
           if (s.t >= s.warp.tele) { s.phase = "strike"; s.t = 0; }
@@ -2158,8 +2148,19 @@ class Battle {
             this.events.push({ type: "slash", x: t.x, y: t.y, ang: s.ang });
             s.phase = "stuck"; s.t = 0;
           } else { s.x += (dx / dist) * step; s.y += (dy / dist) * step; }
-          if (s.t > 1.2) { s.phase = "return"; s.t = 0; }
-        } else if (s.t >= 0.12) { s.phase = "return"; s.t = 0; } // แทงแล้วค้างแวบเดียว ก่อนวาร์ปกลับ
+          if (s.t > 1.2) { s.phase = "exit"; s.t = 0; }
+        } else if (s.t >= 0.12) { s.phase = "exit"; s.t = 0; } // แทงแล้วค้างแวบเดียว ก่อนวาร์ปหายเข้ากำแพง
+      } else if (s.phase === "exit") {
+        // พุ่งตามทิศเดิมจนทะลุขอบสนาม = วาร์ปหายเข้ากำแพง
+        const step = (s.warp ? s.warp.speed : 1400) * dt;
+        s.x += Math.cos(s.ang) * step; s.y += Math.sin(s.ang) * step;
+        if (s.x < 0 || s.x > this.w || s.y < 0 || s.y > this.h || s.t > 2) {
+          this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, s.x)), y: Math.max(0, Math.min(this.h, s.y)), color: o.def.color });
+          s.phase = "gone";
+        }
+      } else if (s.phase === "wait") {
+        // ตรีศูลจริงรอที่สุดทางจนหอกวาร์ปของเจ้าของหายหมด แล้วค่อยวาร์ปกลับ
+        if (!this.spears.some((q) => q !== s && q.owner === o && q.phase !== "gone" && !q.main)) { s.phase = "return"; s.t = 0; }
       } else if (s.phase === "return") {
         const dx = o.x - s.x, dy = o.y - s.y, dist = Math.hypot(dx, dy) || 1;
         s.ang = Math.atan2(dy, dx);
@@ -2235,7 +2236,7 @@ class Battle {
           if (p.flowers) this._spawnFlowers(p.owner, target, p.flowers, p.flowerDist);
           if (p.energyRefill) p.owner.energy = p.owner.def.energyMax || p.owner.energy; // ปาโดนแล้วพร้อมแทงต่อทันที
           p.owner.combatT = 0;
-          if (p.warp) this._warpMark(p.owner, target, p.warp); // โดนตรีศูลแล้ว = ถูกหอกวาร์ปพุ่งแทงแบบสุ่ม
+          if (p.warp && !p.warpDone.includes(target)) { p.warpDone.push(target); this._warpSpawn(p.owner, target, p.warp); } // โดนตรีศูลแล้ว = หอกวาร์ป 1 เล่มพุ่งมาแทง (ตัวละ 1 เล่มต่อการปา 1 ครั้ง)
           if (p.pierce) { p.hits.push(target); continue; } // ทะลุไปโดนตัวถัดไปได้
           p.dead = true;
           hit = true;
@@ -2277,7 +2278,7 @@ class Battle {
       if (p.dead && p.warp && !p.homed) {
         p.homed = true;
         const o = p.owner;
-        if (o.hp > 0) this.spears.push({ owner: o, target: null, x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)), phase: "return", t: 0, ang: Math.atan2(o.y - p.by, o.x - p.bx), main: true });
+        if (o.hp > 0) this.spears.push({ owner: o, target: null, x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)), phase: "wait", t: 0, ang: Math.atan2(o.y - p.by, o.x - p.bx), main: true });
         else o.tridentAway = Math.max(0, o.tridentAway - 1);
         this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)), color: p.color });
       }
