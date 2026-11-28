@@ -1248,7 +1248,7 @@ function skillDetail(sk) {
   if (sk.mindDamage || sk.waveMind) parts.push("สติ −" + (sk.waveMind || sk.mindDamage));
   if (sk.type === "squeeze") {
     parts.push("ฟื้น " + sk.healPerSec + " HP/วิ (ใช้เมื่อเลือด < " + Math.round((sk.useBelow || 0.85) * 100) + "%)");
-    parts.push("โดนดาเมจ = ยกเลิก แฮมสเตอร์หลุดวิ่งหนี ชนศัตรู สติ −" + (sk.hamsterMind || 25));
+    parts.push("โดนดาเมจ = ยกเลิก แฮมสเตอร์หลุดวิ่งหนี ล่อศัตรูให้ไล่ ชนศัตรู สติ −" + (sk.hamsterMind || 25) + " เลือด −" + (sk.hamsterDamage !== undefined ? sk.hamsterDamage : 1));
   }
   if (sk.knockback) parts.push("ผลัก " + sk.knockback);
   if (sk.bleed) parts.push("เลือดไหล " + sk.bleed + " วิ");

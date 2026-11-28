@@ -937,6 +937,7 @@ const CHARACTERS = {
         hamsterLife: 6,
         hamsterSpeed: 300,
         hamsterMind: 25,
+        hamsterDamage: 1, // ดาเมจเลือดเมื่อแฮมสเตอร์ชนศัตรู (แฮมสเตอร์ที่ตกพื้นยังล่อศัตรูให้วิ่งไล่ด้วย)
       },
     ],
   },

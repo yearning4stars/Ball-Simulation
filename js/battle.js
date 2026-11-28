@@ -346,7 +346,7 @@ class Battle {
         f.frame = "idle";
         f.dashTimer = 0;
       } else {
-        if (!f.cast && !this._chaseFlowers(f, enemy, fdt)) this._approach(f, enemy, fdt); // ว่างๆ: วิ่งไปเก็บดอกไม้ของตัวเอง ไม่งั้นเข้าหาศัตรูให้อยู่ในระยะสกิล
+        if (!f.cast && !this._chaseHamster(f, fdt) && !this._chaseFlowers(f, enemy, fdt)) this._approach(f, enemy, fdt); // ว่างๆ: วิ่งไปเก็บดอกไม้ของตัวเอง ไม่งั้นเข้าหาศัตรูให้อยู่ในระยะสกิล
         // ไม่มีศัตรูจริง (เช่นช่วงพักระหว่างคลื่น) _target จะถอยไปเลือกเพื่อน/ตัวเอง: ห้ามเริ่มสกิลใส่เพื่อนเด็ดขาด
         const hasFoe = enemy.team !== f.team && enemy !== f;
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
@@ -2416,12 +2416,29 @@ class Battle {
     const away = foe ? Math.atan2(hy - foe.y, hx - foe.x) : this.rng() * Math.PI * 2;
     this.hamsters.push({
       x: hx, y: hy, ang: away, speed: sk.hamsterSpeed || 300, r: 14, t: 0,
-      life: sk.hamsterLife || 6, mind: sk.hamsterMind || 25, owner: f, cd: {}, vx: 0, flip: 1,
+      life: sk.hamsterLife || 6, mind: sk.hamsterMind || 25, damage: sk.hamsterDamage !== undefined ? sk.hamsterDamage : 1, owner: f, cd: {}, vx: 0, flip: 1,
     });
     f.cast = null;
     f.frame = "idle";
     f.gcd = 0.4;
     this.events.push({ type: "hamsterDrop", x: hx, y: hy });
+  }
+
+  // แฮมสเตอร์ที่หลุดลงพื้นล่อศัตรู: ตอนว่าง (ไม่ได้ร่ายสกิล) ศัตรูจะวิ่งไล่แฮมสเตอร์ตัวที่ใกล้สุดแทนการเข้าหาตัวจริง (ตาบอดไม่โดนล่อ)
+  _chaseHamster(f, dt) {
+    if (f.stun > 0 || f.def.blind || !this.hamsters.length) return false;
+    let best = null;
+    let bd = Infinity;
+    for (const h of this.hamsters) {
+      if (h.owner.team === f.team) continue;
+      const d = Math.hypot(h.x - f.x, h.y - f.y);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (!best) return false;
+    this._steer(f, best, 6 * dt);
+    f.dashTimer = Math.max(f.dashTimer, 0.1);
+    f.dashMult = 1.3;
+    return true;
   }
 
   _updateHamsters(dt) {
@@ -2445,6 +2462,7 @@ class Battle {
         if (d < g.r + h.r) {
           h.cd[gi] = 1.4;
           this._hurtMind(g, h.mind, g.x, g.y); // ชนศัตรู: สติลด
+          if (h.damage > 0) this._damage(g, h.damage, h.x, h.y); // และเสียเลือดนิดหน่อย (ปกติ 1)
           h.ang = Math.atan2(h.y - g.y, h.x - g.x) + (this.rng() - 0.5); // เด้งออก
           this.events.push({ type: "hamsterBump", x: h.x, y: h.y });
         }
