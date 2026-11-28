@@ -396,7 +396,7 @@ let pickerTab = "all";
 // ตัวที่ไม่ตรงหมวดไหนจะไปอยู่หมวด "อื่นๆ" ให้อัตโนมัติ
 const CHAR_CATEGORIES = [
   { id: "general", label: "General", match: ["gunner", "dasher"] },
-  { id: "aoso", label: "Wheel of Aoso", match: ["funx", "johan", "solar", "hatsu"] },
+  { id: "aoso", label: "Wheel of Aoso", match: ["funx", "johan", "solar", "hatsu"] }, // รวม FuNx (Prime),
   { id: "projectmoon", label: "Project Moon", match: ["red mist", "redmist", "the red mist"] },
   { id: "alien", label: "Alien Stage", match: ["luka"] },
   { id: "bluelock", label: "Blue Lock", match: ["isagi"] },
@@ -1624,6 +1624,9 @@ function handleEvents(events) {
       screenFlash = 0.18;
       shake = Math.max(shake, e.kind === "freeze" ? 8 : 3);
       if (e.kind === "freeze") sfx.erase && sfx.erase();
+    } else if (e.type === "rift") { // ตรีศูลแหวกมิติ: วงรอยแยกม่วงที่จุดเข้า/ออก
+      for (let i = 0; i < 10; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 180);
+      shake = Math.max(shake, 5);
     } else if (e.type === "summon") {
       screenFlash = 0.1;
       floaters.push({ x: e.x, y: e.y - 62, text: "เรียก " + e.name + "!", life: 1.0, color: e.color || "#ffd65a", size: 28 });
@@ -2007,6 +2010,15 @@ const BALL_STYLES = {
       c.beginPath(); c.ellipse(r * 0.95, -r * 0.1, r * 0.17, r * 0.3, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = "#fff"; c.font = "700 " + Math.round(r * 0.6) + "px " + FONT; c.textAlign = "center"; c.textBaseline = "middle";
       c.save(); c.scale((o && o.facing) || 1, 1); c.fillText("♪", -r * 0.1 * ((o && o.facing) || 1), r * 0.55); c.restore();
+    },
+  },
+  funxprime: { // FuNx (Prime): ผ้าพันคอม่วง + รอยแยกมิติเหนือหัว
+    front(c, r, t) {
+      c.fillStyle = "#7a4dff";
+      c.fillRect(-r * 0.9, r * 0.38, r * 1.8, r * 0.2);
+      c.beginPath(); c.moveTo(-r * 0.85, r * 0.5); c.lineTo(-r * 1.4, r * 0.4 + Math.sin(t * 9) * r * 0.1); c.lineTo(-r * 1.3, r * 0.65); c.closePath(); c.fill();
+      c.strokeStyle = "#e9ddff"; c.lineWidth = r * 0.06;
+      c.beginPath(); c.moveTo(-r * 0.05, -r * 0.92); c.lineTo(r * 0.08, -r * 0.7); c.lineTo(-r * 0.08, -r * 0.55); c.lineTo(r * 0.05, -r * 0.35); c.stroke();
     },
   },
   funx: {
@@ -2707,6 +2719,56 @@ function drawTeamMark(f, color, num) {
 }
 
 // ---------- Florentino: ลูกดอก ดอกไม้ และเส้นดวล ----------
+// Dimensional Trident ที่ถือหมุนรอบตัว (วาดด้วยโค้ด): ด้ามม่วงเข้ม หัวสามง่ามเรืองแสงม่วง
+function drawTrident(f) {
+  const wp = f.weapon;
+  const s0 = f.r * (wp.startRatio || 0.5);
+  const reach = f.r + wp.length;
+  const hot = f.weaponCd > (wp.hitCooldown || 0.4) - 0.12;
+  const t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(f.weaponAng);
+  ctx.shadowColor = hot ? "#ffffff" : "#9b6bff";
+  ctx.shadowBlur = hot ? 20 : 10;
+  ctx.strokeStyle = "#2b1b4d"; ctx.lineWidth = 6; ctx.lineCap = "round"; // ด้าม
+  ctx.beginPath(); ctx.moveTo(s0 - 6, 0); ctx.lineTo(reach - 18, 0); ctx.stroke();
+  ctx.strokeStyle = "#b99cff"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(s0, 0); ctx.lineTo(reach - 18, 0); ctx.stroke();
+  ctx.fillStyle = "#cdb6ff"; ctx.strokeStyle = "#e9ddff"; ctx.lineWidth = 2; // หัวสามง่าม
+  const bx = reach - 20;
+  ctx.beginPath(); ctx.moveTo(bx, -12); ctx.quadraticCurveTo(bx + 8, -14, bx + 6, 0); ctx.quadraticCurveTo(bx + 8, 14, bx, 12); ctx.stroke();
+  for (const y of [-12, 0, 12]) {
+    ctx.beginPath(); ctx.moveTo(bx, y - 3); ctx.lineTo(reach + 8 + (y === 0 ? 8 : 0), y); ctx.lineTo(bx, y + 3); ctx.closePath(); ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(190,150,255," + (0.35 + 0.25 * Math.sin(t * 8)).toFixed(2) + ")"; // รอยแยกมิติที่ปลาย
+  ctx.beginPath(); ctx.arc(reach + 10, 0, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// ตรีศูลที่ถูกปา: บินพร้อมรอยแยกมิติเป็นหาง
+function drawTridentProj(p) {
+  const a = Math.atan2(p.dy, p.dx);
+  const t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(a);
+  for (let k = 0; k < 6; k++) { // หางมิติเรืองแสง
+    ctx.globalAlpha = 0.5 * (1 - k / 6);
+    ctx.fillStyle = k % 2 ? "#7a4dff" : "#d9c7ff";
+    ctx.beginPath(); ctx.ellipse(-24 - k * 14, 0, 14 - k, 5 + Math.sin(t * 20 + k) * 2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 16;
+  ctx.strokeStyle = "#b99cff"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(10, 0); ctx.stroke();
+  ctx.fillStyle = "#ece2ff"; ctx.strokeStyle = "#ece2ff"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(6, -11); ctx.quadraticCurveTo(14, -12, 12, 0); ctx.quadraticCurveTo(14, 12, 6, 11); ctx.stroke();
+  for (const y of [-11, 0, 11]) { ctx.beginPath(); ctx.moveTo(6, y - 3); ctx.lineTo(26 + (y === 0 ? 8 : 0), y); ctx.lineTo(6, y + 3); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+
 function drawDart(p) {
   const a = Math.atan2(p.dy, p.dx);
   ctx.save();
@@ -4084,7 +4146,7 @@ function render() {
       if (f.isEnemy) drawEnemyBar(f);
       ctx.globalAlpha = 1;
       if (f === battle.eraser) ctx.filter = "none";
-      if (f.weapon && !f.disarmed) (f.weapon.type === "compass" ? drawCompass(f) : drawKatana(f));
+      if (f.weapon && !f.disarmed) (f.weapon.type === "compass" ? drawCompass(f) : f.weapon.type === "trident" ? drawTrident(f) : drawKatana(f));
       if (f.cast && f.cast.sk.type === "timeaccel") drawAccelAura(f);
       if (f.cast && f.cast.sk.type === "squeeze") drawHamster(f);
       if (f.cast && f.cast.sk.type === "metavision") drawMetaAura(f);
@@ -4151,6 +4213,7 @@ function render() {
       if (p.shape === "witherskull") { drawWitherSkull(p); gray(false); continue; }
       if (p.shape === "soccer") { drawSoccer(p); gray(false); continue; }
       if (p.shape === "dart") { drawDart(p); gray(false); continue; }
+      if (p.shape === "trident") { drawTridentProj(p); gray(false); continue; }
       if (p.shape === "basketball") { drawBasketball(p); gray(false); continue; }
       ctx.fillStyle = "#fff6c2";
       ctx.beginPath();

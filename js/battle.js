@@ -1764,6 +1764,7 @@ class Battle {
   // ผลักตัวละครตามทิศ (dx,dy) ตัวที่ถูกแช่แข็งไม่ถูกผลัก (ไม่งั้นแรงจะสะสมแล้วกระเด็นตอนเวลากลับมา)
   _knock(t, dx, dy, power) {
     if (!power) return;
+    if (t.def && t.def.toughKnock) power *= 1 - t.def.toughKnock * (1 - Math.max(0, t.hp) / t.maxHp); // อึด: เลือดน้อยยิ่งกระเด็นยาก
     const len = Math.hypot(dx, dy) || 1;
     t.knockX += (dx / len) * power;
     t.knockY += (dy / len) * power;
@@ -1830,6 +1831,8 @@ class Battle {
       mindDamage: sk.threeRange ? (hoopShot || !three ? sk.mindNear || 0 : sk.mindDamage) : sk.mindDamage || 0, // บั่นทอน (ลูกที่ไปโดนหน้าศัตรูระหว่างทาง = เบา)สติ/ความมั่นใจเท่าไรเมื่อโดน
       unblockable: !!sk.unblockable, // ปัดไม่ได้เลย: ดาบ/คลื่น/กระสุนอื่นไม่มีผล (Blossom)
       indestructible: !!sk.indestructible || !!sk.unblockable, // ปัดทิ้ง/ชนแล้วไม่แตก
+      rip: !!sk.rip, // แหวกมิติ: หลบ (Meta Vision) ไม่ได้ และไม่โดนเกราะลดดาเมจ (Dimensional Trident ของ FuNx Prime)
+      wrap: sk.wrap || 0, // หลุดขอบสนามแล้วทะลุมิติโผล่อีกฝั่ง (กี่ครั้ง) โดนซ้ำตัวเดิมได้อีก
       pierce: !!sk.pierce, // ทะลุเป้า: โดนแล้วบินต่อ โดนศัตรูแต่ละตัวได้ครั้งเดียวต่อลูก (โน้ต/คำพูดของ Luka)
       hits: [],
       hoop: hoopShot ? this.hoop : null,
@@ -2143,12 +2146,12 @@ class Battle {
       }
       for (const target of p.hoop ? [] : this._foes(p.owner)) { // ลูกชู้ตเข้าแป้นลอยเหนือหัวศัตรู ไม่โดนใครระหว่างทาง
         // หลบไปแล้ว (Meta Vision) / อยู่นอกความจริง (ตัดเวลา): กระสุนบินทะลุผ่านไป
-        if (this._evaded(p, target) || target === this.eraser) continue;
+        if ((!p.rip && this._evaded(p, target)) || target === this.eraser) continue;
         if (p.pierce && p.hits.includes(target)) continue; // ทะลุผ่านตัวที่โดนไปแล้ว
         if (Math.hypot(target.x - p.x, target.y - p.y) < target.r + p.r) {
           // เกราะ (Wither ตอนเลือดต่ำ): กระสุนโดนน้อยลง
           // เกราะ Wither กันได้เฉพาะ "กระสุน" (ดาบ พุ่งชน คลื่น ฯลฯ ไม่ลดดาเมจ)
-          const armored = target.armor && target.def.armorProjMult !== undefined;
+          const armored = !p.rip && target.armor && target.def.armorProjMult !== undefined;
           this._damage(target, armored ? p.damage * target.def.armorProjMult : p.damage, p.x, p.y);
           if (armored) this.events.push({ type: "armorBlock", x: p.x, y: p.y });
           if (p.bleed) this._applyExtras(target, p);
@@ -2172,7 +2175,14 @@ class Battle {
           break;
         }
       }
-      if (!hit && (p.x < -30 || p.x > this.w + 30 || p.y < -30 || p.y > this.h + 30)) p.dead = true;
+      if (!hit && p.wrap > 0 && (p.x < -10 || p.x > this.w + 10 || p.y < -10 || p.y > this.h + 10)) {
+        // ทะลุมิติ: โผล่อีกฝั่งของสนามแล้วบินต่อทิศเดิม (รีเซ็ตรายชื่อที่โดนไปแล้ว)
+        this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, p.x)), y: Math.max(0, Math.min(this.h, p.y)), color: p.color });
+        if (p.x < -10) p.x = this.w + 5; else if (p.x > this.w + 10) p.x = -5;
+        if (p.y < -10) p.y = this.h + 5; else if (p.y > this.h + 10) p.y = -5;
+        p.wrap--; p.hits = [];
+        this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, p.x)), y: Math.max(0, Math.min(this.h, p.y)), color: p.color });
+      } else if (!hit && (p.x < -30 || p.x > this.w + 30 || p.y < -30 || p.y > this.h + 30)) p.dead = true;
     }
     // กระสุนของคนละฝ่ายชนกัน -> แตกทั้งคู่
     const ps = this.projectiles;
@@ -2432,6 +2442,8 @@ class Battle {
         this.events.push({ type: "block", x, y });
       }
     }
+    // อึด (toughMax): ยิ่งเลือดน้อยยิ่งลดดาเมจที่โดน เลือดเต็ม = ไม่ลด -> เลือดหมด = ลด toughMax (เช่น 0.6 = ลด 60%) FuNx (Prime)
+    if (f.def.toughMax) amount *= 1 - f.def.toughMax * (1 - Math.max(0, f.hp) / f.maxHp);
     if (!noEvent) f.hurtT = 0.3;
     f.hp = Math.max(0, f.hp - amount);
     f.hitFlash = 0.15;

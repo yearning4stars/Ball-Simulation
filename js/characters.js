@@ -281,6 +281,60 @@ const CHARACTERS = {
     ],
   },
 
+  // FuNx (Prime): ร่างอีกร่างของ FuNx — ยิ่งเลือดน้อยยิ่งอึด (ลดดาเมจ/กันกระเด็นเพิ่มตามเลือดที่หาย)
+  // อาวุธ Dimensional Trident หมุนรอบตัว + ปาตรีศูลแหวกมิติ (ทะลุ ปัดไม่ได้ หลบไม่ได้ หลุดขอบสนามแล้วทะลุมิติโผล่อีกฝั่ง)
+  // ภาพ: assets/characters/funxprime/idle.png, throw.png (ท่าปา) — ตอนนี้เป็นภาพชั่วคราวของ FuNx ใส่ภาพจริงทับชื่อเดิมได้เลย
+  funxprime: {
+    name: "FuNx (Prime)",
+    color: "#9b6bff",
+    hp: 130,
+    speed: 170,
+    radius: 40,
+    toughMax: 0.6, // เลือดหมด = ลดดาเมจที่โดน 60% (เลือดเต็ม 0%)
+    toughKnock: 0.8, // เลือดหมด = กระเด็นน้อยลง 80%
+    frames: {
+      idle: "assets/characters/funxprime/idle.png",
+      throw: "assets/characters/funxprime/throw.png",
+    },
+    weapon: {
+      type: "trident",
+      name: "Dimensional Trident",
+      length: 84,
+      width: 8,
+      startRatio: 0.45,
+      damage: 6,
+      spinSpeed: 7,
+      hitCooldown: 0.4,
+      aimBoost: 1.6,
+      aimRange: 40,
+      knockback: 120,
+    },
+    skills: [
+      {
+        type: "projectile",
+        name: "ปาตรีศูลแหวกมิติ",
+        cooldown: 6,
+        initialCooldown: 1.5,
+        frame: "throw",
+        duration: 0.6,
+        fireDelay: 0.25,
+        count: 1,
+        damage: 14,
+        projectileSpeed: 900,
+        projectileRadius: 20,
+        shape: "trident",
+        lead: true,
+        knockback: 160,
+        pierce: true, // ทะลุทุกตัวในแนว
+        unblockable: true, // ปัดป้อง/ชนกระสุนไม่แตก
+        rip: true, // แหวกมิติ: หลบไม่ได้ ไม่โดนเกราะลดดาเมจ
+        wrap: 1, // หลุดขอบสนามแล้วทะลุมิติโผล่อีกฝั่ง 1 ครั้ง
+        hpRush: 2, // เลือดน้อยยิ่งปาถี่ (เลือดหมด = คูลดาวน์เดิน 2 เท่า)
+        sound: "shoot",
+      },
+    ],
+  },
+
   // Johan: ไม้เท้าหัวเข็มทิศหมุนรอบตัว (เข็มชี้ไปที่ศัตรูเสมอ) + เร่งเวลาตัวเอง + ชะลอเวลาคนรอบข้าง
   // ภาพ: assets/characters/johan/idle.png, accel.png (ท่าเร่งเวลา), slow.png (ท่าชะลอเวลา)  ส่วนเข็มทิศ เกมวาดให้เองด้วยโค้ด
   johan: {
