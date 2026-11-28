@@ -2160,7 +2160,12 @@ class Battle {
         }
       } else if (s.phase === "wait") {
         // ตรีศูลจริงรอที่สุดทางจนหอกวาร์ปของเจ้าของหายหมด แล้วค่อยวาร์ปกลับ
-        if (!this.spears.some((q) => q !== s && q.owner === o && q.phase !== "gone" && !q.main)) { s.phase = "return"; s.t = 0; }
+        if (!this.spears.some((q) => q !== s && q.owner === o && q.phase !== "gone" && !q.main)) {
+          // เรียกคืน: ตรีศูลตัวต้นไม่บินกลับ แค่วาร์ปมาอยู่ในมือเลย (อาวุธกลับมือ โล่หาย)
+          s.phase = "gone";
+          this.events.push({ type: "rift", x: s.x, y: s.y, color: o.def.color });
+          this.events.push({ type: "rift", x: o.x, y: o.y, color: o.def.color });
+        }
       } else if (s.phase === "return") {
         const dx = o.x - s.x, dy = o.y - s.y, dist = Math.hypot(dx, dy) || 1;
         s.ang = Math.atan2(dy, dx);
@@ -2274,13 +2279,12 @@ class Battle {
         }
       }
     }
-    for (const p of this.projectiles) { // ตรีศูลที่ปาไปสุดทางแล้ว: วาร์ปกลับมาหาเจ้าของ
+    for (const p of this.projectiles) { // ตรีศูลที่ปาไปสุดทางแล้ว: ปักค้างที่ขอบสนาม รอเรียกคืน
       if (p.dead && p.warp && !p.homed) {
         p.homed = true;
         const o = p.owner;
         if (o.hp > 0) this.spears.push({ owner: o, target: null, x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)), phase: "wait", t: 0, ang: Math.atan2(o.y - p.by, o.x - p.bx), main: true });
         else o.tridentAway = Math.max(0, o.tridentAway - 1);
-        this.events.push({ type: "rift", x: Math.max(0, Math.min(this.w, p.bx)), y: Math.max(0, Math.min(this.h, p.by)), color: p.color });
       }
     }
     this.projectiles = this.projectiles.filter((p) => !p.dead);
