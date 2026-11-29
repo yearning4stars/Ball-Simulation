@@ -1184,7 +1184,7 @@ const CHARACTERS = {
       name: "Glitchmobile",
       color: "#18d5ff",
       speed: 215,
-      radius: 56,
+      radius: 40, // เท่าตัวปกติ
       seek: 1.1,
       passives: [
         { name: "Glitchmobile (Phase 2)", desc: "เลือดเหลือครึ่งเดียว ทิ้ง Plunger แล้วขึ้นยาน Glitchmobile เคลื่อนที่และโจมตีด้วยยานแทน" },
@@ -1221,6 +1221,19 @@ const CHARACTERS = {
           homing: 3,
           damage: 9,
           knockback: 420,
+        },
+        {
+          type: "dash",
+          name: "Lightning Rush",
+          icon: "⚡",
+          cooldown: 7.5,
+          frame: "idle",
+          // พุ่งด้วยความเร็ว dash ทะลุศัตรูไปๆ มาๆ passes รอบ (พุ่งผ่านแล้วกลับตัวพุ่งกลับ) มีสายฟ้าตามเส้นทาง ทุกรอบโดนได้ 1 ครั้ง
+          zigzag: { passes: 4, overshoot: 170, passTime: 0.45 },
+          duration: 2.2, // (ท่าจบเองเมื่อพุ่งครบรอบ ค่านี้เป็นเพดาน)
+          speedMult: 4.2,
+          damage: 6,
+          knockback: 300,
         },
       ],
     },

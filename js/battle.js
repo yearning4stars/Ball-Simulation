@@ -589,6 +589,8 @@ class Battle {
         } else if (c.t - c.kickedAt >= 0.25) c.t = sk.duration;
       } else if (sk.type === "metavision") {
         this._metaVision(f, enemy, sk, c, dt); // มองเห็นอนาคต: หลบกระสุน/คลื่น/การพุ่งของศัตรู
+      } else if (sk.type === "dash" && sk.zigzag) {
+        this._zigzagRun(f, enemy, sk, c, dt); // พุ่งไปๆ มาๆ ทะลุศัตรู (Lightning Rush)
       } else if (sk.type === "dash" && sk.homing) {
         this._steer(f, enemy, sk.homing * dt); // เลี้ยวเข้าหาศัตรูเล็กน้อยระหว่างพุ่ง
       } else if (sk.type === "timeerase") {
@@ -748,6 +750,47 @@ class Battle {
         }
       }
     }
+  }
+
+  // ---------- พุ่งไปๆ มาๆ (dash + zigzag): พุ่งใส่ศัตรูทะลุไปอีกฝั่ง แล้วกลับตัวพุ่งกลับ ทำซ้ำ z.passes รอบ ----------
+  // z: passes (กี่รอบ), overshoot (พุ่งเลยตัวศัตรูไปอีกกี่ px ก่อนกลับตัว), passTime (เวลาสูงสุดต่อรอบ)  ดาเมจโดนได้รอบละ 1 ครั้ง (c.hit รีเซ็ตทุกรอบ)
+  _zigzagRun(f, enemy, sk, c, dt) {
+    const z = sk.zigzag;
+    if (c.pass === undefined) { c.pass = 0; this._zigStart(f, enemy, c); }
+    c.pt += dt;
+    const sp = f.def.speed * sk.speedMult;
+    f.vx = c.dx * sp;
+    f.vy = c.dy * sp;
+    f.dashTimer = Math.max(f.dashTimer, 0.1);
+    f.dashMult = sk.speedMult;
+    if (c.hit && !c.hitFx) { // รอบนี้พุ่งโดนแล้ว: เอฟเฟกต์สายฟ้าฟาด
+      c.hitFx = true;
+      this.events.push({ type: "zapHit", x: enemy.x - c.dx * enemy.r, y: enemy.y - c.dy * enemy.r });
+    }
+    c.zt = (c.zt || 0) - dt;
+    if (c.zt <= 0) { // ทิ้งสายฟ้าไว้ตามทาง
+      c.zt = 0.035;
+      this.events.push({ type: "zap", x: f.x, y: f.y, ang: Math.atan2(c.dy, c.dx), r: f.r });
+    }
+    const along = (f.x - c.ox) * c.dx + (f.y - c.oy) * c.dy;
+    if (along >= c.need || c.pt > z.passTime) {
+      c.pass++;
+      if (c.pass >= z.passes) { c.t = sk.duration; return; } // ครบรอบ: จบท่า
+      this._zigStart(f, enemy, c);
+    }
+  }
+
+  _zigStart(f, enemy, c) {
+    const z = c.sk.zigzag;
+    const dx = enemy.x - f.x, dy = enemy.y - f.y;
+    const d = Math.hypot(dx, dy) || 1;
+    c.dx = dx / d; c.dy = dy / d;
+    c.ox = f.x; c.oy = f.y;
+    c.need = d + z.overshoot;
+    c.pt = 0;
+    c.hit = false;
+    c.hitFx = false;
+    this.events.push({ type: "zigDash", x: f.x, y: f.y, tx: f.x + c.dx * c.need, ty: f.y + c.dy * c.need });
   }
 
   // ---------- Phase 2: เลือดถึงครึ่ง Plungerman ทิ้ง Plunger แล้วขึ้น Glitchmobile ----------

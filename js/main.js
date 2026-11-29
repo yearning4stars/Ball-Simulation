@@ -28,6 +28,7 @@ let lastTs = 0;
 let shake = 0;
 let sonicBlasts = []; // วงระเบิดตอน Sonic Boom โดนเป้า
 let screenFlash = 0; // วาบขาวทั้งจอ (ตอนเริ่มตัดเวลา)
+let bolts = []; // สายฟ้า (Glitchmobile) {pts, life, max, w, color}
 let ghosts = []; // ภาพติดตาของคนที่กำลังเร่งเวลา (Johan)
 let ghostAcc = 0;
 // ความเหนื่อย 0..1 ของตัวละครที่มีสตามินา (ให้ตรงกับ _fatigue ใน battle.js)
@@ -974,7 +975,7 @@ function startBattle() {
   shards = [];
   floaters = [];
   slashFxList = [];
-  ghosts = [];
+  ghosts = []; bolts = [];
   metaFx = []; ballTrail = []; metaDim = 0;
   sonicBlasts = [];
   shake = 0;
@@ -1560,6 +1561,28 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 60, text: "สติแตก!", life: 1.3, color: "#ff9bd8", size: 34 });
       shake = Math.max(shake, 10);
       sfx.breakdown();
+    } else if (e.type === "zigDash") {
+      addBolt(e.x, e.y, e.tx, e.ty, 3.4, 0.28, 9);
+      addBolt(e.x, e.y, e.tx, e.ty, 1.6, 0.2, 14);
+      spawnParticles(e.x, e.y, "#18d5ff", 10, 300);
+      sfx.dash();
+    } else if (e.type === "zap") {
+      const back = e.ang + Math.PI;
+      for (let i = 0; i < 2; i++) {
+        const a = back + (Math.random() - 0.5) * 1.6;
+        const L = e.r * (1.2 + Math.random() * 1.6);
+        addBolt(e.x, e.y, e.x + Math.cos(a) * L, e.y + Math.sin(a) * L, 2, 0.16, 6);
+      }
+      if (Math.random() < 0.5) spawnParticles(e.x, e.y, Math.random() < 0.5 ? "#ffffff" : "#18d5ff", 1, 140);
+    } else if (e.type === "zapHit") {
+      screenFlash = Math.max(screenFlash, 0.22);
+      shake = Math.max(shake, 12);
+      for (let i = 0; i < 7; i++) {
+        const a = Math.random() * Math.PI * 2, L = 50 + Math.random() * 70;
+        addBolt(e.x, e.y, e.x + Math.cos(a) * L, e.y + Math.sin(a) * L, 3, 0.3, 8);
+      }
+      spawnParticles(e.x, e.y, "#ffffff", 14, 420);
+      spawnParticles(e.x, e.y, "#18d5ff", 14, 360);
     } else if (e.type === "transform") {
       screenFlash = Math.max(screenFlash, 0.5);
       shake = Math.max(shake, 16);
@@ -1965,6 +1988,11 @@ function updateEffects(dt) {
       if (f.hp > 0 && f.def.fxStyle) { // Red Mist: ภาพติดตาแดงตอนพุ่ง + ประกายไฟลอยขึ้นตอน E.G.O.
         if (f.cast && f.cast.sk.type === "dash" && ghostAcc >= 0.035) ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.3, tint: "red" });
         if (f.ego && Math.random() < 0.5) particles.push({ x: f.x + (Math.random() - 0.5) * f.r * 1.6, y: f.y + f.r * 0.5, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 80, life: 0.5 + Math.random() * 0.3, color: Math.random() < 0.3 ? "#ffffff" : "#ff2a40", size: 3 + Math.random() * 3 });
+      }
+      if (f.hp > 0 && f.cast && f.cast.sk.zigzag && ghostAcc >= 0.035) { // Lightning Rush: ภาพติดตาสีฟ้า + สายฟ้าล้อมตัว
+        ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, form: f.form, life: 0.3, tint: "blue" });
+        const a = Math.random() * Math.PI * 2;
+        addBolt(f.x, f.y, f.x + Math.cos(a) * f.r * 1.8, f.y + Math.sin(a) * f.r * 1.8, 2, 0.12, 5);
       }
       if (f.hp > 0 && f.cast && f.cast.sk.type === "timeaccel") {
         if (ghostAcc >= 0.035) {
@@ -2488,6 +2516,38 @@ function savedSkin(i) {
   try { return JSON.parse(localStorage.getItem("bb_skins") || "[]")[i] || null; } catch (e) { return null; }
 }
 
+// ---------- สายฟ้า: เส้นซิกแซกเรืองแสง (ฟ้า + แกนขาว) ----------
+function addBolt(x1, y1, x2, y2, w, life, segs) {
+  const pts = [{ x: x1, y: y1 }];
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const n = Math.max(3, Math.round(segs || 8));
+  for (let i = 1; i < n; i++) {
+    const t = i / n, j = (Math.random() - 0.5) * Math.min(46, len * 0.22);
+    pts.push({ x: x1 + dx * t + nx * j, y: y1 + dy * t + ny * j });
+  }
+  pts.push({ x: x2, y: y2 });
+  if (bolts.length < 260) bolts.push({ pts, life, max: life, w, color: Math.random() < 0.25 ? "#c8f6ff" : "#18d5ff" });
+}
+function drawBolts(dt) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    b.life -= dt;
+    if (b.life <= 0) { bolts.splice(i, 1); continue; }
+    const a = b.life / b.max;
+    const path = () => { ctx.beginPath(); b.pts.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke(); };
+    ctx.shadowColor = "#18d5ff"; ctx.shadowBlur = 16;
+    ctx.strokeStyle = b.color; ctx.globalAlpha = 0.55 * a; ctx.lineWidth = b.w * 2.6; path();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#ffffff"; ctx.globalAlpha = a; ctx.lineWidth = Math.max(1, b.w * 0.8); path();
+  }
+  ctx.restore();
+}
+
 // ที่ปั๊มที่ถูกทิ้งตอนขึ้น Glitchmobile (ปลิวออกแล้วหายไป)
 const flyingPlungers = [];
 function drawFlyingPlungers(dt) {
@@ -2586,7 +2646,7 @@ function drawFighter(f, key) {
   const gimg = f.form === "glitchmobile" && images[key] && images[key].glitchmobile;
   if (gimg) {
     // ภาพ Glitchmobile จริง: ลอยขึ้นลงเบาๆ ตอนโดนตีวาบขาว
-    const gw = f.r * 3.7, gh = gw * (gimg.naturalHeight / gimg.naturalWidth || 0.84);
+    const gw = f.r * 3.0, gh = gw * (gimg.naturalHeight / gimg.naturalWidth || 0.84);
     ctx.translate(0, Math.sin(performance.now() / 260) * 4 - f.r * 0.1);
     if (f.hitFlash > 0) {
       flashCv.width = Math.ceil(gw); flashCv.height = Math.ceil(gh);
@@ -2942,7 +3002,7 @@ function drawGhosts() {
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, g.life / 0.3)) * 0.35;
     ctx.filter = g.tint === "blue" ? "sepia(1) hue-rotate(160deg) saturate(5) brightness(1.2)" : g.tint === "red" ? "sepia(1) hue-rotate(310deg) saturate(8) brightness(0.95)" : "sepia(1) saturate(4) brightness(1.1)";
-    drawFighter({ x: g.x, y: g.y, r: g.r, vy: g.vy, facing: g.facing, frame: g.frame, hitFlash: 0, def: CHARACTERS[g.key] }, g.key);
+    drawFighter({ x: g.x, y: g.y, r: g.r, vy: g.vy, facing: g.facing, frame: g.frame, form: g.form, hitFlash: 0, def: CHARACTERS[g.key] }, g.key);
     ctx.restore();
   }
   ctx.filter = "none";
@@ -5010,6 +5070,7 @@ function render() {
       if (f.hasteT > 0) drawHasteAura(f);
     });
     gray(false);
+    drawBolts(1 / 60);
     // ตัวที่ถูกชะลอเวลา: โชว์ป้ายความเร็วเหนือหัว
     if (battle.slower) {
       for (const f of battle.fighters) {
