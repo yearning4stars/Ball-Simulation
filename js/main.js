@@ -968,6 +968,7 @@ function startBattle() {
     waveMusicSet({ state: "break", n: 0, total: waveCfg.total, boss: false, category: waveCfg.cat });
   }
   battle.fighters.forEach((f, i) => { f.trailHp = f.hp; f.skin = (playerSels[i] && playerSels[i].skin) || DEFAULT_SKIN; }); // แถบเลือดที่ค่อยๆ ลดตามหลัง
+  clearRmFx();
   particles = [];
   shards = [];
   floaters = [];
@@ -1406,7 +1407,7 @@ function labBattle_new(def) {
   d.x = W * 0.73; d.y = H * 0.55;
   d.vx = d.vy = 0;
   labHome = { x: d.x, y: d.y };
-  particles = []; shards = []; floaters = []; witherRings = []; slashFxList = []; ghosts = []; metaFx = []; ballTrail = []; metaDim = 0; sonicBlasts = []; shake = 0;
+  clearRmFx(); particles = []; shards = []; floaters = []; witherRings = []; slashFxList = []; ghosts = []; metaFx = []; ballTrail = []; metaDim = 0; sonicBlasts = []; shake = 0;
 }
 // ทุกเฟรมในห้องทดลอง: เลือดเต็มเสมอ, หุ่นอยู่กับที่, ให้ใช้เฉพาะสกิลที่เลือก
 function labTick(dt) {
@@ -1737,7 +1738,9 @@ function handleEvents(events) {
       sfx.dash();
     } else if (e.type === "slashFx") {
       const key = Object.keys(CHARACTERS).find((k) => CHARACTERS[k] === e.owner.def);
-      slashFxList.push({ x: e.x, y: e.y, ang: e.ang, arc: e.arc, reach: e.reach, color: e.color, owner: e.owner, img: key && fxImages[key] ? fxImages[key][e.fx] || null : null, t: 0 });
+      const rm = !!e.owner.def.fxStyle;
+      slashFxList.push({ x: e.x, y: e.y, ang: e.ang, arc: e.arc, reach: e.reach, color: e.color, owner: e.owner, img: key && fxImages[key] ? fxImages[key][e.fx] || null : null, t: 0, rm, fx: e.fx, life: rm ? (e.fx === "split" ? 0.6 : e.fx === "vertical" ? 0.55 : e.fx === "counter" ? 0.3 : 0.38) : 0.28 });
+      if (rm) rmSlashSparks(e);
       shake = Math.max(shake, e.arc >= 360 ? 10 : 6);
       sfx.slash();
     } else if (e.type === "ego") {
@@ -1745,6 +1748,8 @@ function handleEvents(events) {
       shake = Math.max(shake, 14);
       spawnParticles(e.x, e.y, "#ff2a40", 40, 420);
       floaters.push({ x: e.x, y: e.y - 70, text: "E.G.O. ปรากฏ!", life: 1.6, color: "#ff3b4f", size: 38 });
+      for (let i = 0; i < 3; i++) rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: 0, t: -i * 0.14, life: 0.8, power: 2.2 });
+      spawnParticles(e.x, e.y, "#ffffff", 18, 520);
     } else if (e.type === "evade") {
       floaters.push({ x: e.x, y: e.y - 60, text: "หลบ!", life: 0.7, color: "#9fe8ff", size: 26 });
     } else if (e.type === "block") {
@@ -1776,10 +1781,26 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 80, text: "เกราะ Wither!", life: 1.6, color: "#ffffff", size: 36 });
     } else if (e.type === "retaliate") {
       floaters.push({ x: e.x, y: e.y - 60, text: "Retaliate!", life: 0.8, color: "#ff6a7a", size: 26 });
+      rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: 0, t: 0, life: 0.35, power: 0.9 });
+      screenFlash = Math.max(screenFlash, 0.08);
     } else if (e.type === "strength") {
       floaters.push({ x: e.x, y: e.y - 56, text: "Strength ×" + e.stacks, life: 0.9, color: "#ffb35a", size: 24 });
+      spawnParticles(e.x, e.y, "#ffb35a", 14, 200);
+      rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: 0, t: 0, life: 0.4, power: 0.8 });
     } else if (e.type === "redMistStack") {
       floaters.push({ x: e.x, y: e.y - 74, text: "Red Mist ×" + e.stacks, life: 1.1, color: "#ff3b4f", size: 28 });
+      spawnParticles(e.x, e.y, "#ff2a40", 26, 360);
+      rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: 0, t: 0, life: 0.6, power: 1.3 });
+      shake = Math.max(shake, 8);
+    } else if (e.type === "impact") {
+      rmAddImpact(e);
+    } else if (e.type === "analyze") {
+      rmReads = rmReads.filter((r) => !(r.owner === e.owner && r.fighter === e.fighter));
+      rmReads.push({ fighter: e.fighter, owner: e.owner, name: e.name, kind: e.kind, certain: e.certain, next: !!e.next, t: 0, life: e.certain ? 0.9 : 1.2 });
+    } else if (e.type === "rmPick") {
+      const f = e.fighter;
+      const tag = e.why === "finish" ? "ปิดฉาก" : e.why === "counter" ? "ตอบโต้" : "ดาเมจสูงสุด";
+      floaters.push({ x: f.x, y: f.y - f.r - 30, text: tag + ": " + e.name, life: 1.0, color: e.why === "finish" ? "#ffd35a" : e.why === "counter" ? "#7fe9ff" : "#ff7385", size: 20 });
     } else if (e.type === "cdBreak") {
       floaters.push({ x: e.x, y: e.y - 70, text: "สกิลถูกบั่นทอน!", life: 1.0, color: "#ff9aa6", size: 26 });
     } else if (e.type === "hoop") {
@@ -1924,6 +1945,10 @@ function updateEffects(dt) {
   if (battle) {
     ghostAcc += dt;
     for (const f of battle.fighters) {
+      if (f.hp > 0 && f.def.fxStyle) { // Red Mist: ภาพติดตาแดงตอนพุ่ง + ประกายไฟลอยขึ้นตอน E.G.O.
+        if (f.cast && f.cast.sk.type === "dash" && ghostAcc >= 0.035) ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.3, tint: "red" });
+        if (f.ego && Math.random() < 0.5) particles.push({ x: f.x + (Math.random() - 0.5) * f.r * 1.6, y: f.y + f.r * 0.5, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 80, life: 0.5 + Math.random() * 0.3, color: Math.random() < 0.3 ? "#ffffff" : "#ff2a40", size: 3 + Math.random() * 3 });
+      }
       if (f.hp > 0 && f.cast && f.cast.sk.type === "timeaccel") {
         if (ghostAcc >= 0.035) {
           ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.3 });
@@ -2733,7 +2758,7 @@ function drawGhosts() {
   for (const g of ghosts) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, g.life / 0.3)) * 0.35;
-    ctx.filter = g.tint === "blue" ? "sepia(1) hue-rotate(160deg) saturate(5) brightness(1.2)" : "sepia(1) saturate(4) brightness(1.1)";
+    ctx.filter = g.tint === "blue" ? "sepia(1) hue-rotate(160deg) saturate(5) brightness(1.2)" : g.tint === "red" ? "sepia(1) hue-rotate(310deg) saturate(8) brightness(0.95)" : "sepia(1) saturate(4) brightness(1.1)";
     drawFighter({ x: g.x, y: g.y, r: g.r, vy: g.vy, facing: g.facing, frame: g.frame, hitFlash: 0, def: CHARACTERS[g.key] }, g.key);
     ctx.restore();
   }
@@ -3851,8 +3876,8 @@ function drawNote(p) {
 
 // ---------- รอยฟัน: ใช้สไปรต์เอฟเฟกต์ของตัวละคร (ถ้ามี) ไม่งั้นวาดรอยโค้งด้วยโค้ด ----------
 function drawSlashFx(dt) {
-  const LIFE = 0.28;
   for (const s of slashFxList) {
+    const LIFE = s.life || 0.28;
     s.t += dt;
     const k = Math.min(1, s.t / LIFE); // 0 -> 1
     const o = s.owner;
@@ -3860,7 +3885,9 @@ function drawSlashFx(dt) {
     ctx.save();
     ctx.translate(o.x, o.y); // รอยฟันตามตัวคนฟัน
     ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.35) / 0.65);
-    if (s.img) {
+    if (s.rm && !s.img) {
+      drawRmSlash(s, k);
+    } else if (s.img) {
       if (full) {
         ctx.rotate(k * Math.PI * 1.2);
         const d = s.reach * 2 * (0.8 + 0.3 * k);
@@ -3891,9 +3918,358 @@ function drawSlashFx(dt) {
     }
     ctx.restore();
   }
-  slashFxList = slashFxList.filter((s) => s.t < LIFE);
+  slashFxList = slashFxList.filter((s) => s.t < (s.life || 0.28));
 }
 
+
+// ---------- The Red Mist: เอฟเฟกต์ (รอยฟันแบบเสี้ยวพระจันทร์ / จุดกระทบ / ออร่า / จอวิเคราะห์ท่าศัตรู) ----------
+let rmImpacts = []; // จุดกระทบ: {kind, x, y, ang, t, life, power}
+let rmReads = []; // จอวิเคราะห์ท่าศัตรู: {fighter, owner, name, kind, certain, next, t, life}
+const RM_KIND_TH = { melee: "ประชิด", ranged: "ระยะไกล", aoe: "วงกว้าง", utility: "สกิลเสริม" };
+const RM_PAL = {
+  levelslash: { out: "#8f0b21", mid: "#ff3a55", core: "#fff1f3" },
+  split: { out: "#4a0010", mid: "#ff1f45", core: "#ffffff" },
+  vertical: { out: "#5c0014", mid: "#ff2b4d", core: "#ffffff" },
+  blunt: { out: "#6b1424", mid: "#ff8a9a", core: "#ffffff" },
+  focus: { out: "#7d1a2c", mid: "#ffa4b0", core: "#ffffff" },
+  counter: { out: "#c8102e", mid: "#ffd0d6", core: "#ffffff" },
+  slash: { out: "#8f0b21", mid: "#ff3a55", core: "#ffffff" },
+};
+
+function clearRmFx() { rmImpacts = []; rmReads = []; }
+
+// เสี้ยวพระจันทร์: ความหนาเรียวหัวท้าย วาดเฉพาะช่วง [from, to] ของส่วนโค้ง (0-1)
+function rmCrescent(a0, a1, R, W, from, to, fill, blur, glow) {
+  const N = 40;
+  ctx.beginPath();
+  const pt = (t, side) => {
+    const a = a0 + (a1 - a0) * t;
+    const th = W * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.65);
+    const rr = R + side * th / 2;
+    return [Math.cos(a) * rr, Math.sin(a) * rr];
+  };
+  const i0 = Math.floor(from * N), i1 = Math.ceil(to * N);
+  for (let i = i0; i <= i1; i++) { const [x, y] = pt(i / N, 1); i === i0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+  for (let i = i1; i >= i0; i--) { const [x, y] = pt(i / N, -1); ctx.lineTo(x, y); }
+  ctx.closePath();
+  ctx.shadowColor = glow; ctx.shadowBlur = blur;
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// รอยฟันของตัวละครที่มี fxStyle "redmist": o = ตัวฟัน (ระบบย้ายมาที่ตัวฟันแล้ว) k = 0..1 ตามอายุ
+function drawRmSlash(s, k) {
+  const pal = RM_PAL[s.fx] || RM_PAL.slash;
+  const full = s.arc >= 360;
+  const half = full ? Math.PI : (s.arc * Math.PI) / 360;
+  const a0 = s.ang - half, a1 = s.ang + half;
+  const R = s.reach * 0.8;
+  ctx.save();
+  ctx.lineCap = "round";
+  if (s.fx === "vertical") {
+    // Greater Split: Vertical: ลำแสงฟันแนวตรงยาว + รอยแยกที่เปิดออกกลางลำ
+    const L = s.reach * Math.min(1, k * 6);
+    ctx.rotate(s.ang);
+    const fade = Math.max(0, 1 - Math.max(0, k - 0.15) / 0.85);
+    ctx.globalAlpha *= fade;
+    ctx.shadowColor = pal.mid; ctx.shadowBlur = 30;
+    const grad = ctx.createLinearGradient(0, 0, L, 0);
+    grad.addColorStop(0, "rgba(255,255,255,0.9)"); grad.addColorStop(0.5, pal.mid); grad.addColorStop(1, pal.out);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, -3); ctx.lineTo(L * 0.25, -17 * (1 - k * 0.5)); ctx.lineTo(L, 0); ctx.lineTo(L * 0.25, 17 * (1 - k * 0.5)); ctx.lineTo(0, 3); ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = pal.core; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L, 0); ctx.stroke();
+    // รอยแยกเปิดออก
+    const gap = 6 + k * 26;
+    ctx.strokeStyle = "rgba(20,0,6,0.85)"; ctx.lineWidth = 5;
+    for (const sd of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(L * 0.1, sd * gap * 0.3); ctx.lineTo(L, sd * gap); ctx.stroke();
+    }
+    ctx.strokeStyle = pal.mid; ctx.lineWidth = 2;
+    for (const sd of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(L * 0.1, sd * gap * 0.3); ctx.lineTo(L, sd * gap); ctx.stroke();
+    }
+    ctx.fillStyle = "#fff"; ctx.shadowColor = pal.mid; ctx.shadowBlur = 24; // ประกายปลายลำ
+    ctx.beginPath(); ctx.arc(L, 0, 9 * (1 - k * 0.6), 0, Math.PI * 2); ctx.fill();
+  } else if (s.fx === "counter") {
+    // Retaliate: รอยกากบาทสวนกลับ
+    const d = s.reach * 0.55;
+    ctx.translate(Math.cos(s.ang) * d, Math.sin(s.ang) * d);
+    ctx.globalAlpha *= Math.max(0, 1 - k);
+    ctx.shadowColor = pal.out; ctx.shadowBlur = 18;
+    const len = 62 * Math.min(1, k * 4 + 0.3);
+    for (const da of [Math.PI / 4, -Math.PI / 4]) {
+      ctx.save(); ctx.rotate(s.ang + da);
+      ctx.strokeStyle = pal.out; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(len, 0); ctx.stroke();
+      ctx.strokeStyle = pal.core; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(len, 0); ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    const big = s.fx === "split";
+    const W = big ? 54 : s.fx === "blunt" || s.fx === "focus" ? 46 : 34;
+    const prog = Math.min(1, k * 3);
+    const tail = Math.max(0, prog - 0.8);
+    const fade = Math.max(0, 1 - Math.max(0, k - 0.3) / 0.7);
+    // ภาพติดตา 3 ชั้นด้านหลัง
+    for (let e = 3; e >= 1; e--) {
+      ctx.globalAlpha = 0.16 * fade * (4 - e) / 3;
+      rmCrescent(a0 - e * 0.09, a1 - e * 0.09, R * (1 - e * 0.025), W * 0.8, tail, prog, pal.out, 0, pal.out);
+    }
+    ctx.globalAlpha = fade;
+    rmCrescent(a0, a1, R, W, tail, prog, pal.out, 26, pal.mid);
+    rmCrescent(a0, a1, R, W * 0.62, tail, prog, pal.mid, 14, pal.mid);
+    rmCrescent(a0, a1, R, W * 0.28, tail, prog, pal.core, 8, "#fff");
+    if (big) { // Greater Split: Horizontal: เส้นฟันทะลุฉากทั้งแนว
+      ctx.rotate(s.ang);
+      ctx.globalAlpha = fade * 0.8;
+      const g = ctx.createLinearGradient(0, -2, 0, 2);
+      ctx.strokeStyle = pal.core; ctx.lineWidth = 3;
+      ctx.shadowColor = pal.mid; ctx.shadowBlur = 20;
+      ctx.beginPath(); ctx.moveTo(R * 0.2, -R * 0.9 * prog); ctx.lineTo(R * 0.2, R * 0.9 * prog); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// ประกายตามแนวฟันตอนเริ่มฟัน
+function rmSlashSparks(e) {
+  const pal = RM_PAL[e.fx] || RM_PAL.slash;
+  const full = e.arc >= 360;
+  const half = full ? Math.PI : (e.arc * Math.PI) / 360;
+  const n = e.fx === "split" ? 34 : e.fx === "vertical" ? 22 : 16;
+  for (let i = 0; i < n; i++) {
+    const t = Math.random();
+    let a, rr;
+    if (e.fx === "vertical") { a = e.ang; rr = e.reach * t; } else { a = e.ang - half + half * 2 * t; rr = e.reach * 0.8 + (Math.random() - 0.5) * 30; }
+    const px = e.x + Math.cos(a) * rr, py = e.y + Math.sin(a) * rr;
+    const out = e.fx === "vertical" ? e.ang + Math.PI / 2 * (Math.random() < 0.5 ? -1 : 1) : a + (Math.random() - 0.5) * 0.8;
+    const sp = 120 + Math.random() * 260;
+    particles.push({ x: px, y: py, vx: Math.cos(out) * sp, vy: Math.sin(out) * sp, life: 0.35 + Math.random() * 0.3, color: Math.random() < 0.4 ? "#ffffff" : Math.random() < 0.5 ? pal.mid : pal.out, size: 3 + Math.random() * 3 });
+  }
+}
+
+function rmAddImpact(e) {
+  const fx = e.fx;
+  const big = Math.min(1.6, 0.6 + (e.power || 8) / 28);
+  if (fx === "vertical") {
+    rmImpacts.push({ kind: "crack", x: e.x, y: e.y, ang: e.ang, t: 0, life: 1.0, power: big, seed: Math.random() * 1000 });
+    rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.5, power: big * 1.1 });
+    shake = Math.max(shake, 16);
+  } else if (fx === "split") {
+    rmImpacts.push({ kind: "burst", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.45, power: big * 1.2, seed: Math.random() * 1000 });
+    rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.55, power: big });
+    shake = Math.max(shake, 13);
+  } else if (fx === "blunt" || fx === "focus" || fx === "dash") {
+    rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.45, power: big });
+    rmImpacts.push({ kind: "burst", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.3, power: big * 0.8, seed: Math.random() * 1000 });
+    shake = Math.max(shake, 9);
+  } else if (fx === "counter") {
+    rmImpacts.push({ kind: "burst", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.35, power: big, seed: Math.random() * 1000, white: true });
+    rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.35, power: big * 0.8 });
+    shake = Math.max(shake, 8);
+  } else { // levelslash / อื่นๆ
+    rmImpacts.push({ kind: "burst", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.34, power: big, seed: Math.random() * 1000 });
+    shake = Math.max(shake, 7);
+  }
+  spawnParticles(e.x, e.y, "#ff3a55", 8 + Math.round(big * 8), 260);
+  spawnParticles(e.x, e.y, "#ffffff", 5, 320);
+}
+
+function rmSeeded(seed) { let s = seed; return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+
+function drawRmImpacts(dt) {
+  for (const im of rmImpacts) {
+    im.t += dt;
+    if (im.t < 0) continue; // รอเริ่ม (วงที่หน่วงเวลา)
+    const k = Math.min(1, im.t / im.life);
+    ctx.save();
+    ctx.translate(im.x, im.y);
+    ctx.globalCompositeOperation = "lighter";
+    if (im.kind === "ring") {
+      for (let r = 0; r < 2; r++) {
+        const kk = Math.max(0, k - r * 0.12);
+        ctx.globalAlpha = (1 - kk) * 0.9;
+        ctx.strokeStyle = r === 0 ? "#ff4d63" : "#ffffff";
+        ctx.lineWidth = (r === 0 ? 8 : 3) * (1 - kk) + 1;
+        ctx.beginPath(); ctx.arc(0, 0, (20 + 90 * kk) * im.power, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (im.kind === "burst") {
+      const rnd = rmSeeded(im.seed);
+      const n = 11;
+      for (let i = 0; i < n; i++) {
+        const a = im.ang + Math.PI + (rnd() - 0.5) * 2.6 + (i % 2 ? Math.PI : 0) * 0; // กระจายออกเกือบรอบ เน้นย้อนทิศฟัน
+        const aa = rnd() < 0.5 ? a : im.ang + (rnd() - 0.5) * 1.6;
+        const len = (30 + rnd() * 60) * im.power;
+        const d0 = 8 + k * 30, d1 = d0 + len * (1 - k * 0.5);
+        ctx.globalAlpha = (1 - k) * 0.95;
+        ctx.strokeStyle = im.white || i % 3 === 0 ? "#ffffff" : "#ff3a55";
+        ctx.lineWidth = 3.5 * (1 - k) + 0.6;
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(Math.cos(aa) * d0, Math.sin(aa) * d0); ctx.lineTo(Math.cos(aa) * d1, Math.sin(aa) * d1); ctx.stroke();
+      }
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 55 * im.power);
+      g.addColorStop(0, "rgba(255,255,255," + (0.8 * (1 - k)).toFixed(2) + ")");
+      g.addColorStop(0.4, "rgba(255,40,70," + (0.5 * (1 - k)).toFixed(2) + ")");
+      g.addColorStop(1, "rgba(255,0,40,0)");
+      ctx.globalAlpha = 1; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, 55 * im.power, 0, Math.PI * 2); ctx.fill();
+    } else if (im.kind === "crack") {
+      // รอยแตกบนพื้นแนวฟัน: เส้นซิกแซกแตกกิ่ง ค่อยๆ จาง
+      ctx.globalCompositeOperation = "source-over";
+      const rnd = rmSeeded(im.seed);
+      const grow = Math.min(1, im.t / 0.12);
+      ctx.globalAlpha = 1 - Math.max(0, k - 0.4) / 0.6;
+      ctx.rotate(im.ang);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      for (let b = -2; b <= 2; b++) {
+        let x = 0, y = 0;
+        const len = (b === 0 ? 230 : 120 + rnd() * 70) * im.power * grow;
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        const steps = 9;
+        for (let i = 1; i <= steps; i++) { x = (len * i) / steps; y = b * 14 * (i / steps) + (rnd() - 0.5) * 16; ctx.lineTo(x, y); }
+        ctx.strokeStyle = "rgba(15,0,5,0.9)"; ctx.lineWidth = 6 - Math.abs(b); ctx.stroke();
+        ctx.strokeStyle = "rgba(255,50,80," + (0.8 * (1 - k)).toFixed(2) + ")"; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  rmImpacts = rmImpacts.filter((im) => im.t < im.life);
+}
+
+// ออร่า Red Mist (วาดใต้ตัวละคร): หมอกแดงวน (มากขึ้นตาม Red Mist stacks) / โล่ Focus Spirit / ชั้น Strength / วง Retaliate
+function drawRmAura(f) {
+  const t = performance.now() / 1000;
+  const R = f.r;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  if (f.ego) {
+    const st = f.redMist || 0;
+    const n = 7 + st * 2;
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < n; i++) {
+      const a = t * (0.8 + 0.12 * (i % 4)) + (i * Math.PI * 2) / n;
+      const rad = R * (1.0 + 0.28 * Math.sin(t * 2.1 + i));
+      const cx = Math.cos(a) * rad, cy = Math.sin(a) * rad * 0.85 - R * 0.1;
+      const rr = R * (0.34 + 0.06 * st);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      g.addColorStop(0, "rgba(255,40,70," + (0.32 + 0.04 * st) + ")");
+      g.addColorStop(1, "rgba(120,0,20,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    for (let i = 0; i < st; i++) { // ชั้น Red Mist: ดาบเล็กสีแดงโคจร
+      const a = -t * 1.6 + (i * Math.PI * 2) / Math.max(1, st);
+      ctx.save();
+      ctx.translate(Math.cos(a) * R * 1.35, Math.sin(a) * R * 1.35);
+      ctx.rotate(a + Math.PI / 2);
+      ctx.fillStyle = "#ff3a55"; ctx.shadowColor = "#ff1f45"; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(4, 5); ctx.lineTo(0, 2); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  if (f.guardT > 0) { // โล่ Focus Spirit: หกเหลี่ยมหมุน
+    const a = Math.min(1, f.guardT / 0.2);
+    ctx.globalAlpha = a;
+    ctx.rotate(t * 1.2);
+    ctx.shadowColor = "#ff8a9a"; ctx.shadowBlur = 16;
+    ctx.strokeStyle = "#ffd0d6"; ctx.lineWidth = 4;
+    ctx.fillStyle = "rgba(255,120,140,0.14)";
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const aa = (i * Math.PI) / 3; const x = Math.cos(aa) * R * 1.35, y = Math.sin(aa) * R * 1.35; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.rotate(-t * 2.4);
+    ctx.lineWidth = 2; ctx.globalAlpha = a * 0.6;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const aa = (i * Math.PI) / 3; const x = Math.cos(aa) * R * 1.12, y = Math.sin(aa) * R * 1.12; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.closePath(); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.rotate(t * 1.2);
+  }
+  ctx.shadowBlur = 0;
+  if (f.strengthT > 0 && f.strength > 0) { // Strength: วงส้มเต้นตามจังหวะ + เม็ดตามจำนวนชั้น
+    ctx.globalAlpha = Math.min(1, f.strengthT / 0.6);
+    ctx.strokeStyle = "rgba(255,170,70," + (0.55 + 0.25 * Math.sin(t * 9)) + ")";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, R * (1.12 + 0.04 * Math.sin(t * 9)), 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#ffb35a";
+    for (let i = 0; i < f.strength; i++) {
+      const a = -Math.PI / 2 + (i - (f.strength - 1) / 2) * 0.22;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * R * 1.12, Math.sin(a) * R * 1.12, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (f.def.retaliate) { // วง Retaliate: เต็มและกระพริบ = พร้อมสวนกลับ ไม่งั้นเดินเติมตามคูลดาวน์
+    const rt = f.def.retaliate;
+    const ready = f.retaliateCd <= 0;
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = ready ? "rgba(255,70,95," + (0.35 + 0.2 * Math.sin(t * 5)) + ")" : "rgba(255,255,255,0.25)";
+    ctx.beginPath();
+    const fill = ready ? 1 : 1 - f.retaliateCd / rt.cd;
+    ctx.arc(0, 0, R * 1.06, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fill);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// จอวิเคราะห์ท่าศัตรู: เล็งวงกลมหมุน + วงเล็บมุม + ป้ายบอกท่าที่อ่านออก
+function drawRmReads(dt) {
+  const t = performance.now() / 1000;
+  for (const r of rmReads) {
+    r.t += dt;
+    const g = r.fighter;
+    if (!g || g.hp <= 0) { r.t = r.life; continue; }
+    const k = r.t / r.life;
+    const a = Math.min(1, r.t / 0.12) * (1 - Math.max(0, k - 0.6) / 0.4);
+    const R = g.r * (1.55 - 0.15 * Math.min(1, r.t / 0.2));
+    const col = r.certain ? "#ff3a55" : "#ffd35a";
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.shadowColor = col; ctx.shadowBlur = 10;
+    ctx.save(); ctx.rotate(t * 1.8);
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    ctx.setLineDash([]);
+    for (let i = 0; i < 4; i++) { // วงเล็บมุม
+      ctx.save(); ctx.rotate((i * Math.PI) / 2 + Math.PI / 4);
+      ctx.beginPath(); ctx.moveTo(R + 4, -10); ctx.lineTo(R + 4, 0); ctx.lineTo(R + 14, 0); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-R * 0.5, 0); ctx.lineTo(R * 0.5, 0); ctx.moveTo(0, -R * 0.5); ctx.lineTo(0, R * 0.5); ctx.stroke(); // กากบาทกลาง
+    // เส้นสแกนวิ่งขึ้นลง
+    ctx.globalAlpha = a * 0.5;
+    const sy = Math.sin(t * 6) * R * 0.8;
+    ctx.beginPath(); ctx.moveTo(-R * 0.8, sy); ctx.lineTo(R * 0.8, sy); ctx.stroke();
+    ctx.restore();
+    // เส้นประจาก Red Mist ไปหาเป้า
+    const o = r.owner;
+    if (o && o.hp > 0) {
+      ctx.save();
+      ctx.globalAlpha = a * 0.45; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([4, 8]);
+      ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(g.x, g.y); ctx.stroke();
+      ctx.restore();
+    }
+    // ป้าย
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.textAlign = "center";
+    ctx.font = "700 16px " + FONT;
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.75)";
+    const line1 = (r.certain ? "อ่านออก: " : "คาดว่าจะใช้: ") + r.name;
+    const line2 = "[" + (RM_KIND_TH[r.kind] || "") + "]";
+    ctx.strokeText(line1, g.x, g.y - g.r - 38); ctx.fillStyle = col; ctx.fillText(line1, g.x, g.y - g.r - 38);
+    ctx.font = "600 13px " + FONT;
+    ctx.strokeText(line2, g.x, g.y - g.r - 22); ctx.fillStyle = "#ffffff"; ctx.fillText(line2, g.x, g.y - g.r - 22);
+    ctx.restore();
+  }
+  rmReads = rmReads.filter((r) => r.t < r.life);
+}
 
 // ---------- Warden: Sonic Boom (ลำแสงวงคลื่น) / Roar (วงคำรามรอบตัว) / ประกายชาร์จ ----------
 function drawSonicBeam(w) {
@@ -4391,6 +4767,7 @@ function render() {
         ctx.globalAlpha = 0.72;
       }
       if (battle.layout && battle.layout.colors && f.idx >= 0 && battle.layout.colors[f.idx]) drawTeamMark(f, battle.layout.colors[f.idx], f.idx + 1);
+      if (f.def.fxStyle) drawRmAura(f);
       drawFighter(f, keyOf(f.def));
       if (f.isEnemy) drawEnemyBar(f);
       ctx.globalAlpha = 1;
@@ -4399,7 +4776,7 @@ function render() {
       if (f.cast && f.cast.sk.type === "timeaccel") drawAccelAura(f);
       if (f.cast && f.cast.sk.type === "squeeze") drawHamster(f);
       if (f.cast && f.cast.sk.type === "metavision") drawMetaAura(f);
-      if (f.ego) drawEgoAura(f);
+      if (f.ego && !f.def.fxStyle) drawEgoAura(f);
       if (f.def.armorAt) drawWitherSelf(f);
       if (f.bleedT > 0) drawBleed(f);
       if (f.mind > 4 || f.stun > 0 || battle.isDazed(f)) drawMindAura(f);
@@ -4441,6 +4818,8 @@ function render() {
       ctx.restore();
     }
     drawShards();
+    drawRmImpacts(1 / 60);
+    drawRmReads(1 / 60);
     for (const f of battle.fighters) if (f.hp > 0 && f.cast && f.cast.sk.type === "metavision") drawMetaThreats(f);
     for (const f of battle.fighters) if (f.hp > 0) drawDuelLink(f);
 
@@ -4479,7 +4858,8 @@ function render() {
     for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life / 0.5);
       ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+      const ps = p.size || 6;
+      ctx.fillRect(p.x - ps / 2, p.y - ps / 2, ps, ps);
     }
     ctx.globalAlpha = 1;
     ctx.textAlign = "center";

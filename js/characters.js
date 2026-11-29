@@ -686,6 +686,9 @@ const CHARACTERS = {
     egoAt: 0.5, // เลือดเหลือครึ่งเดียว = E.G.O. ปรากฏ
     egoMult: 1.75, // E.G.O.: ดาเมจ x1.2
     // ---- Passive (อ้างอิง Reception ของ Kali ใน Library of Ruina) ----
+    fxStyle: "redmist", // ใช้เอฟเฟกต์ฟัน/ออร่าแบบ Red Mist (js/main.js)
+    // analyst: วิเคราะห์ท่าศัตรู (ทายท่าถัดไปจากท่าที่กำลังร่าย/ที่พร้อม/ประวัติลำดับท่า) แล้วเลือกท่าดาเมจสูงสุดที่เหมาะกับสถานการณ์ evadeBonus = โอกาสหลบเพิ่มตอนอ่านท่าออก
+    analyst: { evadeBonus: 0.3 },
     egoFloor: true, // Kali: ก่อน E.G.O. ปรากฏ เลือดไม่ลดต่ำกว่าเส้น egoAt (ตายไม่ได้จนกว่าจะเข้า E.G.O.) พอปรากฏ = ฟื้นสติเต็ม
     retaliate: { damage: 6, reach: 190, cd: 5, knockback: 140 }, // Retaliate: โดนตีระยะประชิดแล้วสวนด้วยฟันทันที (พัก cd วินาที) ศัตรูไกลกว่า reach = สวนไม่ได้
     strongest: { speedMult: 1.1 }, // The Strongest: ลูกเต๋าความเร็วต่ำสุดถูกยกเป็นสูงสุด -> เคลื่อนที่เร็วขึ้นเสมอ
@@ -694,6 +697,7 @@ const CHARACTERS = {
       { name: "Kali", desc: "ก่อน E.G.O. ปรากฏ เลือดไม่ลดต่ำกว่าครึ่ง (ตายไม่ได้) พอ E.G.O. ปรากฏ ฟื้นสติเต็ม" },
       { name: "Retaliate", desc: "โดนตีระยะประชิดแล้วสวนกลับด้วยฟันทันที (ดาเมจ 6) พัก 5 วิ" },
       { name: "The Strongest", desc: "เคลื่อนที่เร็วขึ้นถาวร +10%" },
+      { name: "วิเคราะห์ท่า", desc: "ทายท่าถัดไปของศัตรูจากท่าที่กำลังร่าย/พร้อมใช้/ประวัติลำดับท่า เลือกท่าดาเมจสูงสุดที่เหมาะ (ตั้งการ์ดรับท่าใกล้ตัว ฟันทำลายกระสุน) ปิดฉากก่อนถ้าฆ่าได้ และหลบง่ายขึ้นตอนอ่านท่าออก" },
       { name: "The Red Mist (E.G.O.)", desc: "ตอน E.G.O. ฆ่าศัตรูได้ +1 ชั้น ดาเมจ +8% ต่อชั้น สูงสุด 5 ชั้น" },
     ],
     // ภาพตัวละครตามสถานะ/ท่า (autoPose): idle ยืนนิ่ง/ติดสถานะ, move เคลื่อนที่, slash/pierce/blunt ตอนใช้สกิล, block ป้องกัน,
@@ -816,6 +820,7 @@ const CHARACTERS = {
         cooldown: 3.6,
         initialCooldown: 1,
         frame: "blunt",
+        fx: "blunt",
         duration: 0.55,
         fireDelay: 0.22,
         reach: 130,
@@ -835,6 +840,7 @@ const CHARACTERS = {
         initialCooldown: 4,
         frame: "block",
         strikeFrame: "blunt",
+        fx: "focus",
         duration: 1.0,
         fireDelay: 0.6,
         guard: { reduce: 0.7, dur: 0.75 },
@@ -853,7 +859,7 @@ const CHARACTERS = {
         cooldown: 11,
         initialCooldown: 5,
         frame: "slash",
-        fx: "levelslash",
+        fx: "vertical",
         duration: 0.75,
         fireDelay: 0.32,
         reach: 300,

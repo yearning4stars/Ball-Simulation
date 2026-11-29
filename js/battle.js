@@ -225,6 +225,8 @@ class Battle {
       strengthT: 0,
       strengthPct: 0,
       retaliateCd: 0, // Retaliate (Red Mist): พักการสวนกลับ 0 = พร้อม
+      readAlert: 0, // Red Mist (analyst): อ่านท่าศัตรูออกแล้วเตรียมตัว (วินาทีที่เหลือ) หลบได้ง่ายขึ้น
+      readT: 0, // พักการแสดงเอฟเฟกต์ "อ่านท่า"
       redMist: 0, // Red Mist stacks (ฆ่าศัตรูตอน E.G.O. แล้วดาเมจเพิ่ม)
       ccT: 0, // กันสถานะ (สตัน/ใบ้) หลัง Shuffle
       duel: null, // กำลังดวลกับใคร {target, t, mult}
@@ -281,6 +283,7 @@ class Battle {
     // ชะลอเวลา (Johan): คนอื่นที่อยู่ในวงจะเดินช้าลง / เร่งเวลา: ผู้ใช้เองเดินเร็วขึ้น
     this.slower = this.fighters.find((f) => f.cast && f.cast.sk.type === "timeslow") || null;
     this._listen(heardEvents, dt);
+    this._observe();
     for (const f of this.fighters) {
       if (f.hp <= 0) continue;
       let enemy = this._target(f);
@@ -320,6 +323,8 @@ class Battle {
       } else { f.bleedAcc = 0; f.bleedKind = "blood"; }
       f.blockT = Math.max(0, f.blockT - fdt);
       f.guardT = Math.max(0, f.guardT - fdt);
+      f.readAlert = Math.max(0, f.readAlert - fdt);
+      f.readT = Math.max(0, f.readT - fdt);
       f.retaliateCd = Math.max(0, f.retaliateCd - fdt);
       if (f.strengthT > 0) { f.strengthT -= fdt; if (f.strengthT <= 0) f.strength = 0; }
       f.blockCd = Math.max(0, f.blockCd - fdt);
@@ -618,7 +623,10 @@ class Battle {
       if (f.hp <= 0 || !this._foes(f).length) pick = -1;
     }
     const timeBusy = this.rewind || this.fighters.some((g) => g.cast && TIME_SKILLS.includes(g.cast.sk.type));
-    for (let i = 0; pick === -1 && i < f.skills.length; i++) {
+    const forced = pick !== -1;
+    const analyst = !!f.def.analyst && !forced;
+    const cands = []; // ท่าที่ใช้ได้ทั้งหมด (analyst เลือกเองจากดาเมจ/การอ่านท่าศัตรู ตัวอื่นเอาท่าแรกที่พร้อม)
+    for (let i = 0; (pick === -1 || analyst) && i < f.skills.length; i++) {
       const s2 = f.skills[i];
       if (f.cds[i] > 0) continue;
       if (timeBusy && TIME_SKILLS.includes(s2.type)) continue; // เวลาถูกแตะอยู่แล้ว
@@ -635,8 +643,10 @@ class Battle {
       if (s2.maxRange && Math.hypot(enemy.x - f.x, enemy.y - f.y) > s2.maxRange) continue; // ศัตรูไกลเกินระยะ
       // เตะบอลได้เมื่อมีบอลเปล่าให้เตะ (ถ้าบอลกำลังลอยเป็นอันตรายอยู่ ต้องรอ)
       if (s2.type === "ballkick" && (!this.balls.length || (this.balls[0].hot && !this._volleyable(f, this.balls[0], s2)))) continue; // บอลลอยอยู่ต้องรอ ยกเว้นพุ่งเข้าหาแรงพอ = เตะวอลเลย์สวนได้
+      cands.push(i);
       if (pick === -1 || f.cds[i] < f.cds[pick]) pick = i;
     }
+    if (analyst && cands.length) pick = this._analystPick(f, enemy, cands);
     if (pick === -1) return;
 
     const sk = f.skills[pick];
@@ -758,6 +768,7 @@ class Battle {
       f.combatT = 0;
       this.events.push({ type: "slash", x: hx, y: hy, ang: Math.atan2(dy, dx) });
       landed = true;
+      if (f.def.fxStyle) this.events.push({ type: "impact", x: hx, y: hy, ang: Math.atan2(dy, dx), power: dealt, fx: sk.fx || "slash", owner: f });
       // โดนแรง (ดาเมจถึง strongAt): คูลดาวน์ของท่านี้ลดลง strongCdCut วินาที (เหมือนต้นฉบับที่ลดคอสต์หน้าเพจ)
       if (sk.strongAt && sk.strongCdCut && dealt >= sk.strongAt && c.i !== undefined) f.cds[c.i] = Math.max(0, f.cds[c.i] - sk.strongCdCut);
       if (t.hp <= 0) this._noteKill(f);
@@ -2023,6 +2034,7 @@ class Battle {
     if (dsk.maxMult) mult = Math.min(dsk.maxMult, mult);
     if (dsk.killChain) attacker.chainMult = 1;
     this._damage(target, this._out(attacker, dsk.damage * mult), attacker.x + nx * attacker.r, attacker.y + ny * attacker.r, true);
+    if (attacker.def.fxStyle) this.events.push({ type: "impact", x: attacker.x + nx * attacker.r, y: attacker.y + ny * attacker.r, ang: Math.atan2(ny, nx), power: dsk.damage * mult, fx: "dash", owner: attacker });
     if (target.hp <= 0) this._noteKill(attacker);
     if (dsk.killChain && target.hp <= 0) {
       // ฆ่าได้: ครั้งต่อไปดาเมจ x killMult แล้วพุ่งใส่ตัวต่อไปทันที (ไม่รอคูลดาวน์) ทำซ้ำได้ไม่จำกัด
@@ -2509,6 +2521,112 @@ class Battle {
     }
   }
 
+  // ---------- Red Mist (def.analyst): วิเคราะห์การโจมตีของศัตรู ทายท่าถัดไป แล้วเลือกท่าที่เหมาะสม ----------
+  // ดูศัตรูร่ายท่าอะไรอยู่ (ท่าที่กำลังร่ายคือคำตอบแน่นอน) จำประวัติลำดับท่า (หลังท่า A มักตามด้วยท่า B) แล้วทายท่าถัดไป
+  _observe() {
+    for (const g of this.fighters) {
+      const c = g.hp > 0 ? g.cast : null;
+      if (!c) { g._seenCast = null; continue; }
+      if (g._seenCast === c) continue;
+      g._seenCast = c; // เพิ่งเริ่มร่ายท่าใหม่
+      for (const a of this.fighters) if (a.def.analyst && a.hp > 0 && a.team !== g.team) this._noteCast(a, g, c.sk);
+    }
+  }
+
+  _noteCast(a, g, sk) {
+    if (!a.read) a.read = new Map();
+    let m = a.read.get(g);
+    if (!m) { m = { last: null, count: {}, trans: {} }; a.read.set(g, m); }
+    const n = sk.name || sk.type;
+    m.count[n] = (m.count[n] || 0) + 1;
+    if (m.last) { const t = (m.trans[m.last] = m.trans[m.last] || {}); t[n] = (t[n] || 0) + 1; }
+    m.last = n;
+    if (this._threatDamage(sk) > 0 || this._threatKind(sk) !== "utility") {
+      a.readAlert = 0.8; // อ่านท่าออกแล้ว: ช่วงสั้นๆ นี้หลบได้ง่ายขึ้น
+      if (a.readT <= 0) {
+        a.readT = 0.5;
+        this.events.push({ type: "analyze", fighter: g, owner: a, name: n, kind: this._threatKind(sk), certain: true });
+      }
+    }
+  }
+
+  _threatKind(sk) {
+    if (sk.type === "projectile" || sk.type === "ballkick") return "ranged";
+    if (sk.type === "shockwave") return (sk.waveArcDeg || 0) >= 360 ? "aoe" : "ranged";
+    if (["dash", "slash", "duel", "triplethreat", "katana", "timeerase"].includes(sk.type)) return "melee";
+    return "utility";
+  }
+
+  _threatDamage(sk) {
+    return (sk.damage || 0) * (sk.count || 1);
+  }
+
+  // ทายท่าถัดไปของศัตรู g (มองจากฝั่ง a): ท่าที่กำลังร่าย = แน่นอน ไม่งั้นดูท่าที่ "พร้อมใช้ในเร็วๆ นี้" + ประวัติลำดับท่า
+  _predictFoe(a, g) {
+    if (g.cast && g.cast.sk) return { sk: g.cast.sk, certain: true, eta: Math.max(0, (g.cast.sk.fireDelay || 0) - g.cast.t) };
+    if (!g.skills || !g.cds || g.stun > 0 || g.freezeT > 0 || !g.skills.length) return null; // ภาพลวงของ FuNx ตอนตัดเวลา ไม่มีสกิล
+    const m = a.read && a.read.get(g);
+    const dist = Math.hypot(g.x - a.x, g.y - a.y);
+    let best = null;
+    let bw = 0;
+    let rank = 0;
+    g.skills.forEach((k) => {
+      const i = g.skills.indexOf(k);
+      const wait = Math.max(0, g.cds[i]) + Math.max(0, g.gcd || 0);
+      if (wait > 0.8) return; // ยังไม่พร้อมในเร็วๆ นี้
+      const n = k.name || k.type;
+      let w = 2 / (1 + rank++); // เกมเลือกท่าแรกที่พร้อม: ลำดับต้นๆ น่าจะถูกใช้ก่อน
+      if (m) w += 3 * ((m.trans[m.last] || {})[n] || 0) + 0.6 * (m.count[n] || 0);
+      if (k.maxRange && dist > k.maxRange) w *= 0.3;
+      if (this._threatKind(k) === "utility" && !this._threatDamage(k)) w *= 0.5;
+      if (w > bw) { bw = w; best = { sk: k, certain: false, eta: wait }; }
+    });
+    return best;
+  }
+
+  // ดาเมจที่คาดว่าจะได้จากท่านี้กับเป้านี้ (รวมตัวคูณ E.G.O./Strength/Red Mist/เป้าเลือดต่ำของ Onrush/เลือดไหล)
+  _expectedDamage(f, sk, t) {
+    let m = this._dmgMult(f, t);
+    if (sk.grantsEgo && !f.ego && f.def.egoMult) m *= f.def.egoMult;
+    if (sk.lowHpMult && t.hp < t.maxHp * (sk.lowHpBelow || 0.5)) m *= sk.lowHpMult;
+    if (sk.maxMult) m = Math.min(sk.maxMult, m);
+    let d = (sk.damage || 0) * m * (sk.count || 1);
+    if (sk.bleed) d += sk.bleed * (sk.bleedDps || 2) * 0.8;
+    return d;
+  }
+
+  // เลือกท่าจาก cands: ดาเมจคาดการณ์สูงสุดก่อน + โบนัสถ้าท่านั้นรับมือท่าที่ศัตรูกำลังจะใช้ได้ดี + ปิดฉากถ้าฆ่าได้
+  _analystPick(f, enemy, cands) {
+    const real = enemy && enemy !== f && enemy.team !== f.team && enemy.skills && enemy.cds;
+    const pred = real ? this._predictFoe(f, enemy) : null;
+    const kind = pred ? this._threatKind(pred.sk) : "utility";
+    const inc = pred ? this._threatDamage(pred.sk) * (pred.certain ? 1 : 0.7) : 0;
+    let best = -1;
+    let bs = -Infinity;
+    let top = -1; // ท่าที่ดาเมจสูงสุดล้วนๆ (ไว้เทียบว่าเลือกเพราะตอบโต้หรือไม่)
+    let tb = -Infinity;
+    for (const i of cands) {
+      const sk = f.skills[i];
+      const dmg = this._expectedDamage(f, sk, enemy);
+      let s = dmg;
+      if (dmg >= enemy.hp && real) s += 1000; // ฆ่าได้ = ปิดฉากก่อน
+      if (dmg > tb) { tb = dmg; top = i; }
+      if (pred && inc > 0) {
+        if (sk.guard && (kind === "melee" || kind === "aoe")) s += inc * sk.guard.reduce * 1.3 + (f.def.retaliate ? f.def.retaliate.damage * 0.5 : 0); // ตั้งการ์ดรับท่าที่กำลังมา
+        if (sk.projectileEffect === "stop" && (kind === "ranged" || kind === "aoe")) s += inc * 0.9; // ฟันทำลายกระสุน/คลื่น
+        if (sk.cdPenalty) s += inc * (pred.certain ? 0.7 : 0.5); // บั่นทอนทุกสกิล: ท่าที่ทายไว้โดนแน่
+        if (sk.breakOne && real) s += (inc * (pred.certain ? 0.6 : 0.5)) / Math.max(1, enemy.cds.length * 0.5); // ทำลายสกิลเดียวสุ่ม
+      }
+      if (s > bs) { bs = s; best = i; }
+    }
+    if (f.readT <= 0 && best >= 0) {
+      f.readT = 0.5;
+      if (pred && real) this.events.push({ type: "analyze", fighter: enemy, owner: f, name: pred.sk.name || pred.sk.type, kind, certain: pred.certain, next: true });
+      this.events.push({ type: "rmPick", fighter: f, name: f.skills[best].name || f.skills[best].type, why: bs >= 1000 ? "finish" : best !== top ? "counter" : "max" });
+    }
+    return best;
+  }
+
   // Strength: ฟาดโดนแล้วได้ชั้นพลังเพิ่ม (st.add ต่อครั้ง สูงสุด st.max) นาน st.dur วินาที ชั้นละ st.pct ของดาเมจ
   _gainStrength(f, st) {
     f.strength = Math.min(st.max, (f.strength || 0) + st.add);
@@ -2542,11 +2660,12 @@ class Battle {
     const dist = Math.hypot(dx, dy) || 0.0001;
     const hx = best.x - (dx / dist) * best.r;
     const hy = best.y - (dy / dist) * best.r;
-    this.events.push({ type: "slashFx", x: f.x, y: f.y, ang: Math.atan2(dy, dx), arc: 70, reach: rt.reach, fx: "slash", color: f.def.color, owner: f });
+    this.events.push({ type: "slashFx", x: f.x, y: f.y, ang: Math.atan2(dy, dx), arc: 70, reach: rt.reach, fx: "counter", color: f.def.color, owner: f });
     this.events.push({ type: "retaliate", x: f.x, y: f.y });
     this._damage(best, this._out(f, rt.damage * this._dmgMult(f, best)), hx, hy, true);
     this._knock(best, dx, dy, rt.knockback || 0);
     this.events.push({ type: "slash", x: hx, y: hy, ang: Math.atan2(dy, dx) });
+    this.events.push({ type: "impact", x: hx, y: hy, ang: Math.atan2(dy, dx), power: rt.damage, fx: "counter", owner: f });
     if (best.hp <= 0) this._noteKill(f);
   }
 
@@ -2608,7 +2727,7 @@ class Battle {
     // ป้องกันตัว (def.evade / def.block): ทำได้ตอนไม่ได้ใช้สกิล และไม่ใช้กับเลือดไหล
     if (!noEvent && !f.cast && !f.dead) {
       const ev = f.def.evade;
-      if (ev && f.evadeCd <= 0 && this.rng() < ev.chance) { // หลบพ้น: ไม่เสียเลือด สไลด์หนี
+      if (ev && f.evadeCd <= 0 && this.rng() < ev.chance + (f.readAlert > 0 && f.def.analyst ? f.def.analyst.evadeBonus || 0 : 0)) { // หลบพ้น: ไม่เสียเลือด สไลด์หนี
         f.evadeT = ev.dur;
         f.evadeCd = ev.cd;
         const a = this.rng() * Math.PI * 2;
