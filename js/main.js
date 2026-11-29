@@ -2530,13 +2530,14 @@ function drawSpikedPlungers(f) {
   const wp = f.weapon;
   const n = wp.count || 1;
   const s0 = f.r * (wp.startRatio || 0.5);
-  const reach = f.r + wp.length;
   const head = wp.headRadius || 16;
   f._spk = (f._spk || 0) + ((f.spikeOut ? 1 : 0) - (f._spk || 0)) * 0.25; // สไปก์ยืด/หดนุ่มๆ
   const spk = f._spk;
   const cdMax = wp.hitCooldown || 0.4;
   for (let k = 0; k < n; k++) {
     const cd = k === 0 ? f.weaponCd : f.bladeCd ? f.bladeCd[k] : 0;
+    const stab = k === 0 && f.cast && f.cast.sk.type === "plungerstab"; // ท่าแทง: อันช้ายื่น/หดตามท่า
+    const reach = f.r + wp.length + (stab ? f.cast.ext || 0 : 0);
     const hot = cd > cdMax - 0.12; // เพิ่งฟันโดน: เรืองแสง
     ctx.save();
     ctx.translate(f.x, f.y);

@@ -563,6 +563,8 @@ class Battle {
         }
       } else if (sk.type === "slash") {
         this._slashRun(f, enemy, sk, c, dt);
+      } else if (sk.type === "plungerstab") {
+        this._plungerStabRun(f, enemy, sk, c, dt);
       } else if (sk.type === "summon") {
         if (!c.fired && c.t >= (sk.fireDelay || 0)) {
           c.fired = true;
@@ -711,6 +713,47 @@ class Battle {
       this.events.push({ type: "metaStart", x: f.x, y: f.y });
     } else if (sk.type === "timeslow") {
       this.events.push({ type: "slow", x: f.x, y: f.y, radius: sk.radius || 300 });
+    }
+  }
+
+  // ---------- แทงด้วย Plunger ช้า (Plungerman): ที่ปั๊มอันช้า (อันที่ 0) ชี้ไปที่ศัตรู ง้างถอยหลัง -> พุ่งแทงยื่นยาวออกไป -> ค้างไว้ -> หดกลับ ----------
+  // sk: windup (เวลาง้าง) thrust (เวลาพุ่ง) hold (ค้าง) pull (ระยะง้างถอย px) extend (ระยะที่ยื่นเพิ่ม px) step (ก้าวเข้าหาศัตรู px/วิ) damage knockback
+  _plungerStabRun(f, enemy, sk, c, dt) {
+    const wind = sk.windup || 0.4, thr = sk.thrust || 0.14, hold = sk.hold || 0.2, dur = sk.duration;
+    const dx = enemy.x - f.x;
+    const dy = enemy.y - f.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (c.t < wind + thr * 0.5) c.ang = Math.atan2(dy, dx); // เล็งตามศัตรูจนถึงตอนพุ่ง
+    const stand = f.r + enemy.r + (f.weapon.length || 64) * 0.7;
+    if (sk.step && c.t < wind + thr && d > stand) { // ก้าวเข้าหาให้ถึงระยะแทง
+      const mv = Math.min(sk.step * dt, d - stand);
+      f.x = Math.max(f.r, Math.min(this.w - f.r, f.x + (dx / d) * mv));
+      f.y = Math.max(f.r, Math.min(this.h - f.r, f.y + (dy / d) * mv));
+    }
+    const t = c.t;
+    const ease = (u) => Math.max(0, Math.min(1, u));
+    let ext;
+    if (t < wind) ext = -(sk.pull || 22) * ease(t / wind); // ง้างถอยหลัง
+    else if (t < wind + thr) ext = -(sk.pull || 22) + ((sk.extend || 110) + (sk.pull || 22)) * ease((t - wind) / thr); // พุ่งแทง
+    else if (t < wind + thr + hold) ext = sk.extend || 110; // ค้างไว้
+    else ext = (sk.extend || 110) * (1 - ease((t - wind - thr - hold) / Math.max(0.01, dur - wind - thr - hold))); // หดกลับ
+    c.ext = ext;
+    f.weaponAng = c.ang;
+    if (!c.hit && t >= wind && t < wind + thr + hold && !f.disarmed) {
+      const wp = f.weapon;
+      const s0 = f.r * (wp.startRatio || 0.5);
+      const s1 = f.r + wp.length + ext;
+      const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+      const head = wp.headRadius || 0;
+      const stabWp = Object.assign({}, wp, { damage: sk.damage, knockback: sk.knockback || wp.knockback });
+      for (const foe of this._foes(f)) {
+        if (foe === this.eraser || foe.hp <= 0) continue;
+        if (this._weaponHit(f, foe, stabWp, s0, s1, ca, sa, head, ca * (s1 - head), sa * (s1 - head), (wp.width || 8) / 2, 0, 1)) {
+          c.hit = true;
+          this.events.push({ type: "spikeHit", x: foe.x - ca * foe.r, y: foe.y - sa * foe.r, ang: c.ang });
+          break;
+        }
+      }
     }
   }
 
@@ -1450,6 +1493,16 @@ class Battle {
     return f.weaponAng + (k * Math.PI * 2) / (wp.count || 1);
   }
 
+  // อันที่ 0 กำลังแทง (สกิล plungerstab)? ถ้าใช่ อันนั้นไม่หมุนและยื่น/หดตามท่า
+  _stabbing(f) {
+    return !!(f.cast && f.cast.sk.type === "plungerstab");
+  }
+
+  // ความยาวอาวุธอันที่ k (อันที่ 0 ยื่น/หดตามท่าแทง)
+  _bladeLen(f, k) {
+    return f.weapon.length + (k === 0 && this._stabbing(f) ? f.cast.ext || 0 : 0);
+  }
+
   // กลับทิศหมุนของอาวุธอันที่ k (ถ้าไม่ได้หมุนแยกกัน = กลับทั้งชุด)
   _flipBlade(f, k) {
     if (f.weapon.speeds && k > 0) f.bladeDir[k] *= -1; else f.weaponDir *= -1;
@@ -1459,7 +1512,9 @@ class Battle {
   _spinBlades(f, dt, mult, near) {
     const wp = f.weapon;
     if (!wp.speeds) { f.weaponAng += f.weaponDir * wp.spinSpeed * mult * near * dt; return; }
+    const stab = this._stabbing(f);
     for (let k = 0; k < wp.speeds.length; k++) {
+      if (k === 0 && stab) continue; // อันช้ากำลังแทง
       const d = wp.speeds[k] * mult * near * dt;
       if (k === 0) f.weaponAng += f.weaponDir * d; else f.bladeAng[k] += f.bladeDir[k] * d;
     }
@@ -1469,11 +1524,11 @@ class Battle {
     const wp = f.weapon;
     const n = wp.count || 1; // จำนวนใบ/อันที่หมุนรอบตัว (Plungerman = 2 วางห่างกันเท่าๆ กัน)
     const s0 = f.r * (wp.startRatio || 0.5);
-    const s1 = f.r + wp.length;
     const head = wp.headRadius || 0;
-    const rodEnd = head ? s1 - head : s1;
     const shapes = [];
     for (let k = 0; k < n; k++) {
+      const s1 = f.r + this._bladeLen(f, k);
+      const rodEnd = head ? s1 - head : s1;
       const ang = this._bladeAng(f, k);
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
@@ -1777,7 +1832,8 @@ class Battle {
       const ang = this._bladeAng(f, k);
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
-      blades.push({ k, ca, sa, hcx: ca * (s1 - head), hcy: sa * (s1 - head) });
+      const bs1 = f.r + this._bladeLen(f, k);
+      blades.push({ k, ca, sa, s1: bs1, hcx: ca * (bs1 - head), hcy: sa * (bs1 - head) });
     }
 
     // ปัดกระสุน/บอลของศัตรูด้วยทุกใบ
@@ -1786,7 +1842,7 @@ class Battle {
         if (p.owner === f || p.owner.team === f.team || p.dead || p.indestructible || p.hoop) continue; // ไม่ปัดกระสุนเพื่อนร่วมทีม / ลูกบาสที่
         const qx = p.x - f.x;
         const qy = p.y - f.y;
-        const tt = Math.max(s0, Math.min(s1, qx * bl.ca + qy * bl.sa));
+        const tt = Math.max(s0, Math.min(bl.s1, qx * bl.ca + qy * bl.sa));
         const hitRod = Math.hypot(qx - bl.ca * tt, qy - bl.sa * tt) <= p.r + reachW + 3;
         const hitHead = head > 0 && Math.hypot(qx - bl.hcx, qy - bl.hcy) <= p.r + head + 2;
         if (hitRod || hitHead) {
@@ -1798,7 +1854,7 @@ class Battle {
         if (!b.hot || b.owner.team === f.team || b.reflectCd > 0) continue;
         const qx = b.x - f.x;
         const qy = b.y - f.y;
-        const tt = Math.max(s0, Math.min(s1, qx * bl.ca + qy * bl.sa));
+        const tt = Math.max(s0, Math.min(bl.s1, qx * bl.ca + qy * bl.sa));
         const hitRod = Math.hypot(qx - bl.ca * tt, qy - bl.sa * tt) <= b.r + reachW + 3;
         const hitHead = head > 0 && Math.hypot(qx - bl.hcx, qy - bl.hcy) <= b.r + head + 2;
         if (hitRod || hitHead) {
@@ -1810,9 +1866,10 @@ class Battle {
     }
     for (const bl of blades) {
       if ((bl.k === 0 ? f.weaponCd : f.bladeCd[bl.k]) > 0) continue;
+      if (bl.k === 0 && this._stabbing(f)) continue; // อันช้ากำลังแทง: ใช้ดาเมจของท่าแทงแทน
       for (const foe of this._foes(f)) {
         if (foe === this.eraser) continue; // ฟันคนที่อยู่นอกความจริงไม่โดน
-        if (this._weaponHit(f, foe, wp, s0, s1, bl.ca, bl.sa, head, bl.hcx, bl.hcy, reachW, bl.k, rage)) break; // ใบเดียวฟันโดนได้ทีละคนต่อครั้ง
+        if (this._weaponHit(f, foe, wp, s0, bl.s1, bl.ca, bl.sa, head, bl.hcx, bl.hcy, reachW, bl.k, rage)) break; // ใบเดียวฟันโดนได้ทีละคนต่อครั้ง
       }
     }
   }
@@ -2614,7 +2671,7 @@ class Battle {
   _threatKind(sk) {
     if (sk.type === "projectile" || sk.type === "ballkick") return "ranged";
     if (sk.type === "shockwave") return (sk.waveArcDeg || 0) >= 360 ? "aoe" : "ranged";
-    if (["dash", "slash", "duel", "triplethreat", "katana", "timeerase"].includes(sk.type)) return "melee";
+    if (["dash", "slash", "duel", "triplethreat", "katana", "timeerase", "plungerstab"].includes(sk.type)) return "melee";
     return "utility";
   }
 
