@@ -385,6 +385,7 @@ class Battle {
         if (F[i].team !== F[j].team) this._weaponClash(F[i], F[j]); // อาวุธชนอาวุธ: ปัดกันและเด้งออก (ก่อนคิดว่าอาวุธโดนตัว)
       }
     }
+    for (const f of this.fighters) this._checkPhase2(f); // เลือดถึงเกณฑ์ -> เปลี่ยนร่าง (Plungerman -> Glitchmobile)
     for (const f of this.fighters) {
       if (f.hp > 0 && f.weapon && !f.disarmed && !(f.tridentAway > 0) && !(f.freezeT > 0)) this._updateWeapon(f, this._target(f), f.tdt);
     }
@@ -716,34 +717,26 @@ class Battle {
     }
   }
 
-  // ---------- แทงด้วย Plunger ช้า (Plungerman): ที่ปั๊มอันช้า (อันที่ 0) ชี้ไปที่ศัตรู ง้างถอยหลัง -> พุ่งแทงยื่นยาวออกไป -> ค้างไว้ -> หดกลับ ----------
-  // sk: windup (เวลาง้าง) thrust (เวลาพุ่ง) hold (ค้าง) pull (ระยะง้างถอย px) extend (ระยะที่ยื่นเพิ่ม px) step (ก้าวเข้าหาศัตรู px/วิ) damage knockback
+  // ---------- แทงด้วย Plunger ช้า (Plungerman): ที่ปั๊มอันช้า (อันที่ 0) ชี้ไปที่ศัตรู ตัวถอยหลังง้าง -> พุ่งตัวไปข้างหน้าพร้อมแทง -> ค้างแป๊บ -> กลับไปหมุนต่อ ----------
+  // ที่ปั๊ม "ไม่ยืด" ความยาวคงที่ตลอด ระยะที่เพิ่มมาจากตัวที่พุ่งไปข้างหน้า
+  // sk: windup (เวลาง้าง) thrust (เวลาพุ่ง) hold (ค้าง) recoil (ความเร็วถอยตอนง้าง px/วิ) lunge (ความเร็วพุ่ง px/วิ) damage knockback
   _plungerStabRun(f, enemy, sk, c, dt) {
-    const wind = sk.windup || 0.4, thr = sk.thrust || 0.14, hold = sk.hold || 0.2, dur = sk.duration;
+    const wind = sk.windup || 0.4, thr = sk.thrust || 0.14, hold = sk.hold || 0.2;
     const dx = enemy.x - f.x;
     const dy = enemy.y - f.y;
-    const d = Math.hypot(dx, dy) || 1;
     if (c.t < wind + thr * 0.5) c.ang = Math.atan2(dy, dx); // เล็งตามศัตรูจนถึงตอนพุ่ง
-    const stand = f.r + enemy.r + (f.weapon.length || 64) * 0.7;
-    if (sk.step && c.t < wind + thr && d > stand) { // ก้าวเข้าหาให้ถึงระยะแทง
-      const mv = Math.min(sk.step * dt, d - stand);
-      f.x = Math.max(f.r, Math.min(this.w - f.r, f.x + (dx / d) * mv));
-      f.y = Math.max(f.r, Math.min(this.h - f.r, f.y + (dy / d) * mv));
+    const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+    const mv = c.t < wind ? -(sk.recoil || 60) * dt : c.t < wind + thr ? (sk.lunge || 900) * dt : 0;
+    if (mv) {
+      f.x = Math.max(f.r, Math.min(this.w - f.r, f.x + ca * mv));
+      f.y = Math.max(f.r, Math.min(this.h - f.r, f.y + sa * mv));
     }
-    const t = c.t;
-    const ease = (u) => Math.max(0, Math.min(1, u));
-    let ext;
-    if (t < wind) ext = -(sk.pull || 22) * ease(t / wind); // ง้างถอยหลัง
-    else if (t < wind + thr) ext = -(sk.pull || 22) + ((sk.extend || 110) + (sk.pull || 22)) * ease((t - wind) / thr); // พุ่งแทง
-    else if (t < wind + thr + hold) ext = sk.extend || 110; // ค้างไว้
-    else ext = (sk.extend || 110) * (1 - ease((t - wind - thr - hold) / Math.max(0.01, dur - wind - thr - hold))); // หดกลับ
-    c.ext = ext;
+    c.ext = 0; // ที่ปั๊มไม่ยืด
     f.weaponAng = c.ang;
-    if (!c.hit && t >= wind && t < wind + thr + hold && !f.disarmed) {
+    if (!c.hit && c.t >= wind && c.t < wind + thr + hold && !f.disarmed) {
       const wp = f.weapon;
       const s0 = f.r * (wp.startRatio || 0.5);
-      const s1 = f.r + wp.length + ext;
-      const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+      const s1 = f.r + wp.length;
       const head = wp.headRadius || 0;
       const stabWp = Object.assign({}, wp, { damage: sk.damage, knockback: sk.knockback || wp.knockback });
       for (const foe of this._foes(f)) {
@@ -755,6 +748,31 @@ class Battle {
         }
       }
     }
+  }
+
+  // ---------- Phase 2: เลือดถึงครึ่ง Plungerman ทิ้ง Plunger แล้วขึ้น Glitchmobile ----------
+  // def.phase2 = {at (สัดส่วนเลือด), name, speed, radius, color, seek, skills}  ตัวละครได้ def ชุดใหม่ของตัวเอง (ไม่แตะ CHARACTERS ต้นฉบับ)
+  _checkPhase2(f) {
+    const p2 = f.def.phase2;
+    if (!p2 || f.phase2 || f.hp <= 0 || f.hp > f.maxHp * (p2.at || 0.5)) return;
+    f.phase2 = true;
+    f.form = p2.id || "glitchmobile";
+    const spec = Object.assign({}, p2);
+    f.def = Object.assign({}, f.def, { __base: f.def.__base || f.def, speed: p2.speed, radius: p2.radius, color: p2.color || f.def.color, seek: p2.seek !== undefined ? p2.seek : f.def.seek, weapon: null, skills: p2.skills, phase2: null, passives: p2.passives || f.def.passives });
+    f.skills = p2.skills;
+    f.cds = p2.skills.map((sk, i) => (sk.initialCooldown !== undefined ? sk.initialCooldown : 0.8 + i * 0.7));
+    f.cast = null;
+    f.frame = "idle";
+    f.dashTimer = 0;
+    f.dashMult = 1;
+    f.gcd = 0.5;
+    f.disarmed = false;
+    const lostAng = f.weaponAng;
+    const dropAngs = f.bladeAng ? [f.weaponAng, ...f.bladeAng.slice(1)] : [f.weaponAng];
+    f.weapon = null;
+    f.r = p2.radius;
+    f.hitFlash = 0.3;
+    this.events.push({ type: "transform", x: f.x, y: f.y, name: p2.name, r: p2.radius, color: spec.color || "#18d5ff", drops: dropAngs, ang0: lostAng });
   }
 
   // ---------- ฟัน (slash): ก้าวเข้าหา แล้วฟันครั้งเดียวเป็นส่วนโค้งหน้าตัว ไม่ใช่คลื่นที่แผ่ออกไป ----------

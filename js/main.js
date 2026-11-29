@@ -41,7 +41,7 @@ let metaFx = []; // เอฟเฟกต์ของ Isagi: วงคลื่�
 let ballTrail = []; // ภาพติดตาของลูกบอลที่ถูกเตะ {x,y,r,life,meta}
 let ballTrailAcc = 0;
 let metaDim = 0; // 0..1 ความมืดฟ้ารอบสนามตอน Meta Vision (ค่อยๆ เข้า/ออก)
-const charKey = (def) => (def && def.__dummy ? "__dummy" : def && def.__key ? def.__key : Object.keys(CHARACTERS).find((k) => CHARACTERS[k] === def));
+const charKey = (def) => (def && def.__dummy ? "__dummy" : def && def.__base ? charKey(def.__base) : def && def.__key ? def.__key : Object.keys(CHARACTERS).find((k) => CHARACTERS[k] === def));
 
 // ---------- โหลดภาพ ----------
 const fxImages = {}; // fxImages[charKey][fxName] = สไปรต์เอฟเฟกต์ฟัน | null (ไม่มีไฟล์ = วาดรอยฟันด้วยโค้ด)
@@ -1560,6 +1560,14 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 60, text: "สติแตก!", life: 1.3, color: "#ff9bd8", size: 34 });
       shake = Math.max(shake, 10);
       sfx.breakdown();
+    } else if (e.type === "transform") {
+      screenFlash = Math.max(screenFlash, 0.5);
+      shake = Math.max(shake, 16);
+      spawnParticles(e.x, e.y, e.color, 40, 520);
+      spawnParticles(e.x, e.y, "#ff3b2f", 22, 380);
+      for (const a of e.drops || []) flyingPlungers.push({ x: e.x, y: e.y, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380 - 120, rot: a, spin: 9 + Math.random() * 6, life: 1.1 });
+      floaters.push({ x: e.x, y: e.y - e.r - 50, text: "GLITCHMOBILE!", life: 1.6, color: e.color, size: 38 });
+      sfx.breakdown();
     } else if (e.type === "dropWeapon") {
       spawnParticles(e.x, e.y, "#c9a8ff", 14, 260);
       floaters.push({ x: e.x, y: e.y - 62, text: "ทิ้งอาวุธ!", life: 1.2, color: "#ff9bd8", size: 30 });
@@ -2480,6 +2488,81 @@ function savedSkin(i) {
   try { return JSON.parse(localStorage.getItem("bb_skins") || "[]")[i] || null; } catch (e) { return null; }
 }
 
+// ที่ปั๊มที่ถูกทิ้งตอนขึ้น Glitchmobile (ปลิวออกแล้วหายไป)
+const flyingPlungers = [];
+function drawFlyingPlungers(dt) {
+  for (let i = flyingPlungers.length - 1; i >= 0; i--) {
+    const p = flyingPlungers[i];
+    p.life -= dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+    if (p.life <= 0) { flyingPlungers.splice(i, 1); continue; }
+    ctx.save(); ctx.globalAlpha = Math.min(1, p.life / 0.4);
+    drawPlunger({ x: p.x, y: p.y, dx: Math.cos(p.rot), dy: Math.sin(p.rot), r: 24, age: 0 });
+    ctx.restore();
+  }
+}
+
+// ---------- Glitchmobile (Plungerman Phase 2): โถใหญ่แบบ Glitch Skibidi Toilet + ที่ปั๊ม 4 อัน + หนามเหล็ก 4 อัน + ปีกรูปตัว X ----------
+function drawGlitchmobile(f) {
+  const r = f.r;
+  const t = performance.now() / 1000;
+  const flash = f.hitFlash > 0;
+  const ray = flash ? "#ffffff" : "#18d5ff";
+  ctx.save();
+  // ปีกรูปตัว X ด้านหลัง
+  ctx.save();
+  ctx.translate(-r * 0.15, 0);
+  ctx.rotate(Math.sin(t * 6) * 0.03);
+  ctx.strokeStyle = "#202634"; ctx.lineWidth = r * 0.2; ctx.lineCap = "round";
+  for (const sg of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-r * 0.2, -sg * r * 0.1); ctx.lineTo(-r * 1.15, sg * r * 0.95); ctx.stroke(); }
+  ctx.strokeStyle = ray; ctx.lineWidth = r * 0.06;
+  ctx.shadowColor = ray; ctx.shadowBlur = 12;
+  for (const sg of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-r * 0.2, -sg * r * 0.1); ctx.lineTo(-r * 1.15, sg * r * 0.95); ctx.stroke(); }
+  ctx.restore();
+  // ที่ปั๊มสำรอง 4 อัน ติดข้างโถ (2 อันถูกเก็บในปืน)
+  for (const [px, py, a] of [[-0.6, -0.75, -2.4], [-0.6, 0.75, 2.4], [0.2, -0.95, -1.7], [0.2, 0.95, 1.7]]) {
+    ctx.save(); ctx.translate(px * r, py * r); ctx.rotate(a);
+    ctx.strokeStyle = "#1a1210"; ctx.lineWidth = 8; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(r * 0.4, 0); ctx.stroke();
+    ctx.strokeStyle = "#c9955a"; ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(r * 0.4, 0); ctx.stroke();
+    ctx.fillStyle = "#d63a2f"; ctx.strokeStyle = "#1a1210"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(r * 0.4, -r * 0.2); ctx.quadraticCurveTo(r * 0.78, -r * 0.2, r * 0.78, 0); ctx.quadraticCurveTo(r * 0.78, r * 0.2, r * 0.4, r * 0.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // ตัวโถ (ใหญ่)
+  const g = ctx.createLinearGradient(0, -r, 0, r);
+  g.addColorStop(0, flash ? "#fff" : "#f2f5fa"); g.addColorStop(1, flash ? "#fff" : "#aeb7c6");
+  ctx.fillStyle = g; ctx.strokeStyle = "#1a1d26"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(0, r * 0.1, r * 0.95, r * 0.72, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#2a3040"; // ปากโถ
+  ctx.beginPath(); ctx.ellipse(r * 0.1, -r * 0.08, r * 0.62, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+  // แสง Glitch สีฟ้าบนปากโถ
+  ctx.save(); ctx.shadowColor = ray; ctx.shadowBlur = 14; ctx.strokeStyle = ray; ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    const y = -r * 0.3 + i * r * 0.15 + Math.sin(t * 14 + i * 1.9) * 3;
+    ctx.beginPath(); ctx.moveTo(-r * 0.35 + Math.sin(t * 9 + i) * 5, y); ctx.lineTo(r * 0.55 + Math.cos(t * 11 + i) * 5, y); ctx.stroke();
+  }
+  ctx.restore();
+  // หนามเหล็ก 4 อัน (ชี้ออกจากเกราะ)
+  ctx.fillStyle = "#d5dcea"; ctx.strokeStyle = "#1a1a22"; ctx.lineWidth = 1.8;
+  for (const a of [-0.8, 0.8, Math.PI - 0.8, Math.PI + 0.8]) {
+    ctx.save(); ctx.rotate(a); ctx.translate(r * 0.88, 0);
+    ctx.beginPath(); ctx.moveTo(0, -r * 0.1); ctx.lineTo(r * 0.3, 0); ctx.lineTo(0, r * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // ปืน 2 กระบอกด้านหน้า + หัวที่ปั๊มโผล่ปากกระบอก
+  for (const sg of [-1, 1]) {
+    ctx.fillStyle = "#3a4256"; ctx.strokeStyle = "#12141c"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.rect(r * 0.55, sg * r * 0.42 - r * 0.09, r * 0.55, r * 0.18); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#d63a2f";
+    ctx.beginPath(); ctx.arc(r * 1.12, sg * r * 0.42, r * 0.09, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  // ไฟเครื่องยนต์ท้ายยาน
+  ctx.fillStyle = ray; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 20);
+  ctx.beginPath(); ctx.ellipse(-r * 1.0, 0, r * 0.28 + Math.sin(t * 18) * 3, r * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 function drawFighter(f, key) {
   const size = f.r * 2.6;
   const img = images[key] && (images[key][poseFrame(f, key)] || images[key].idle);
@@ -2500,7 +2583,9 @@ function drawFighter(f, key) {
   ctx.rotate(Math.max(-0.25, Math.min(0.25, (f.vy / 800) * f.facing)));
   ctx.scale(f.facing, 1);
 
-  if (skinKind(f.skin || skinForKey(key)) === "ball") {
+  if (f.form === "glitchmobile") {
+    drawGlitchmobile(f);
+  } else if (skinKind(f.skin || skinForKey(key)) === "ball") {
     drawCodeBall(ctx, key, f.def, f.r, { flash: f.hitFlash > 0, casting: !!f.cast, hp: Math.ceil(f.hp), facing: f.facing, horn: f.hornT || 0, armor: !!f.armor });
   } else if (img) {
     if (f.hitFlash > 0) {
@@ -4883,6 +4968,7 @@ function render() {
     drawWardenFx(battle, 1 / 60);
     drawWitherRings(1 / 60);
     drawSlashFx(1 / 60);
+    drawFlyingPlungers(1 / 60);
     battle.fighters.forEach((f) => {
       if (f.hp <= 0) return;
       gray(battle.isDazed(f));

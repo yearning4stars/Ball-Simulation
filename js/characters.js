@@ -89,6 +89,7 @@
 //        type "plungerstab" (สกิล Plungerman) windup, thrust, hold, pull, extend, step: อันช้าง้างแล้วแทงยื่นยาวออกไป ดาเมจ damage ครั้งเดียว
 //        speeds [ช้า, เร็ว] (ไม่บังคับ) ให้อาวุธแต่ละอันหมุนแยกกันด้วยความเร็วของตัวเอง เหมือนเข็มนาฬิกา (ฟันโดนแล้วกลับทิศเฉพาะอันนั้น)
 //        type: "plunger" = Spiked Plunger (Plungerman)
+//  phase2 (ไม่บังคับ) {at, name, speed, radius, color, seek, skills, passives} เลือดเหลือ at เท่าไร (0-1) แล้วเปลี่ยนร่าง: ทิ้ง weapon, ใช้ skills ชุดใหม่แทน (Plungerman -> Glitchmobile)
 //        type: "katana" (ค่าเริ่มต้น) = ดาบ | "compass" = ไม้เท้าหัวเข็มทิศ (เข็มชี้ไปที่ศัตรูเสมอ)
 //        headRadius (เฉพาะ compass) = รัศมีหัวเข็มทิศ หัวก็ฟันโดนและปัดกระสุนได้ด้วย ไม่ใช่แค่ก้าน
 // ============================================================
@@ -1160,20 +1161,68 @@ const CHARACTERS = {
       {
         type: "plungerstab",
         name: "Plunger Thrust",
+        icon: "🪠",
         cooldown: 5,
         frame: "idle",
-        duration: 1.0, // ง้าง 0.4 -> พุ่งแทง 0.14 -> ค้าง 0.2 -> หดกลับ
+        duration: 1.0, // ง้าง 0.4 -> พุ่งตัวแทง 0.14 -> ค้าง 0.2 -> กลับไปหมุนต่อ
         windup: 0.4,
         thrust: 0.14,
         hold: 0.2,
-        pull: 22, // ง้างถอยหลังกี่ px
-        extend: 110, // ยื่นยาวออกไปอีกกี่ px
-        step: 140, // ก้าวเข้าหาศัตรูระหว่างง้าง
-        maxRange: 260, // ศัตรูอยู่ไกลกว่านี้ไม่ใช้
+        recoil: 60, // ตัวถอยหลังตอนง้าง (px/วินาที) ที่ปั๊มไม่ยืด
+        lunge: 900, // พุ่งตัวไปข้างหน้าตอนแทง (px/วินาที)
+        maxRange: 250, // ศัตรูอยู่ไกลกว่านี้ไม่ใช้
         damage: 10,
         knockback: 480,
       },
     ],
+    // Phase 2: เลือดเหลือครึ่งเดียว ทิ้ง Plunger แล้วขึ้น Glitchmobile (ยานที่ดัดแปลงจาก Glitch Skibidi Toilet: โถใหญ่ ที่ปั๊ม 4 อัน หนามเหล็ก ปีกรูปตัว X ปืน 2 กระบอกเก็บที่ปั๊มไว้ยิง)
+    // เคลื่อนที่และโจมตีด้วยยานแทน: ยิงที่ปั๊มจากปืน 2 กระบอก (ติดแล้วเป้าช้าลง) + พุ่งชนด้วยหนามเหล็ก
+    phase2: {
+      id: "glitchmobile",
+      at: 0.5, // เลือดเหลือเท่านี้ของเลือดเต็ม
+      name: "Glitchmobile",
+      color: "#18d5ff",
+      speed: 215,
+      radius: 56,
+      seek: 1.1,
+      passives: [
+        { name: "Glitchmobile (Phase 2)", desc: "เลือดเหลือครึ่งเดียว ทิ้ง Plunger แล้วขึ้นยาน Glitchmobile เคลื่อนที่และโจมตีด้วยยานแทน" },
+      ],
+      skills: [
+        {
+          type: "projectile",
+          name: "Plunger Cannon",
+          icon: "🪠",
+          cooldown: 3.2,
+          frame: "idle",
+          duration: 1.0,
+          fireDelay: 0.25,
+          count: 2, // ปืน 2 กระบอก ยิงทีละลูก
+          interval: 0.2,
+          damage: 5,
+          projectileSpeed: 640,
+          projectileRadius: 18,
+          shape: "plunger",
+          spread: 0.05,
+          lead: true,
+          knockback: 140,
+          sound: "shoot",
+          slowOnHit: { dur: 2.5, mult: 0.65 }, // ที่ปั๊มติดตัว ชะลอศัตรู
+        },
+        {
+          type: "dash",
+          name: "Spike Ram",
+          icon: "💥",
+          cooldown: 5.5,
+          frame: "idle",
+          duration: 0.65,
+          speedMult: 3.2,
+          homing: 3,
+          damage: 9,
+          knockback: 420,
+        },
+      ],
+    },
   },
 };
 
