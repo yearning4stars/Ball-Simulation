@@ -80,10 +80,13 @@
 //        requires: "lunge" (ใช้ได้เมื่อ Lunge พร้อม: ไม่โดน/ไม่ทำดาเมจนาน def.lungeRearm วินาที หรือเก็บดอกไม้) shuffle: {slide, ccImmune, boost} (ไถลออก กันสถานะ วิ่งเร็วขึ้นหลังจบท่า)
 //        dash เพิ่ม: slowDuration, slowMult, heal  projectile เพิ่ม: stun (สตันเมื่อโดน), flowers (ดอกไม้ที่ปรากฏรอบเป้าหมาย) shape: "dart"
 //
+//  seek (ไม่บังคับ, ระดับตัวละคร) เรเดียน/วินาทีที่เลี้ยวเข้าหาศัตรูเอง (สายประชิด)
 //  weapon (ไม่บังคับ) อาวุธที่หมุนรอบตัวตลอดเวลา หมุนไปเรื่อยๆ จนฟันโดนศัตรูแล้วกลับทิศ
 //        length (ความยาวใบดาบ), width, startRatio (จุดจับ เทียบรัศมีตัว), damage, spinSpeed (เรเดียน/วินาที),
 //        hitCooldown (พักก่อนฟันซ้ำได้), knockback, aimBoost/aimRange (เร่งหมุนเมื่อศัตรูอยู่ในระยะ ให้ฟันแม่นขึ้น)
 //        ใบดาบปัดกระสุนศัตรูที่โดนทิ้งเอง และกระสุนคนละฝ่ายที่ชนกันจะแตกทั้งคู่
+//        count (กี่อัน วางห่างเท่าๆ กัน), spike {range, mult, knock} (ยื่นหนามตอนศัตรูอยู่ใกล้), rage (หมุน/ฟันเร็วขึ้นตามเลือดที่หาย)
+//        type: "plunger" = Spiked Plunger (Plungerman)
 //        type: "katana" (ค่าเริ่มต้น) = ดาบ | "compass" = ไม้เท้าหัวเข็มทิศ (เข็มชี้ไปที่ศัตรูเสมอ)
 //        headRadius (เฉพาะ compass) = รัศมีหัวเข็มทิศ หัวก็ฟันโดนและปัดกระสุนได้ด้วย ไม่ใช่แค่ก้าน
 // ============================================================
@@ -1117,128 +1120,45 @@ const CHARACTERS = {
   },
 
   // ---------- Plungerman (Skibidi Toilet: ฝ่าย Alliance) ----------
-  // แคเมร่าแมนเสื้อโค้ทดำ หัวกล้องมีไฟฉายสีฟ้า สู้ด้วยหมัด/เตะ ปืนโบลต์ ปาที่ปั๊มชักโครก และบินด้วยเจ็ตแพ็ก ใจร้อนและบ้าบิ่น
-  // ภาพ: assets/characters/plungerman/ (idle, punch, shoot, throw, jet) เป็นภาพชั่วคราว ใส่ของจริงทับชื่อไฟล์เดิมได้
+  // ร่างนี้ไม่ใช้ปืนและไม่ปาอะไร ใช้แค่ Spiked Plunger 2 อัน (อาวุธทุบแบบกระบองที่สไปก์ยืด/หดได้ ในเนื้อเรื่องตอน 69/73) หมุนรอบตัว
+  // เก่งระยะประชิด: หมุนเร็ว ฟันถี่ ค่อยๆ เลี้ยวเข้าหาศัตรู และสไปก์ยืดออกตอนประชิดตัวให้ดาเมจ/แรงผลักเพิ่ม
+  // (Glitchmobile จะเป็นอีกร่างแยก: ทำเป็นตัวละครใหม่ที่ใส่ formOf: "plungerman" ภายหลัง)
+  // ภาพ: assets/characters/plungerman/idle.png เป็นภาพชั่วคราว ใส่ของจริงทับชื่อไฟล์เดิมได้
   plungerman: {
     name: "Plungerman",
+    formName: "Spiked Plunger", // ชื่อร่างนี้ (โชว์ตอนมีร่างแยก เช่น Glitchmobile)
     color: "#4aa3ff",
-    hp: 130,
-    speed: 185,
+    hp: 140,
+    speed: 175,
     radius: 40,
-    // หลบเลเซอร์: โดนตีตอนไม่ได้ใช้สกิลมีโอกาสหลบพ้น (ไม่เสียเลือด) สไลด์หนี
-    evade: { chance: 0.2, dur: 0.3, cd: 4, slide: 240 },
+    seek: 0.9, // เลี้ยวเข้าหาศัตรูเรเดียน/วินาที (สายประชิดต้องเข้าถึงตัว)
     frames: {
       idle: "assets/characters/plungerman/idle.png",
-      punch: "assets/characters/plungerman/punch.png",
-      shoot: "assets/characters/plungerman/shoot.png",
-      throw: "assets/characters/plungerman/throw.png",
-      jet: "assets/characters/plungerman/jet.png",
+    },
+    weapon: {
+      type: "plunger",
+      name: "Spiked Plunger ×2",
+      count: 2, // 2 อัน อยู่ตรงข้ามกัน หมุนรอบตัว
+      length: 64,
+      width: 11,
+      headRadius: 17, // หัวที่ปั๊มยาง (ฟัน/ปัดกระสุนได้)
+      startRatio: 0.5,
+      damage: 7,
+      spinSpeed: 8.5,
+      hitCooldown: 0.26, // แต่ละอันฟันซ้ำได้ถี่
+      aimBoost: 2.2,
+      aimRange: 50,
+      knockback: 150,
+      // สไปก์ยืดออกเมื่อศัตรูอยู่ในระยะ range (px จากตัวถึงขอบศัตรู): ดาเมจ x mult แรงผลัก x knock
+      spike: { range: 130, mult: 1.6, knock: 1.5 },
+      rage: 0.8, // ใจร้อน: ยิ่งเลือดน้อย หมุนเร็ว/ฟันถี่ขึ้น (สูงสุด x1.8)
     },
     passives: [
-      { name: "ใจร้อน / บ้าบิ่น", desc: "ยิ่งเลือดน้อย คูลดาวน์ท่าหลักยิ่งเดินเร็ว (สูงสุด 2 เท่า)" },
-      { name: "หลบเลเซอร์", desc: "โดนตีตอนไม่ได้ใช้สกิลมีโอกาส 20% หลบพ้น (พัก 4 วิ)" },
+      { name: "Spiked Plunger ×2", desc: "ที่ปั๊มหัวหนามสองอันหมุนรอบตัวตลอด ฟันโดนแล้วกลับทิศหมุน ปัดกระสุนศัตรูทิ้งได้" },
+      { name: "สไปก์ยืดออก", desc: "ศัตรูอยู่ในระยะประชิด สไปก์ยื่นออก ดาเมจ ×1.6 แรงผลัก ×1.5" },
+      { name: "ใจร้อน / บ้าบิ่น", desc: "ยิ่งเลือดน้อย หมุนเร็วและฟันถี่ขึ้น (สูงสุด ×1.8)" },
     ],
-    skills: [
-      {
-        // Bolt Rifle: ยิงปืนโบลต์ 2 นัดติด โดนแล้วมึนสั้นๆ (ในเนื้อเรื่องสตันมิวแทนต์เลื่อยวงเดือนได้)
-        type: "projectile",
-        name: "Bolt Rifle",
-        icon: "🔫",
-        desc: "ยิงปืนโบลต์ 2 นัดติด โดนแล้วมึนสั้นๆ",
-        cooldown: 2.4,
-        initialCooldown: 0.4,
-        frame: "shoot",
-        duration: 0.7,
-        fireDelay: 0.12,
-        count: 2,
-        interval: 0.16,
-        damage: 6,
-        projectileSpeed: 650,
-        projectileRadius: 7,
-        stun: 0.25,
-        lead: true,
-        hpRush: 2,
-        sound: "shoot",
-      },
-      {
-        // Plunger Throw: ปาที่ปั๊มชักโครก ติดตัวศัตรูแล้วดูดให้ช้าลง
-        type: "projectile",
-        name: "Plunger Throw",
-        icon: "🪠",
-        desc: "ปาที่ปั๊มชักโครก ติดตัวศัตรูแล้วช้าลง",
-        cooldown: 5,
-        initialCooldown: 1.6,
-        frame: "throw",
-        duration: 0.55,
-        fireDelay: 0.25,
-        damage: 12,
-        projectileSpeed: 480,
-        projectileRadius: 18,
-        shape: "plunger",
-        knockback: 140,
-        slowOnHit: { dur: 2.5, mult: 0.5 },
-        lead: true,
-        sound: "shoot",
-      },
-      {
-        // Punch & Kick: วิ่งเข้าไปต่อยเตะระยะประชิด ผลักแรง
-        type: "slash",
-        name: "Punch & Kick",
-        icon: "👊",
-        desc: "ต่อยเตะระยะประชิด ผลักแรง",
-        cooldown: 3.2,
-        initialCooldown: 1,
-        frame: "punch",
-        duration: 0.5,
-        fireDelay: 0.18,
-        reach: 115,
-        arcDeg: 90,
-        step: 520,
-        maxRange: 210,
-        damage: 12,
-        knockback: 300,
-        hpRush: 2,
-      },
-      {
-        // Jetpack Charge: บินพุ่งชนด้วยเจ็ตแพ็ก
-        type: "dash",
-        name: "Jetpack Charge",
-        icon: "🚀",
-        desc: "บินพุ่งชนด้วยเจ็ตแพ็ก",
-        cooldown: 7,
-        initialCooldown: 3,
-        frame: "jet",
-        duration: 0.6,
-        speedMult: 3.4,
-        homing: 3,
-        damage: 16,
-        knockback: 380,
-        restAfter: 0.2,
-        hpRush: 2,
-      },
-      {
-        // Glitchmobile Barrage: ยิงที่ปั๊ม 4 อันรัวเป็นแนวพัด (จากรถ Glitchmobile ที่ติดที่ปั๊ม 4 อัน)
-        type: "projectile",
-        name: "Glitchmobile Barrage",
-        icon: "🛞",
-        desc: "ปาที่ปั๊ม 4 อันรัวเป็นพัด",
-        cooldown: 13,
-        initialCooldown: 6,
-        frame: "throw",
-        duration: 1.0,
-        fireDelay: 0.2,
-        count: 4,
-        interval: 0.12,
-        spread: 0.35,
-        damage: 7,
-        projectileSpeed: 520,
-        projectileRadius: 15,
-        shape: "plunger",
-        knockback: 90,
-        slowOnHit: { dur: 1.5, mult: 0.65 },
-        sound: "shoot",
-      },
-    ],
+    skills: [],
   },
 };
 

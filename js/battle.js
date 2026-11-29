@@ -366,6 +366,7 @@ class Battle {
         if (!f.cast && !this._chaseHamster(f, fdt) && !this._chaseFlowers(f, enemy, fdt)) this._approach(f, enemy, fdt); // ว่างๆ: วิ่งไปเก็บดอกไม้ของตัวเอง ไม่งั้นเข้าหาศัตรูให้อยู่ในระยะสกิล
         // ไม่มีศัตรูจริง (เช่นช่วงพักระหว่างคลื่น) _target จะถอยไปเลือกเพื่อน/ตัวเอง: ห้ามเริ่มสกิลใส่เพื่อนเด็ดขาด
         const hasFoe = enemy.team !== f.team && enemy !== f;
+        if (f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
       }
       this._move(f, fdt);
@@ -1441,17 +1442,22 @@ class Battle {
 
   _weaponShapes(f) {
     const wp = f.weapon;
+    const n = wp.count || 1; // จำนวนใบ/อันที่หมุนรอบตัว (Plungerman = 2 วางห่างกันเท่าๆ กัน)
     const s0 = f.r * (wp.startRatio || 0.5);
     const s1 = f.r + wp.length;
     const head = wp.headRadius || 0;
-    const ca = Math.cos(f.weaponAng);
-    const sa = Math.sin(f.weaponAng);
     const rodEnd = head ? s1 - head : s1;
-    const shapes = [{ x1: f.x + ca * s0, y1: f.y + sa * s0, x2: f.x + ca * rodEnd, y2: f.y + sa * rodEnd, r: (wp.width || 8) / 2 }];
-    if (head) {
-      const hx = f.x + ca * (s1 - head);
-      const hy = f.y + sa * (s1 - head);
-      shapes.push({ x1: hx, y1: hy, x2: hx, y2: hy, r: head });
+    const shapes = [];
+    for (let k = 0; k < n; k++) {
+      const ang = f.weaponAng + (k * Math.PI * 2) / n;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      shapes.push({ x1: f.x + ca * s0, y1: f.y + sa * s0, x2: f.x + ca * rodEnd, y2: f.y + sa * rodEnd, r: (wp.width || 8) / 2 });
+      if (head) {
+        const hx = f.x + ca * (s1 - head);
+        const hy = f.y + sa * (s1 - head);
+        shapes.push({ x1: hx, y1: hy, x2: hx, y2: hy, r: head });
+      }
     }
     return shapes;
   }
@@ -1502,6 +1508,7 @@ class Battle {
       f.weaponDir *= -1; // หมุนกลับทิศ แล้วดีดออกจากจุดชนเล็กน้อยกันติดกัน
       f.weaponAng += f.weaponDir * 0.35;
       f.weaponCd = Math.max(f.weaponCd, 0.15); // โดนปัดไว้ ยังฟันโดนตัวไม่ได้ครู่หนึ่ง
+      if (f.bladeCd) for (let k = 1; k < f.bladeCd.length; k++) f.bladeCd[k] = Math.max(f.bladeCd[k], 0.15);
       f.clashCd = 0.45;
       if (f.cast && f.cast.hr) f.cast.hr.struck = true; // กำลังพุ่งโจมตีอยู่ -> ถูกปัด ต้องถอย
     }
@@ -1715,62 +1722,76 @@ class Battle {
   // ---------- อาวุธหมุน (ดาบคาตานะ) ----------
   _updateWeapon(f, enemy, dt) {
     const wp = f.weapon;
+    const n = wp.count || 1;
     const s0 = f.r * (wp.startRatio || 0.5);
     const s1 = f.r + wp.length;
     const px = enemy.x - f.x;
     const py = enemy.y - f.y;
+    // ใจร้อน (wp.rage): ยิ่งเลือดน้อย หมุนเร็วขึ้นและฟันซ้ำถี่ขึ้น (สูงสุด 1 + rage เท่า)
+    const rage = 1 + (wp.rage || 0) * (1 - Math.max(0, f.hp) / f.maxHp);
 
-    // เล็งแม่นขึ้น: ศัตรูเข้ามาในระยะดาบ -> ใบดาบหมุนเร็วขึ้นเพื่อกวาดเข้าหา (ยังหมุนทิศเดิมจนกว่าจะฟันโดน)
+    // เล็งแม่นขึ้น: ศัตรูเข้ามาในระยะ -> หมุนเร็วขึ้นเพื่อกวาดเข้าหา
     const near = Math.hypot(px, py) <= s1 + enemy.r + (wp.aimRange || 40);
     const striking = f.cast && f.cast.hr && f.cast.hr.phase === "strike";
     if (striking) f.weaponAng = Math.atan2(py, px); // กำลังพุ่งโจมตี: ชี้อาวุธไปที่ศัตรูตรงๆ
-    else f.weaponAng += f.weaponDir * wp.spinSpeed * (near ? wp.aimBoost || 1.8 : 1) * dt;
+    else f.weaponAng += f.weaponDir * wp.spinSpeed * rage * (near ? wp.aimBoost || 1.8 : 1) * dt;
     f.weaponCd = Math.max(0, f.weaponCd - dt);
+    if (n > 1) {
+      if (!f.bladeCd) f.bladeCd = new Array(n).fill(0);
+      for (let k = 1; k < n; k++) f.bladeCd[k] = Math.max(0, f.bladeCd[k] - dt);
+    }
+    // สไปก์ยืดออกเมื่อศัตรูอยู่ในระยะประชิด (wp.spike): ดาเมจ/แรงผลักเพิ่มตอนฟันโดนในระยะนี้ (วาดสไปก์ยื่นออกใน main.js)
+    const real = enemy !== f && enemy.team !== f.team;
+    f.spikeOut = !!(wp.spike && real && Math.hypot(px, py) <= wp.spike.range + enemy.r);
 
-    const ca = Math.cos(f.weaponAng);
-    const sa = Math.sin(f.weaponAng);
-
-    // หัวเข็มทิศ (ถ้ามี): วงกลมที่ปลายก้าน นับเป็นส่วนที่ฟัน/ปัดได้ด้วย
-    const head = wp.headRadius || 0;
-    const hcx = ca * (s1 - head); // จุดกึ่งกลางหัว (ในพิกัดสัมพัทธ์กับตัว)
-    const hcy = sa * (s1 - head);
+    const head = wp.headRadius || 0; // หัวอาวุธ (วงกลมที่ปลายก้าน) นับเป็นส่วนที่ฟัน/ปัดได้ด้วย
     const reachW = (wp.width || 8) / 2;
+    const blades = [];
+    for (let k = 0; k < n; k++) {
+      const ang = f.weaponAng + (k * Math.PI * 2) / n;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      blades.push({ k, ca, sa, hcx: ca * (s1 - head), hcy: sa * (s1 - head) });
+    }
 
-    // ปัดกระสุนของศัตรูทิ้ง (ทำได้ตลอด ไม่เกี่ยวกับคูลดาวน์การฟัน)
-    for (const p of this.projectiles) {
-      if (p.owner === f || p.owner.team === f.team || p.dead || p.indestructible || p.hoop) continue; // ไม่ปัดกระสุนเพื่อนร่วมทีม / ลูกบาสที่ลอยเหนือหัวไปแป้นปัดไม่ถึง
-      const qx = p.x - f.x;
-      const qy = p.y - f.y;
-      const tt = Math.max(s0, Math.min(s1, qx * ca + qy * sa));
-      const hitRod = Math.hypot(qx - ca * tt, qy - sa * tt) <= p.r + reachW + 3;
-      const hitHead = head > 0 && Math.hypot(qx - hcx, qy - hcy) <= p.r + head + 2;
-      if (hitRod || hitHead) {
-        p.dead = true;
-        this.events.push({ type: "deflect", x: p.x, y: p.y, effect: "parry" });
+    // ปัดกระสุน/บอลของศัตรูด้วยทุกใบ
+    for (const bl of blades) {
+      for (const p of this.projectiles) {
+        if (p.owner === f || p.owner.team === f.team || p.dead || p.indestructible || p.hoop) continue; // ไม่ปัดกระสุนเพื่อนร่วมทีม / ลูกบาสที่
+        const qx = p.x - f.x;
+        const qy = p.y - f.y;
+        const tt = Math.max(s0, Math.min(s1, qx * bl.ca + qy * bl.sa));
+        const hitRod = Math.hypot(qx - bl.ca * tt, qy - bl.sa * tt) <= p.r + reachW + 3;
+        const hitHead = head > 0 && Math.hypot(qx - bl.hcx, qy - bl.hcy) <= p.r + head + 2;
+        if (hitRod || hitHead) {
+          p.dead = true;
+          this.events.push({ type: "deflect", x: p.x, y: p.y, effect: "parry" });
+        }
+      }
+      for (const b of this.balls) {
+        if (!b.hot || b.owner.team === f.team || b.reflectCd > 0) continue;
+        const qx = b.x - f.x;
+        const qy = b.y - f.y;
+        const tt = Math.max(s0, Math.min(s1, qx * bl.ca + qy * bl.sa));
+        const hitRod = Math.hypot(qx - bl.ca * tt, qy - bl.sa * tt) <= b.r + reachW + 3;
+        const hitHead = head > 0 && Math.hypot(qx - bl.hcx, qy - bl.hcy) <= b.r + head + 2;
+        if (hitRod || hitHead) {
+          const back = this._leadPoint(b, b.owner, Math.max(520, Math.hypot(b.vx, b.vy)));
+          this._reflectBall(b, f, back.x, back.y, 520);
+          f.weaponDir *= -1;
+        }
       }
     }
-    // ปัดบอลของศัตรู: ไม่แตก แต่สะท้อนกลับไปหาคนเตะ
-    for (const b of this.balls) {
-      if (!b.hot || b.owner.team === f.team || b.reflectCd > 0) continue;
-      const qx = b.x - f.x;
-      const qy = b.y - f.y;
-      const tt = Math.max(s0, Math.min(s1, qx * ca + qy * sa));
-      const hitRod = Math.hypot(qx - ca * tt, qy - sa * tt) <= b.r + reachW + 3;
-      const hitHead = head > 0 && Math.hypot(qx - hcx, qy - hcy) <= b.r + head + 2;
-      if (hitRod || hitHead) {
-        const back = this._leadPoint(b, b.owner, Math.max(520, Math.hypot(b.vx, b.vy)));
-        this._reflectBall(b, f, back.x, back.y, 520);
-        f.weaponDir *= -1;
+    for (const bl of blades) {
+      if ((bl.k === 0 ? f.weaponCd : f.bladeCd[bl.k]) > 0) continue;
+      for (const foe of this._foes(f)) {
+        if (foe === this.eraser) continue; // ฟันคนที่อยู่นอกความจริงไม่โดน
+        if (this._weaponHit(f, foe, wp, s0, s1, bl.ca, bl.sa, head, bl.hcx, bl.hcy, reachW, bl.k, rage)) break; // ใบเดียวฟันโดนได้ทีละคนต่อครั้ง
       }
-    }
-    if (f.weaponCd > 0) return;
-    for (const foe of this._foes(f)) {
-      if (foe === this.eraser) continue; // ฟันคนที่อยู่นอกความจริงไม่โดน
-      if (this._weaponHit(f, foe, wp, s0, s1, ca, sa, head, hcx, hcy, reachW)) return; // ฟันโดนได้ทีละคนต่อครั้ง
     }
   }
 
-  _weaponHit(f, enemy, wp, s0, s1, ca, sa, head, hcx, hcy, reachW) {
+  _weaponHit(f, enemy, wp, s0, s1, ca, sa, head, hcx, hcy, reachW, k = 0, rage = 1) {
     const px = enemy.x - f.x;
     const py = enemy.y - f.y;
     const t = Math.max(s0, Math.min(s1, px * ca + py * sa)); // จุดบนใบดาบที่ใกล้ศัตรูที่สุด
@@ -1787,6 +1808,9 @@ class Battle {
     const ce = f.cast && f.cast.sk.type === "timeerase" && f.cast.sk.backstab ? f.cast : null;
     const behind = ce && (f.x - enemy.x) * enemy.facing < -enemy.r * 0.3;
     let dmg = this._out(f, wp.damage);
+    let kb = wp.knockback || 0;
+    const spiked = !!(wp.spike && Math.hypot(px, py) <= wp.spike.range + enemy.r); // ฟันโดนตอนสไปก์ยืดออก
+    if (spiked) { dmg = Math.round(dmg * wp.spike.mult * 10) / 10; kb *= wp.spike.knock || 1; }
     if (behind) {
       dmg = Math.round(dmg * (ce.sk.backstab.damageMult || 2));
       enemy.silence = Math.max(enemy.silence, ce.sk.backstab.silence || 2.5);
@@ -1794,11 +1818,13 @@ class Battle {
       this.events.push({ type: "backstab", x: hx, y: hy });
     }
     this._damage(enemy, dmg, hx, hy, true);
-    this._knock(enemy, px, py, wp.knockback || 0);
+    this._knock(enemy, px, py, kb);
     f.weaponDir *= -1; // ฟันโดนแล้วหมุนกลับอีกทิศ
-    f.weaponCd = wp.hitCooldown || 0.4;
+    const cd = (wp.hitCooldown || 0.4) / rage;
+    if (k === 0) f.weaponCd = cd; else f.bladeCd[k] = cd;
     if (f.cast && f.cast.hr) f.cast.hr.struck = true; // จบจังหวะพุ่งโจมตี -> ถอยออก
-    this.events.push({ type: "slash", x: hx, y: hy, ang: f.weaponAng });
+    this.events.push({ type: "slash", x: hx, y: hy, ang: Math.atan2(sa, ca) });
+    if (spiked) this.events.push({ type: "spikeHit", x: hx, y: hy, ang: Math.atan2(sa, ca) });
     // ตัดเวลาอยู่แล้วโจมตี = เวลากลับมาทันที (แบบ King Crimson) ดาเมจนี้ยังโดนเต็ม
     if (f.cast && f.cast.sk.type === "timeerase") this._endTimeErase(f, enemy, true);
     return true;

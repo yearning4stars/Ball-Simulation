@@ -1183,7 +1183,7 @@ function statsOf(def) {
   }
   if (wp) {
     burst = Math.max(burst, wp.damage || 0);
-    dps += (wp.damage || 0) / Math.max(0.2, wp.hitCooldown || 0.4);
+    dps += ((wp.damage || 0) * (wp.count || 1) * (wp.spike ? 1 + (wp.spike.mult - 1) * 0.5 : 1)) / Math.max(0.2, wp.hitCooldown || 0.4);
     range = Math.max(range, 0.4);
   }
   return [
@@ -1780,6 +1780,11 @@ function handleEvents(events) {
       witherRings.push({ x: e.x, y: e.y, r: e.r || 300, t: 0, life: 0.8, blue: true, big: true });
       witherRings.push({ x: e.x, y: e.y, r: (e.r || 300) * 0.6, t: -0.12, life: 0.7, blue: false, big: true });
       floaters.push({ x: e.x, y: e.y - 80, text: "เกราะ Wither!", life: 1.6, color: "#ffffff", size: 36 });
+    } else if (e.type === "spikeHit") {
+      spawnParticles(e.x, e.y, "#d5dcea", 8, 300);
+      spawnParticles(e.x, e.y, "#ff4a4a", 6, 240);
+      rmImpacts.push({ kind: "burst", x: e.x, y: e.y, ang: e.ang, t: 0, life: 0.28, power: 0.8, seed: Math.random() * 1000, white: true });
+      shake = Math.max(shake, 5);
     } else if (e.type === "plungerStick") {
       spawnParticles(e.x, e.y, "#d63a2f", 10, 220);
       floaters.push({ x: e.x, y: e.y - 56, text: "ติดหนึบ!", life: 0.8, color: "#ff6a5f", size: 24 });
@@ -2518,6 +2523,78 @@ function drawFighter(f, key) {
     ctx.fill();
   }
   ctx.restore();
+}
+
+// ---------- Spiked Plunger ×2 ที่หมุนรอบตัว (Plungerman): ด้ามไม้ + ถ้วยยางแดง + สไปก์เหล็กที่ยื่นออกตอนศัตรูอยู่ใกล้ ----------
+function drawSpikedPlungers(f) {
+  const wp = f.weapon;
+  const n = wp.count || 1;
+  const s0 = f.r * (wp.startRatio || 0.5);
+  const reach = f.r + wp.length;
+  const head = wp.headRadius || 16;
+  const dir = f.weaponDir;
+  f._spk = (f._spk || 0) + ((f.spikeOut ? 1 : 0) - (f._spk || 0)) * 0.25; // สไปก์ยืด/หดนุ่มๆ
+  const spk = f._spk;
+  const cdMax = wp.hitCooldown || 0.4;
+  for (let k = 0; k < n; k++) {
+    const cd = k === 0 ? f.weaponCd : f.bladeCd ? f.bladeCd[k] : 0;
+    const hot = cd > cdMax - 0.12; // เพิ่งฟันโดน: เรืองแสง
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.weaponAng + (k * Math.PI * 2) / n);
+    // รอยกวาดจางๆ ตามหลัง
+    for (let j = 0; j < 7; j++) {
+      const a0 = -dir * j * 0.1, a1 = -dir * (j + 1) * 0.1;
+      ctx.fillStyle = "rgba(255,110,100," + (0.2 * (1 - j / 7) * (0.6 + 0.6 * spk)).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(0, 0, reach - 2, Math.min(a0, a1), Math.max(a0, a1));
+      ctx.arc(0, 0, f.r + 8, Math.max(a0, a1), Math.min(a0, a1), true);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const xr = reach; // ขอบปากถ้วย (ปลายอาวุธ)
+    const xs = reach - head * 1.7; // โคนถ้วย
+    ctx.lineCap = "round";
+    // ด้ามไม้
+    ctx.strokeStyle = "#1a1210"; ctx.lineWidth = (wp.width || 10) + 3;
+    ctx.beginPath(); ctx.moveTo(s0, 0); ctx.lineTo(xs + 4, 0); ctx.stroke();
+    ctx.strokeStyle = "#c9955a"; ctx.lineWidth = wp.width || 10;
+    ctx.beginPath(); ctx.moveTo(s0, 0); ctx.lineTo(xs + 4, 0); ctx.stroke();
+    ctx.strokeStyle = "#e8bf86"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(s0, -2.5); ctx.lineTo(xs + 4, -2.5); ctx.stroke();
+    // สไปก์ด้านข้าง (ชี้ออกจากผนังถ้วย) และด้านหน้า (ชี้ไปทางปลาย) ยาวตามสถานะยืด
+    const L = 3 + 15 * spk;
+    ctx.fillStyle = "#d5dcea"; ctx.strokeStyle = "#1a1a22"; ctx.lineWidth = 1.6;
+    ctx.shadowColor = hot ? "#ff4a4a" : "#9fc4ff"; ctx.shadowBlur = hot ? 14 : 4 + 6 * spk;
+    const spike = (bx, by, ang, w) => {
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(ang);
+      ctx.beginPath(); ctx.moveTo(0, -w); ctx.lineTo(L, 0); ctx.lineTo(0, w); ctx.closePath();
+      ctx.fill(); ctx.stroke(); ctx.restore();
+    };
+    // ถ้วยยางแดง (ปากถ้วยหันไปทางปลาย)
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.moveTo(xs, -4);
+    ctx.quadraticCurveTo((xs + xr) / 2, -head * 0.95, xr, -head);
+    ctx.lineTo(xr, head);
+    ctx.quadraticCurveTo((xs + xr) / 2, head * 0.95, xs, 4);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, -head, 0, head);
+    g.addColorStop(0, "#ff6b5c"); g.addColorStop(0.5, hot ? "#ff3b2f" : "#d63a2f"); g.addColorStop(1, "#8f1f19");
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = "#1a1210"; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.strokeStyle = "#7a1712"; ctx.lineWidth = 4; // ขอบปากถ้วย
+    ctx.beginPath(); ctx.moveTo(xr, -head); ctx.lineTo(xr, head); ctx.stroke();
+    ctx.fillStyle = "#d5dcea"; ctx.strokeStyle = "#1a1a22"; ctx.lineWidth = 1.6;
+    ctx.shadowColor = hot ? "#ff4a4a" : "#9fc4ff"; ctx.shadowBlur = hot ? 14 : 4 + 6 * spk;
+    for (const t of [-0.72, 0, 0.72]) spike(xr, t * head, t * 0.35, 3.2); // สไปก์หน้า
+    for (const sd of [-1, 1]) for (const u of [0.45, 0.8]) { // สไปก์ข้างถ้วย
+      const bx = xs + (xr - xs) * u;
+      const by = sd * head * (0.28 + 0.7 * u * u);
+      spike(bx, by, sd * (Math.PI / 2) - sd * 0.5, 2.8);
+    }
+    ctx.restore();
+  }
 }
 
 // ---------- ดาบคาตานะที่หมุนรอบตัว (วาดด้วยโค้ด) ----------
@@ -4816,7 +4893,7 @@ function render() {
       if (f.isEnemy) drawEnemyBar(f);
       ctx.globalAlpha = 1;
       if (f === battle.eraser) ctx.filter = "none";
-      if (f.weapon && !f.disarmed && !(f.tridentAway > 0)) (f.weapon.type === "compass" ? drawCompass(f) : f.weapon.type === "trident" ? drawTrident(f) : drawKatana(f));
+      if (f.weapon && !f.disarmed && !(f.tridentAway > 0)) (f.weapon.type === "compass" ? drawCompass(f) : f.weapon.type === "trident" ? drawTrident(f) : f.weapon.type === "plunger" ? drawSpikedPlungers(f) : drawKatana(f));
       if (f.cast && f.cast.sk.type === "timeaccel") drawAccelAura(f);
       if (f.cast && f.cast.sk.type === "squeeze") drawHamster(f);
       if (f.cast && f.cast.sk.type === "metavision") drawMetaAura(f);
