@@ -202,6 +202,7 @@ class Battle {
       lunge: true, // การโจมตีปกติครั้งถัดไปเป็นท่าแทง (Lunge) พร้อมใช้หรือยัง
       slowT: 0, // ถูกชะลอความเร็ว (วินาทีที่เหลือ) ตัวคูณอยู่ที่ slowMult
       slowMult: 1,
+      plungerT: 0, // มีที่ปั๊มติดตัว (วินาทีที่เหลือ) เฉพาะแสดงผล
       boostT: 0, // วิ่งเร็วขึ้น +50% หลัง Shuffle
       tridentAway: 0, // จำนวนตรีศูล/หอกวาร์ปที่ยังไม่กลับมาหาเจ้าของ (FuNx Prime): >0 = ไม่มีอาวุธในมือ + มีโล่กันดาเมจ (iframe) ถ้า def.tridentShield
       freezeT: 0, // เวลาหยุด (วินาทีที่เหลือ): ขยับ/ใช้สกิล/คูลดาวน์เดินไม่ได้ (FuNx ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
@@ -323,6 +324,7 @@ class Battle {
       } else { f.bleedAcc = 0; f.bleedKind = "blood"; }
       f.blockT = Math.max(0, f.blockT - fdt);
       f.guardT = Math.max(0, f.guardT - fdt);
+      f.plungerT = Math.max(0, f.plungerT - fdt);
       f.readAlert = Math.max(0, f.readAlert - fdt);
       f.readT = Math.max(0, f.readT - fdt);
       f.retaliateCd = Math.max(0, f.retaliateCd - fdt);
@@ -1860,6 +1862,7 @@ class Battle {
       r: sk.projectileRadius,
       damage: this._out(f, (sk.threeRange && (hoopShot || !three) && sk.damageNear !== undefined ? sk.damageNear : sk.damage) * this._dmgMult(f, enemy)),
       stunOnHit: sk.stun || 0, // โดนแล้วสตันศัตรูกี่วินาที (Blossom)
+      slowOnHit: sk.slowOnHit || null, // โดนแล้วชะลอศัตรู {dur, mult} และมีที่ปั๊มติดตัว (Plungerman)
       bleed: sk.bleed || 0, // โดนแล้วติดเลือดไหล/Wither กี่วินาที
       bleedDps: sk.bleedDps || 0,
       wither: !!sk.wither,
@@ -2275,6 +2278,12 @@ class Battle {
           target.x += p.dx * 6;
           target.y += p.dy * 6;
           this._knock(target, p.dx, p.dy, p.knockback);
+          if (p.slowOnHit && target.ccT <= 0) {
+            target.slowT = Math.max(target.slowT, p.slowOnHit.dur);
+            target.slowMult = Math.min(target.slowT > p.slowOnHit.dur ? target.slowMult : 1, p.slowOnHit.mult);
+            target.plungerT = Math.max(target.plungerT, p.slowOnHit.dur); // ที่ปั๊มติดตัว (วาดใน main.js)
+            this.events.push({ type: "plungerStick", x: target.x, y: target.y });
+          }
           if (p.stunOnHit) {
             target.stun = Math.max(target.stun, p.stunOnHit);
             this.events.push({ type: "dartStun", x: target.x, y: target.y });

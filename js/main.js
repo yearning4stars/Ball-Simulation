@@ -403,6 +403,7 @@ const CHAR_CATEGORIES = [
   { id: "bluelock", label: "Blue Lock", match: ["isagi"] },
   { id: "rov", label: "RoV", match: ["florentino"] },
   { id: "minecraft", label: "Minecraft", match: ["warden", "wither"] },
+  { id: "skibidi", label: "Skibidi Toilet", match: ["plungerman"] },
 ];
 function categoryOf(key) {
   const hay = (key + " " + (CHARACTERS[key].name || "")).toLowerCase().replace(/[_\-]/g, " ");
@@ -1779,6 +1780,9 @@ function handleEvents(events) {
       witherRings.push({ x: e.x, y: e.y, r: e.r || 300, t: 0, life: 0.8, blue: true, big: true });
       witherRings.push({ x: e.x, y: e.y, r: (e.r || 300) * 0.6, t: -0.12, life: 0.7, blue: false, big: true });
       floaters.push({ x: e.x, y: e.y - 80, text: "เกราะ Wither!", life: 1.6, color: "#ffffff", size: 36 });
+    } else if (e.type === "plungerStick") {
+      spawnParticles(e.x, e.y, "#d63a2f", 10, 220);
+      floaters.push({ x: e.x, y: e.y - 56, text: "ติดหนึบ!", life: 0.8, color: "#ff6a5f", size: 24 });
     } else if (e.type === "retaliate") {
       floaters.push({ x: e.x, y: e.y - 60, text: "Retaliate!", life: 0.8, color: "#ff6a7a", size: 26 });
       rmImpacts.push({ kind: "ring", x: e.x, y: e.y, ang: 0, t: 0, life: 0.35, power: 0.9 });
@@ -3040,6 +3044,46 @@ function drawWarpSpear(s) {
   ctx.fillStyle = "#ece2ff"; ctx.strokeStyle = "#ece2ff"; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(5, -9); ctx.quadraticCurveTo(12, -10, 10, 0); ctx.quadraticCurveTo(12, 10, 5, 9); ctx.stroke();
   for (const y of [-9, 0, 9]) { ctx.beginPath(); ctx.moveTo(5, y - 2.5); ctx.lineTo(22 + (y === 0 ? 7 : 0), y); ctx.lineTo(5, y + 2.5); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+
+// ที่ปั๊มชักโครก (กระสุนของ Plungerman): หมุนติ้วตามทิศที่บิน ด้ามไม้ + ถ้วยยางแดง
+function drawPlunger(p) {
+  const a = Math.atan2(p.dy, p.dx) + (p.age || performance.now() / 1000) * 14;
+  const s = Math.max(0.7, (p.r || 18) / 18);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(s, s);
+  ctx.rotate(a);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#1a1a1e"; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(6, 0); ctx.stroke();
+  ctx.strokeStyle = "#c9955a"; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(6, 0); ctx.stroke();
+  ctx.beginPath(); // ถ้วยยาง
+  ctx.moveTo(6, -14); ctx.quadraticCurveTo(26, -14, 26, 0); ctx.quadraticCurveTo(26, 14, 6, 14); ctx.closePath();
+  ctx.fillStyle = "#d63a2f"; ctx.fill();
+  ctx.strokeStyle = "#1a1a1e"; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = "#962019"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(6, -14); ctx.lineTo(6, 14); ctx.stroke();
+  ctx.restore();
+}
+
+// ที่ปั๊มที่ติดอยู่บนตัวศัตรู (ถูกดูดให้ช้าลง)
+function drawStuckPlunger(f) {
+  const a = Math.min(1, f.plungerT / 0.3);
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate(f.x + f.r * 0.35, f.y - f.r * 0.15);
+  ctx.rotate(-0.5);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#1a1a1e"; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(34, -10); ctx.stroke();
+  ctx.strokeStyle = "#c9955a"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(34, -10); ctx.stroke();
+  ctx.fillStyle = "#d63a2f"; ctx.strokeStyle = "#1a1a1e"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(4, -13); ctx.quadraticCurveTo(-14, -13, -14, 0); ctx.quadraticCurveTo(-14, 13, 4, 13); ctx.closePath();
+  ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 
@@ -4779,6 +4823,7 @@ function render() {
       if (f.ego && !f.def.fxStyle) drawEgoAura(f);
       if (f.def.armorAt) drawWitherSelf(f);
       if (f.bleedT > 0) drawBleed(f);
+      if (f.plungerT > 0) drawStuckPlunger(f);
       if (f.mind > 4 || f.stun > 0 || battle.isDazed(f)) drawMindAura(f);
       if (f.tridentAway > 0 && f.def.tridentShield) drawTridentShield(f);
       if (f.freezeT > 0) drawFreezeAura(f);
@@ -4844,6 +4889,7 @@ function render() {
       if (p.shape === "witherskull") { drawWitherSkull(p); gray(false); continue; }
       if (p.shape === "soccer") { drawSoccer(p); gray(false); continue; }
       if (p.shape === "dart") { drawDart(p); gray(false); continue; }
+      if (p.shape === "plunger") { drawPlunger(p); gray(false); continue; }
       if (p.shape === "trident") { drawTridentProj(p); gray(false); continue; }
       if (p.shape === "basketball") { drawBasketball(p); gray(false); continue; }
       ctx.fillStyle = "#fff6c2";
