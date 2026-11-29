@@ -246,6 +246,9 @@ class Battle {
       weapon: def.weapon || null,
       weaponAng: this.rng() * Math.PI * 2,
       weaponDir: 1,
+      // อาวุธหลายอันที่หมุนแยกกัน (wp.speeds เช่นเข็มนาฬิกา): อันที่ 0 ใช้ weaponAng/weaponDir ส่วนอันอื่นใช้ bladeAng/bladeDir
+      bladeAng: def.weapon && def.weapon.speeds ? Array.from({ length: def.weapon.count || 1 }, (_, k) => this.rng() * Math.PI * 2) : null,
+      bladeDir: def.weapon && def.weapon.speeds ? new Array(def.weapon.count || 1).fill(1) : null,
       weaponCd: 0,
       disarmed: false, // ทิ้งอาวุธเพราะสติแตกหนัก (ใช้การชนโจมตีแทน)
       ramCd: 0, // พักก่อนชนโจมตีซ้ำได้
@@ -261,7 +264,7 @@ class Battle {
       for (const f of this.fighters) {
         if (f.hp <= 0) continue;
         f.hitFlash = Math.max(0, f.hitFlash - dt);
-        if (f.weapon && !f.disarmed) f.weaponAng += f.weaponDir * f.weapon.spinSpeed * dt;
+        if (f.weapon && !f.disarmed) this._spinBlades(f, dt, 1, 1);
         this._move(f, dt);
       }
       return;
@@ -1440,6 +1443,28 @@ class Battle {
     this.events.push({ type: "dodge", x: f.x, y: f.y, nx, ny, left: maxD - c.dodges });
   }
 
+  // มุมของอาวุธอันที่ k (ถ้าไม่ได้หมุนแยกกัน อาวุธทุกอันวางห่างเท่าๆ กันรอบ weaponAng)
+  _bladeAng(f, k) {
+    const wp = f.weapon;
+    if (wp.speeds) return k === 0 ? f.weaponAng : f.bladeAng[k];
+    return f.weaponAng + (k * Math.PI * 2) / (wp.count || 1);
+  }
+
+  // กลับทิศหมุนของอาวุธอันที่ k (ถ้าไม่ได้หมุนแยกกัน = กลับทั้งชุด)
+  _flipBlade(f, k) {
+    if (f.weapon.speeds && k > 0) f.bladeDir[k] *= -1; else f.weaponDir *= -1;
+  }
+
+  // หมุนอาวุธไปข้างหน้า: แบบแยก (speeds) แต่ละอันหมุนด้วยความเร็วของตัวเอง ช้า/เร็วต่างกันเหมือนเข็มนาฬิกา
+  _spinBlades(f, dt, mult, near) {
+    const wp = f.weapon;
+    if (!wp.speeds) { f.weaponAng += f.weaponDir * wp.spinSpeed * mult * near * dt; return; }
+    for (let k = 0; k < wp.speeds.length; k++) {
+      const d = wp.speeds[k] * mult * near * dt;
+      if (k === 0) f.weaponAng += f.weaponDir * d; else f.bladeAng[k] += f.bladeDir[k] * d;
+    }
+  }
+
   _weaponShapes(f) {
     const wp = f.weapon;
     const n = wp.count || 1; // จำนวนใบ/อันที่หมุนรอบตัว (Plungerman = 2 วางห่างกันเท่าๆ กัน)
@@ -1449,7 +1474,7 @@ class Battle {
     const rodEnd = head ? s1 - head : s1;
     const shapes = [];
     for (let k = 0; k < n; k++) {
-      const ang = f.weaponAng + (k * Math.PI * 2) / n;
+      const ang = this._bladeAng(f, k);
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       shapes.push({ x1: f.x + ca * s0, y1: f.y + sa * s0, x2: f.x + ca * rodEnd, y2: f.y + sa * rodEnd, r: (wp.width || 8) / 2 });
@@ -1507,6 +1532,7 @@ class Battle {
     for (const f of [a, b]) {
       f.weaponDir *= -1; // หมุนกลับทิศ แล้วดีดออกจากจุดชนเล็กน้อยกันติดกัน
       f.weaponAng += f.weaponDir * 0.35;
+      if (f.weapon.speeds) for (let k = 1; k < f.bladeDir.length; k++) { f.bladeDir[k] *= -1; f.bladeAng[k] += f.bladeDir[k] * 0.35; }
       f.weaponCd = Math.max(f.weaponCd, 0.15); // โดนปัดไว้ ยังฟันโดนตัวไม่ได้ครู่หนึ่ง
       if (f.bladeCd) for (let k = 1; k < f.bladeCd.length; k++) f.bladeCd[k] = Math.max(f.bladeCd[k], 0.15);
       f.clashCd = 0.45;
@@ -1734,7 +1760,7 @@ class Battle {
     const near = Math.hypot(px, py) <= s1 + enemy.r + (wp.aimRange || 40);
     const striking = f.cast && f.cast.hr && f.cast.hr.phase === "strike";
     if (striking) f.weaponAng = Math.atan2(py, px); // กำลังพุ่งโจมตี: ชี้อาวุธไปที่ศัตรูตรงๆ
-    else f.weaponAng += f.weaponDir * wp.spinSpeed * rage * (near ? wp.aimBoost || 1.8 : 1) * dt;
+    else this._spinBlades(f, dt, rage, near ? wp.aimBoost || 1.8 : 1);
     f.weaponCd = Math.max(0, f.weaponCd - dt);
     if (n > 1) {
       if (!f.bladeCd) f.bladeCd = new Array(n).fill(0);
@@ -1748,7 +1774,7 @@ class Battle {
     const reachW = (wp.width || 8) / 2;
     const blades = [];
     for (let k = 0; k < n; k++) {
-      const ang = f.weaponAng + (k * Math.PI * 2) / n;
+      const ang = this._bladeAng(f, k);
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       blades.push({ k, ca, sa, hcx: ca * (s1 - head), hcy: sa * (s1 - head) });
@@ -1778,7 +1804,7 @@ class Battle {
         if (hitRod || hitHead) {
           const back = this._leadPoint(b, b.owner, Math.max(520, Math.hypot(b.vx, b.vy)));
           this._reflectBall(b, f, back.x, back.y, 520);
-          f.weaponDir *= -1;
+          this._flipBlade(f, bl.k);
         }
       }
     }
@@ -1819,7 +1845,7 @@ class Battle {
     }
     this._damage(enemy, dmg, hx, hy, true);
     this._knock(enemy, px, py, kb);
-    f.weaponDir *= -1; // ฟันโดนแล้วหมุนกลับอีกทิศ
+    this._flipBlade(f, k); // ฟันโดนแล้วหมุนกลับอีกทิศ (เฉพาะอันที่ฟันโดน)
     const cd = (wp.hitCooldown || 0.4) / rage;
     if (k === 0) f.weaponCd = cd; else f.bladeCd[k] = cd;
     if (f.cast && f.cast.hr) f.cast.hr.struck = true; // จบจังหวะพุ่งโจมตี -> ถอยออก

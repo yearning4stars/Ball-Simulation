@@ -2532,7 +2532,6 @@ function drawSpikedPlungers(f) {
   const s0 = f.r * (wp.startRatio || 0.5);
   const reach = f.r + wp.length;
   const head = wp.headRadius || 16;
-  const dir = f.weaponDir;
   f._spk = (f._spk || 0) + ((f.spikeOut ? 1 : 0) - (f._spk || 0)) * 0.25; // สไปก์ยืด/หดนุ่มๆ
   const spk = f._spk;
   const cdMax = wp.hitCooldown || 0.4;
@@ -2541,10 +2540,13 @@ function drawSpikedPlungers(f) {
     const hot = cd > cdMax - 0.12; // เพิ่งฟันโดน: เรืองแสง
     ctx.save();
     ctx.translate(f.x, f.y);
-    ctx.rotate(f.weaponAng + (k * Math.PI * 2) / n);
-    // รอยกวาดจางๆ ตามหลัง
+    ctx.rotate(wp.speeds ? (k === 0 ? f.weaponAng : f.bladeAng[k]) : f.weaponAng + (k * Math.PI * 2) / n);
+    const dir = wp.speeds && k > 0 ? f.bladeDir[k] : f.weaponDir;
+    // รอยกวาดจางๆ ตามหลัง (อันที่หมุนเร็วรอยยาวกว่า)
+    const trail = wp.speeds ? wp.speeds[k] / wp.speeds[0] : 1;
     for (let j = 0; j < 7; j++) {
-      const a0 = -dir * j * 0.1, a1 = -dir * (j + 1) * 0.1;
+      const st = 0.1 * Math.min(2.2, Math.max(0.5, trail * 0.45));
+      const a0 = -dir * j * st, a1 = -dir * (j + 1) * st;
       ctx.fillStyle = "rgba(255,110,100," + (0.2 * (1 - j / 7) * (0.6 + 0.6 * spk)).toFixed(3) + ")";
       ctx.beginPath();
       ctx.arc(0, 0, reach - 2, Math.min(a0, a1), Math.max(a0, a1));
