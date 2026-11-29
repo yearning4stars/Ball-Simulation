@@ -1143,7 +1143,7 @@ const CHARACTERS = {
       width: 11,
       headRadius: 17, // หัวที่ปั๊มยาง (ฟัน/ปัดกระสุนได้)
       startRatio: 0.5,
-      damage: 7,
+      damage: 1,
       spinSpeed: 8.5,
       hitCooldown: 0.26, // แต่ละอันฟันซ้ำได้ถี่
       aimBoost: 2.2,
