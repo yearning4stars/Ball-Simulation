@@ -28,6 +28,7 @@ let lastTs = 0;
 let shake = 0;
 let sonicBlasts = []; // วงระเบิดตอน Sonic Boom โดนเป้า
 let screenFlash = 0; // วาบขาวทั้งจอ (ตอนเริ่มตัดเวลา)
+let shockRings = []; // วงคลื่นกระแทก {x,y,t,max,R,color}
 let bolts = []; // สายฟ้า (Glitchmobile) {pts, life, max, w, color}
 let ghosts = []; // ภาพติดตาของคนที่กำลังเร่งเวลา (Johan)
 let ghostAcc = 0;
@@ -975,7 +976,7 @@ function startBattle() {
   shards = [];
   floaters = [];
   slashFxList = [];
-  ghosts = []; bolts = [];
+  ghosts = []; bolts = []; shockRings = [];
   metaFx = []; ballTrail = []; metaDim = 0;
   sonicBlasts = [];
   shake = 0;
@@ -1588,6 +1589,15 @@ function handleEvents(events) {
       shake = Math.max(shake, 16);
       spawnParticles(e.x, e.y, e.color, 40, 520);
       spawnParticles(e.x, e.y, "#ff3b2f", 22, 380);
+      if (e.shockR) {
+        shockRings.push({ x: e.x, y: e.y, t: 0, max: 0.55, R: e.shockR, color: e.color });
+        shockRings.push({ x: e.x, y: e.y, t: -0.08, max: 0.5, R: e.shockR * 0.75, color: "#ffffff" });
+        for (let i = 0; i < 18; i++) { // สายฟ้าพุ่งกระจายรอบตัว
+          const a = (i / 18) * Math.PI * 2 + Math.random() * 0.2, L = e.shockR * (0.45 + Math.random() * 0.4);
+          addBolt(e.x, e.y, e.x + Math.cos(a) * L, e.y + Math.sin(a) * L, 3.2, 0.4, 10);
+        }
+        shake = Math.max(shake, 24);
+      }
       for (const a of e.drops || []) flyingPlungers.push({ x: e.x, y: e.y, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380 - 120, rot: a, spin: 9 + Math.random() * 6, life: 1.1 });
       floaters.push({ x: e.x, y: e.y - e.r - 50, text: "GLITCHMOBILE!", life: 1.6, color: e.color, size: 38 });
       sfx.breakdown();
@@ -2529,6 +2539,25 @@ function addBolt(x1, y1, x2, y2, w, life, segs) {
   }
   pts.push({ x: x2, y: y2 });
   if (bolts.length < 260) bolts.push({ pts, life, max: life, w, color: Math.random() < 0.25 ? "#c8f6ff" : "#18d5ff" });
+}
+function drawShockRings(dt) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = shockRings.length - 1; i >= 0; i--) {
+    const s = shockRings[i];
+    s.t += dt;
+    if (s.t >= s.max) { shockRings.splice(i, 1); continue; }
+    if (s.t < 0) continue;
+    const k = s.t / s.max, e = 1 - Math.pow(1 - k, 3); // เริ่มเร็ว ค่อยๆ ช้าลง
+    const R = s.R * e;
+    ctx.globalAlpha = (1 - k) * 0.9;
+    ctx.strokeStyle = s.color; ctx.shadowColor = s.color; ctx.shadowBlur = 24;
+    ctx.lineWidth = 3 + 22 * (1 - k);
+    ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = (1 - k) * 0.25; ctx.fillStyle = s.color; ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 function drawBolts(dt) {
   ctx.save();
@@ -5072,6 +5101,7 @@ function render() {
       if (f.hasteT > 0) drawHasteAura(f);
     });
     gray(false);
+    drawShockRings(1 / 60);
     drawBolts(1 / 60);
     // ตัวที่ถูกชะลอเวลา: โชว์ป้ายความเร็วเหนือหัว
     if (battle.slower) {

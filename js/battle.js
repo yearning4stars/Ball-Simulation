@@ -842,7 +842,24 @@ class Battle {
     f.weapon = null;
     f.r = p2.radius;
     f.hitFlash = 0.3;
-    this.events.push({ type: "transform", x: f.x, y: f.y, name: p2.name, r: p2.radius, color: spec.color || "#18d5ff", drops: dropAngs, ang0: lostAng });
+    const sw = p2.shockwave;
+    if (sw) { // คลื่นกระแทก: ผลักศัตรูในรัศมี + ดาเมจ + มึน + ทำลายกระสุนศัตรู
+      for (const t of this._foes(f)) {
+        if (t.hp <= 0 || t === this.eraser) continue;
+        const dx = t.x - f.x, dy = t.y - f.y;
+        const dist = Math.hypot(dx, dy) || 0.0001;
+        if (dist - t.r > sw.radius) continue;
+        const fall = 1 - Math.min(1, Math.max(0, (dist - t.r) / sw.radius)) * 0.5; // ยิ่งไกลยิ่งเบา (สูงสุดลด 50%)
+        this._damage(t, this._out(f, (sw.damage || 0) * fall), t.x - (dx / dist) * t.r, t.y - (dy / dist) * t.r, true);
+        this._knock(t, dx, dy, (sw.knockback || 0) * fall);
+        t.stun = Math.max(t.stun, sw.stun || 0);
+        if (t.hp <= 0) this._noteKill(f);
+      }
+      for (const p of this.projectiles) {
+        if (p.owner.team !== f.team && !p.dead && !p.indestructible && !p.hoop && Math.hypot(p.x - f.x, p.y - f.y) <= sw.radius + p.r) p.dead = true;
+      }
+    }
+    this.events.push({ type: "transform", x: f.x, y: f.y, shockR: sw ? sw.radius : 0, name: p2.name, r: p2.radius, color: spec.color || "#18d5ff", drops: dropAngs, ang0: lostAng });
   }
 
   // ---------- ฟัน (slash): ก้าวเข้าหา แล้วฟันครั้งเดียวเป็นส่วนโค้งหน้าตัว ไม่ใช่คลื่นที่แผ่ออกไป ----------

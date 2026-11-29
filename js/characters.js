@@ -1186,6 +1186,8 @@ const CHARACTERS = {
       speed: 215,
       radius: 40, // เท่าตัวปกติ
       seek: 1.1,
+      // คลื่นกระแทกตอนแปลงร่าง: ผลักศัตรูในรัศมี radius ออกไป ดาเมจ + มึนชั่วครู่ และทำลายกระสุนศัตรูที่อยู่ในรัศมี
+      shockwave: { radius: 340, damage: 6, knockback: 900, stun: 0.6 },
       passives: [
         { name: "Glitchmobile (Phase 2)", desc: "เลือดเหลือครึ่งเดียว ทิ้ง Plunger แล้วขึ้นยาน Glitchmobile เคลื่อนที่และโจมตีด้วยยานแทน" },
       ],
@@ -1228,12 +1230,12 @@ const CHARACTERS = {
           icon: "⚡",
           cooldown: 7.5,
           frame: "idle",
-          // คล้ายท่าเร่งเวลา: วิ่งวนรอบศัตรูเร็วๆ -> พุ่งทะลุตัวตีเร็ว -> พุ่งเลยแล้วถอยสร้างระยะ -> วนซ้ำ strikes ครั้ง มีสายฟ้าตามตัว
-          zigzag: { strikes: 4, orbitRadius: 190, orbitTime: 0.3, orbitMult: 2.2, strikeMult: 4.6, strikeMax: 0.5, overshoot: 150, retreatMult: 3, retreatTime: 0.3 },
+          // Blitz: วิ่งวนรอบศัตรูแว้บเดียว -> พุ่งทะลุตัวตีเร็วมาก -> พุ่งเลยแล้วถอยสร้างระยะ -> วนซ้ำ strikes ครั้งติดๆ กัน มีสายฟ้าตามตัว
+          zigzag: { strikes: 6, orbitRadius: 150, orbitTime: 0.07, orbitMult: 3.5, strikeMult: 8.5, strikeMax: 0.28, overshoot: 100, retreatMult: 5.5, retreatTime: 0.1 },
           passThrough: true, // พุ่งทะลุตัวศัตรูได้ ไม่ชนเด้ง
-          duration: 4.5, // (ท่าจบเองเมื่อครบ strikes ค่านี้เป็นเพดาน)
-          speedMult: 4.6,
-          damage: 6,
+          duration: 4, // (ท่าจบเองเมื่อครบ strikes ค่านี้เป็นเพดาน)
+          speedMult: 8.5,
+          damage: 5,
           knockback: 300,
         },
       ],
