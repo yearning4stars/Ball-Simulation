@@ -1185,24 +1185,30 @@ const CHARACTERS = {
       color: "#18d5ff",
       speed: 215,
       radius: 40, // เท่าตัวปกติ
+      haste: 3, // เร่งเวลาตัวเองตลอดเวลา (แบบ Johan แต่ไม่หมดเวลา และเร็วกว่า: Johan = 2.5 เท่า) เดิน หมุน คูลดาวน์เดินเร็วขึ้น 3 เท่า
+      // มองเห็นอนาคตตลอดเวลา (แบบ Isagi Meta Vision แต่ไม่หมดเวลา) หลบกระสุน/คลื่น/การพุ่ง/ท่าฟันของศัตรูล่วงหน้า และวิเคราะห์ท่าศัตรูเพื่อปรับตัวได้เหมือนกัน
+      // แรงกว่า Isagi: มองไกลกว่า (1.3 วิ จาก 0.9) หลบถี่กว่า (พัก 0.14 วิ จาก 0.28) สไลด์ไกลกว่า (900 จาก 620) หลบไม่จำกัดครั้ง
+      metaVision: { lookahead: 1.3, maxDodges: 99999, adaptDodges: 0, dodgeCd: 0.14, dodgePower: 900, adaptMax: 10, analyzeCd: 1.0, adaptLook: 0.5, adaptCd: 0.6, adaptPower: 0.4, frame: "idle" },
       seek: 1.1,
       // คลื่นกระแทกตอนแปลงร่าง: ผลักศัตรูในรัศมี radius ออกไป ดาเมจ + มึนชั่วครู่ และทำลายกระสุนศัตรูที่อยู่ในรัศมี
       shockwave: { radius: 340, damage: 6, knockback: 900, stun: 0.6 },
       passives: [
-        { name: "Glitchmobile (Phase 2)", desc: "เลือดเหลือครึ่งเดียว ทิ้ง Plunger แล้วขึ้นยาน Glitchmobile เคลื่อนที่และโจมตีด้วยยานแทน" },
+        { name: "Glitchmobile (Phase 2)", desc: "เลือดเหลือครึ่งเดียว ทิ้ง Plunger แล้วขึ้นยาน Glitchmobile เคลื่อนที่และโจมตีด้วยยานแทน แปลงร่างแล้วมีคลื่นกระแทก" },
+        { name: "เร่งเวลาตลอด", desc: "เหมือนเร่งเวลาของ Johan แต่เปิดตลอด และเร็วกว่า (×3) เดิน โจมตี คูลดาวน์ทุกอย่างเร็วขึ้น" },
+        { name: "เห็นอนาคตตลอด", desc: "เหมือน Meta Vision ของ Isagi แต่เปิดตลอด หลบท่าศัตรูล่วงหน้า หลบถี่และไกลกว่า วิเคราะห์ท่าศัตรูแล้วปรับตัวได้" },
       ],
       skills: [
         {
           type: "projectile",
           name: "Plunger Cannon",
           icon: "🪠",
-          cooldown: 3.2,
+          cooldown: 6, // (เร่งเวลา x3 อยู่ จริงๆ ใช้ถี่ทุก ~2 วินาที)
           frame: "idle",
           duration: 1.0,
           fireDelay: 0.25,
           count: 2, // ปืน 2 กระบอก ยิงทีละลูก
           interval: 0.2,
-          damage: 5,
+          damage: 8,
           projectileSpeed: 640,
           projectileRadius: 18,
           shape: "plunger",
@@ -1216,26 +1222,26 @@ const CHARACTERS = {
           type: "dash",
           name: "Spike Ram",
           icon: "💥",
-          cooldown: 5.5,
+          cooldown: 9,
           frame: "idle",
           duration: 0.65,
           speedMult: 3.2,
           homing: 3,
-          damage: 9,
+          damage: 13,
           knockback: 420,
         },
         {
           type: "dash",
           name: "Lightning Rush",
           icon: "⚡",
-          cooldown: 7.5,
+          cooldown: 12,
           frame: "idle",
           // Blitz: วิ่งวนรอบศัตรูแว้บเดียว -> พุ่งทะลุตัวตีเร็วมาก -> พุ่งเลยแล้วถอยสร้างระยะ -> วนซ้ำ strikes ครั้งติดๆ กัน มีสายฟ้าตามตัว
-          zigzag: { strikes: 6, orbitRadius: 150, orbitTime: 0.07, orbitMult: 3.5, strikeMult: 8.5, strikeMax: 0.28, overshoot: 100, retreatMult: 5.5, retreatTime: 0.1 },
+          zigzag: { strikes: 6, orbitRadius: 150, orbitTime: 0.07, orbitMult: 1.5, strikeMult: 3, strikeMax: 0.28, overshoot: 100, retreatMult: 2, retreatTime: 0.1 }, // (ความเร็วคูณกับเร่งเวลา x3 ของยานอีกที)
           passThrough: true, // พุ่งทะลุตัวศัตรูได้ ไม่ชนเด้ง
           duration: 4, // (ท่าจบเองเมื่อครบ strikes ค่านี้เป็นเพดาน)
-          speedMult: 8.5,
-          damage: 5,
+          speedMult: 3,
+          damage: 7,
           knockback: 300,
         },
       ],

@@ -305,6 +305,7 @@ class Battle {
       const ts = this._timeScale(f.x, f.y, f);
       let rate = f.cast && f.cast.sk.type === "timeaccel" ? f.cast.sk.rate || 2 : 1;
       if (f.hasteT > 0) { f.hasteT -= dt; rate *= f.hasteRate || 2; } // ถูกเร่งเวลา (เพื่อนร่วมทีมของ Solar)
+      if (f.def.haste) rate *= f.def.haste; // เร่งเวลาตัวเองตลอดเวลา (Glitchmobile: แบบ Johan แต่ไม่มีหมดเวลา)
       const fdt = dt * ts * rate;
       const cdt = dt * ts;
       f.tdt = fdt;
@@ -372,6 +373,8 @@ class Battle {
         if (f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
       }
+      // มองเห็นอนาคตตลอดเวลา (Glitchmobile: แบบ Isagi แต่ไม่มีหมดเวลา) ระหว่างพุ่ง Blitz ไม่หลบ (ไม่งั้นท่าเพี้ยน)
+      if (f.passiveMeta && f.hp > 0 && f.stun <= 0 && enemy.team !== f.team && enemy !== f && !(f.cast && f.cast.sk.zigzag)) this._metaVision(f, enemy, f.passiveMeta.sk, f.passiveMeta, cdt);
       this._move(f, fdt);
     }
 
@@ -775,13 +778,19 @@ class Battle {
       mult = z.orbitMult || 2.2;
       if (s.t >= (z.orbitTime || 0.3)) {
         s.phase = "strike"; s.t = 0; s.hitDone = false; s.trav = 0;
+        s.px = f.x; s.py = f.y;
         c.hit = false; c.hitFx = false;
         this.events.push({ type: "zigDash", x: f.x, y: f.y, tx: f.x - ux * (d + (z.overshoot || 150)), ty: f.y - uy * (d + (z.overshoot || 150)) });
       }
     } else if (s.phase === "strike") { // พุ่งเข้าหา -> ทะลุตัวศัตรู
       mult = z.strikeMult || 4.6;
       if (!s.hitDone) { dx = -ux; dy = -uy; s.sdx = dx; s.sdy = dy; } else { dx = s.sdx; dy = s.sdy; }
-      if (!s.hitDone && d <= f.r + enemy.r + 6) {
+      // ตรวจจากเส้นทางที่เพิ่งพุ่งมาในก้าวนี้ (ไม่ใช่แค่จุดปัจจุบัน) กันพุ่งเร็วจนข้ามตัวศัตรูโดยไม่โดน
+      const qx = s.px === undefined ? f.x : s.px, qy = s.py === undefined ? f.y : s.py;
+      const sx = f.x - qx, sy = f.y - qy, sl = sx * sx + sy * sy;
+      const kk = sl ? Math.max(0, Math.min(1, ((enemy.x - qx) * sx + (enemy.y - qy) * sy) / sl)) : 0;
+      const segD = Math.hypot(qx + sx * kk - enemy.x, qy + sy * kk - enemy.y);
+      if (!s.hitDone && Math.min(d, segD) <= f.r + enemy.r + 6) {
         s.hitDone = true;
         c.hit = true;
         if (enemy.hp > 0 && enemy !== this.eraser && !this._evaded(c, enemy)) {
@@ -795,7 +804,7 @@ class Battle {
           this.events.push({ type: "zapHit", x: hx, y: hy });
         }
       }
-      if (s.hitDone) s.trav += f.def.speed * mult * dt;
+      if (s.hitDone) s.trav += f.def.speed * mult * (f.tdt || dt);
       if ((s.hitDone && s.trav >= (z.overshoot || 150)) || s.t >= (z.strikeMax || 0.5)) { s.phase = "retreat"; s.t = 0; s.dir *= -1; }
     } else { // ถอยสร้างระยะ
       dx = ux - uy * s.dir * 0.5;
@@ -813,6 +822,7 @@ class Battle {
     f.vy = (dy / len) * sp;
     f.dashMult = mult;
     f.dashTimer = 1;
+    s.px = f.x; s.py = f.y; // ตำแหน่งก้าวก่อน (ใช้ตรวจการพุ่งผ่านตัวศัตรู)
     s.zt -= dt;
     if (s.zt <= 0) { // สายฟ้าตามหลัง
       s.zt = 0.035;
@@ -828,7 +838,8 @@ class Battle {
     f.phase2 = true;
     f.form = p2.id || "glitchmobile";
     const spec = Object.assign({}, p2);
-    f.def = Object.assign({}, f.def, { __base: f.def.__base || f.def, speed: p2.speed, radius: p2.radius, color: p2.color || f.def.color, seek: p2.seek !== undefined ? p2.seek : f.def.seek, weapon: null, skills: p2.skills, phase2: null, passives: p2.passives || f.def.passives });
+    f.def = Object.assign({}, f.def, { __base: f.def.__base || f.def, speed: p2.speed, radius: p2.radius, color: p2.color || f.def.color, seek: p2.seek !== undefined ? p2.seek : f.def.seek, weapon: null, skills: p2.skills, phase2: null, haste: p2.haste || 0, passives: p2.passives || f.def.passives });
+    if (p2.metaVision) f.passiveMeta = { sk: p2.metaVision, t: 0, dodges: 0, dodgeCd: 0.1, threats: [] };
     f.skills = p2.skills;
     f.cds = p2.skills.map((sk, i) => (sk.initialCooldown !== undefined ? sk.initialCooldown : 0.8 + i * 0.7));
     f.cast = null;

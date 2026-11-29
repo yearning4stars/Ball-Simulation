@@ -1671,7 +1671,7 @@ function handleEvents(events) {
     } else if (e.type === "dodge") {
       const f = battle.fighters.find((g) => g.hp > 0 && Math.hypot(g.x - e.x, g.y - e.y) < 1);
       // ภาพติดตา 6 ภาพเรียงถอยหลังตามทิศที่สไลด์ (ใสลงเรื่อยๆ) + เส้นความเร็ว + วงที่จุดเริ่มหลบ
-      if (f) for (let i = 1; i <= 6; i++) ghosts.push({ key: charKey(f.def), x: f.x - e.nx * i * 16, y: f.y - e.ny * i * 16, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.2 + i * 0.06, tint: "blue" });
+      if (f) for (let i = 1; i <= 6; i++) ghosts.push({ key: charKey(f.def), x: f.x - e.nx * i * 16, y: f.y - e.ny * i * 16, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, form: f.form, life: 0.2 + i * 0.06, tint: "blue" });
       const da = Math.atan2(e.ny, e.nx);
       for (let i = 0; i < 9; i++) {
         const off = (Math.random() - 0.5) * (f ? f.r * 1.8 : 50);
@@ -2003,6 +2003,9 @@ function updateEffects(dt) {
         ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, form: f.form, life: 0.3, tint: "blue" });
         const a = Math.random() * Math.PI * 2;
         addBolt(f.x, f.y, f.x + Math.cos(a) * f.r * 1.8, f.y + Math.sin(a) * f.r * 1.8, 2, 0.12, 5);
+      }
+      if (f.hp > 0 && f.form === "glitchmobile" && ghostAcc >= 0.035 && Math.hypot(f.vx, f.vy) > 150) { // เร่งเวลาตลอด: ภาพติดตาสีฟ้าตามตัว
+        ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, form: f.form, life: 0.22, tint: "blue" });
       }
       if (f.hp > 0 && f.cast && f.cast.sk.type === "timeaccel") {
         if (ghostAcc >= 0.035) {
