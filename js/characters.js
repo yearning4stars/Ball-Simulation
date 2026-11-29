@@ -500,7 +500,7 @@ const CHARACTERS = {
   florentino: {
     name: "Florentino",
     color: "#d4382f",
-    hp: 90,
+    hp: 150,
     speed: 150,
     radius: 36,
     energyMax: 100, // พลังงาน (Triple Threat ใช้ 100, Blossom ใช้ 20)
@@ -683,7 +683,7 @@ const CHARACTERS = {
   redmist: {
     name: "The Red Mist",
     color: "#c8102e",
-    hp: 120, // The Strongest
+    hp: 300, // The Strongest
     speed: 205,
     radius: 40,
     egoAt: 0.5, // เลือดเหลือครึ่งเดียว = E.G.O. ปรากฏ
