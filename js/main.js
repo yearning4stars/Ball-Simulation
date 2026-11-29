@@ -2548,6 +2548,7 @@ function drawBolts(dt) {
   ctx.restore();
 }
 
+const GLITCH_IMG_FLIP = -1;
 // ที่ปั๊มที่ถูกทิ้งตอนขึ้น Glitchmobile (ปลิวออกแล้วหายไป)
 const flyingPlungers = [];
 function drawFlyingPlungers(dt) {
@@ -2647,6 +2648,7 @@ function drawFighter(f, key) {
   if (gimg) {
     // ภาพ Glitchmobile จริง: ลอยขึ้นลงเบาๆ ตอนโดนตีวาบขาว
     const gw = f.r * 3.0, gh = gw * (gimg.naturalHeight / gimg.naturalWidth || 0.84);
+    ctx.scale(GLITCH_IMG_FLIP, 1); // ภาพต้นฉบับหันด้านตรงข้ามกับที่เกมคาด: กลับด้านให้ถูกทาง (ใส่ 1 ถ้าอยากกลับเป็นเดิม)
     ctx.translate(0, Math.sin(performance.now() / 260) * 4 - f.r * 0.1);
     if (f.hitFlash > 0) {
       flashCv.width = Math.ceil(gw); flashCv.height = Math.ceil(gh);

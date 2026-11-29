@@ -752,45 +752,72 @@ class Battle {
     }
   }
 
-  // ---------- พุ่งไปๆ มาๆ (dash + zigzag): พุ่งใส่ศัตรูทะลุไปอีกฝั่ง แล้วกลับตัวพุ่งกลับ ทำซ้ำ z.passes รอบ ----------
-  // z: passes (กี่รอบ), overshoot (พุ่งเลยตัวศัตรูไปอีกกี่ px ก่อนกลับตัว), passTime (เวลาสูงสุดต่อรอบ)  ดาเมจโดนได้รอบละ 1 ครั้ง (c.hit รีเซ็ตทุกรอบ)
+  // ---------- Lightning Rush (dash + zigzag): วิ่งวนรอบศัตรูเร็วๆ -> พุ่งทะลุตัวศัตรู (ตีเร็ว) -> พุ่งต่อให้เลยแล้วถอยสร้างระยะ -> วนซ้ำ z.strikes ครั้ง ----------
+  // คล้ายท่าเร่งเวลา (hitAndRun) แต่ผู้ใช้พุ่งทะลุผ่านตัวศัตรูได้ (skill ต้องใส่ passThrough: true) ดาเมจนับตอนพุ่งผ่านตัว ครั้งละ 1 ที
+  // z: strikes, orbitRadius, orbitTime, orbitMult, strikeMult, strikeMax, overshoot (px ที่พุ่งเลยตัวศัตรูไป), retreatMult, retreatTime
   _zigzagRun(f, enemy, sk, c, dt) {
     const z = sk.zigzag;
-    if (c.pass === undefined) { c.pass = 0; this._zigStart(f, enemy, c); }
-    c.pt += dt;
-    const sp = f.def.speed * sk.speedMult;
-    f.vx = c.dx * sp;
-    f.vy = c.dy * sp;
-    f.dashTimer = Math.max(f.dashTimer, 0.1);
-    f.dashMult = sk.speedMult;
-    if (c.hit && !c.hitFx) { // รอบนี้พุ่งโดนแล้ว: เอฟเฟกต์สายฟ้าฟาด
-      c.hitFx = true;
-      this.events.push({ type: "zapHit", x: enemy.x - c.dx * enemy.r, y: enemy.y - c.dy * enemy.r });
+    if (!c.zz) c.zz = { phase: "orbit", t: 0, dir: this.rng() < 0.5 ? 1 : -1, n: 0, flip: 0, hitDone: false, trav: 0, sdx: 1, sdy: 0, zt: 0 };
+    const s = c.zz;
+    s.t += dt;
+    s.flip = Math.max(0, s.flip - dt);
+    const ex = f.x - enemy.x, ey = f.y - enemy.y;
+    const d = Math.hypot(ex, ey) || 0.0001;
+    const ux = ex / d, uy = ey / d; // ทิศจากศัตรูมาหาเรา
+    const R = z.orbitRadius || 190;
+    const atWall = f.x <= f.r + 2 || f.x >= this.w - f.r - 2 || f.y <= f.r + 2 || f.y >= this.h - f.r - 2;
+    if (atWall && s.flip <= 0) { s.dir *= -1; s.flip = 0.5; }
+    let dx, dy, mult;
+    if (s.phase === "orbit") { // วิ่งวนรอบศัตรูเร็วๆ
+      const corr = Math.max(-1, Math.min(1, ((R - d) / R) * 2.5));
+      dx = -uy * s.dir + ux * corr;
+      dy = ux * s.dir + uy * corr;
+      mult = z.orbitMult || 2.2;
+      if (s.t >= (z.orbitTime || 0.3)) {
+        s.phase = "strike"; s.t = 0; s.hitDone = false; s.trav = 0;
+        c.hit = false; c.hitFx = false;
+        this.events.push({ type: "zigDash", x: f.x, y: f.y, tx: f.x - ux * (d + (z.overshoot || 150)), ty: f.y - uy * (d + (z.overshoot || 150)) });
+      }
+    } else if (s.phase === "strike") { // พุ่งเข้าหา -> ทะลุตัวศัตรู
+      mult = z.strikeMult || 4.6;
+      if (!s.hitDone) { dx = -ux; dy = -uy; s.sdx = dx; s.sdy = dy; } else { dx = s.sdx; dy = s.sdy; }
+      if (!s.hitDone && d <= f.r + enemy.r + 6) {
+        s.hitDone = true;
+        c.hit = true;
+        if (enemy.hp > 0 && enemy !== this.eraser && !this._evaded(c, enemy)) {
+          const hx = enemy.x + ux * enemy.r, hy = enemy.y + uy * enemy.r;
+          this._damage(enemy, this._out(f, sk.damage * this._dmgMult(f, enemy)), hx, hy, true);
+          this._knock(enemy, -ux, -uy, sk.knockback || 0);
+          this._applyExtras(enemy, sk);
+          f.combatT = 0;
+          if (enemy.hp <= 0) this._noteKill(f);
+          this.events.push({ type: "slash", x: hx, y: hy, ang: Math.atan2(-uy, -ux) });
+          this.events.push({ type: "zapHit", x: hx, y: hy });
+        }
+      }
+      if (s.hitDone) s.trav += f.def.speed * mult * dt;
+      if ((s.hitDone && s.trav >= (z.overshoot || 150)) || s.t >= (z.strikeMax || 0.5)) { s.phase = "retreat"; s.t = 0; s.dir *= -1; }
+    } else { // ถอยสร้างระยะ
+      dx = ux - uy * s.dir * 0.5;
+      dy = uy + ux * s.dir * 0.5;
+      mult = z.retreatMult || 3;
+      if ((s.t >= (z.retreatTime || 0.3) && d >= R * 0.85) || s.t >= (z.retreatTime || 0.3) * 2) {
+        s.n++;
+        if (s.n >= (z.strikes || 4)) { c.t = sk.duration; return; } // ครบรอบ: จบท่า
+        s.phase = "orbit"; s.t = 0;
+      }
     }
-    c.zt = (c.zt || 0) - dt;
-    if (c.zt <= 0) { // ทิ้งสายฟ้าไว้ตามทาง
-      c.zt = 0.035;
-      this.events.push({ type: "zap", x: f.x, y: f.y, ang: Math.atan2(c.dy, c.dx), r: f.r });
+    const len = Math.hypot(dx, dy) || 1;
+    const sp = Math.hypot(f.vx, f.vy) || f.def.speed;
+    f.vx = (dx / len) * sp;
+    f.vy = (dy / len) * sp;
+    f.dashMult = mult;
+    f.dashTimer = 1;
+    s.zt -= dt;
+    if (s.zt <= 0) { // สายฟ้าตามหลัง
+      s.zt = 0.035;
+      this.events.push({ type: "zap", x: f.x, y: f.y, ang: Math.atan2(dy, dx), r: f.r });
     }
-    const along = (f.x - c.ox) * c.dx + (f.y - c.oy) * c.dy;
-    if (along >= c.need || c.pt > z.passTime) {
-      c.pass++;
-      if (c.pass >= z.passes) { c.t = sk.duration; return; } // ครบรอบ: จบท่า
-      this._zigStart(f, enemy, c);
-    }
-  }
-
-  _zigStart(f, enemy, c) {
-    const z = c.sk.zigzag;
-    const dx = enemy.x - f.x, dy = enemy.y - f.y;
-    const d = Math.hypot(dx, dy) || 1;
-    c.dx = dx / d; c.dy = dy / d;
-    c.ox = f.x; c.oy = f.y;
-    c.need = d + z.overshoot;
-    c.pt = 0;
-    c.hit = false;
-    c.hitFx = false;
-    this.events.push({ type: "zigDash", x: f.x, y: f.y, tx: f.x + c.dx * c.need, ty: f.y + c.dy * c.need });
   }
 
   // ---------- Phase 2: เลือดถึงครึ่ง Plungerman ทิ้ง Plunger แล้วขึ้น Glitchmobile ----------

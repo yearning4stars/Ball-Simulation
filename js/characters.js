@@ -1228,10 +1228,11 @@ const CHARACTERS = {
           icon: "⚡",
           cooldown: 7.5,
           frame: "idle",
-          // พุ่งด้วยความเร็ว dash ทะลุศัตรูไปๆ มาๆ passes รอบ (พุ่งผ่านแล้วกลับตัวพุ่งกลับ) มีสายฟ้าตามเส้นทาง ทุกรอบโดนได้ 1 ครั้ง
-          zigzag: { passes: 4, overshoot: 170, passTime: 0.45 },
-          duration: 2.2, // (ท่าจบเองเมื่อพุ่งครบรอบ ค่านี้เป็นเพดาน)
-          speedMult: 4.2,
+          // คล้ายท่าเร่งเวลา: วิ่งวนรอบศัตรูเร็วๆ -> พุ่งทะลุตัวตีเร็ว -> พุ่งเลยแล้วถอยสร้างระยะ -> วนซ้ำ strikes ครั้ง มีสายฟ้าตามตัว
+          zigzag: { strikes: 4, orbitRadius: 190, orbitTime: 0.3, orbitMult: 2.2, strikeMult: 4.6, strikeMax: 0.5, overshoot: 150, retreatMult: 3, retreatTime: 0.3 },
+          passThrough: true, // พุ่งทะลุตัวศัตรูได้ ไม่ชนเด้ง
+          duration: 4.5, // (ท่าจบเองเมื่อครบ strikes ค่านี้เป็นเพดาน)
+          speedMult: 4.6,
           damage: 6,
           knockback: 300,
         },
