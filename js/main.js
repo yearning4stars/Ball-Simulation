@@ -2583,7 +2583,21 @@ function drawFighter(f, key) {
   ctx.rotate(Math.max(-0.25, Math.min(0.25, (f.vy / 800) * f.facing)));
   ctx.scale(f.facing, 1);
 
-  if (f.form === "glitchmobile") {
+  const gimg = f.form === "glitchmobile" && images[key] && images[key].glitchmobile;
+  if (gimg) {
+    // ภาพ Glitchmobile จริง: ลอยขึ้นลงเบาๆ ตอนโดนตีวาบขาว
+    const gw = f.r * 3.7, gh = gw * (gimg.naturalHeight / gimg.naturalWidth || 0.84);
+    ctx.translate(0, Math.sin(performance.now() / 260) * 4 - f.r * 0.1);
+    if (f.hitFlash > 0) {
+      flashCv.width = Math.ceil(gw); flashCv.height = Math.ceil(gh);
+      flashCtx.drawImage(gimg, 0, 0, flashCv.width, flashCv.height);
+      flashCtx.globalCompositeOperation = "source-atop";
+      flashCtx.globalAlpha = Math.min(1, f.hitFlash / 0.15) * 0.7;
+      flashCtx.fillStyle = "#fff";
+      flashCtx.fillRect(0, 0, flashCv.width, flashCv.height);
+      ctx.drawImage(flashCv, -gw / 2, -gh / 2, gw, gh);
+    } else ctx.drawImage(gimg, -gw / 2, -gh / 2, gw, gh);
+  } else if (f.form === "glitchmobile") {
     drawGlitchmobile(f);
   } else if (skinKind(f.skin || skinForKey(key)) === "ball") {
     drawCodeBall(ctx, key, f.def, f.r, { flash: f.hitFlash > 0, casting: !!f.cast, hp: Math.ceil(f.hp), facing: f.facing, horn: f.hornT || 0, armor: !!f.armor });

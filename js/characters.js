@@ -1137,6 +1137,7 @@ const CHARACTERS = {
     seek: 0.9, // เลี้ยวเข้าหาศัตรูเรเดียน/วินาที (สายประชิดต้องเข้าถึงตัว)
     frames: {
       idle: "assets/characters/plungerman/idle.png",
+      glitchmobile: "assets/characters/plungerman/glitchmobile.png", // ภาพยาน Phase 2 (ถ้าไม่มีไฟล์จะวาดด้วยโค้ดแทน)
     },
     weapon: {
       type: "plunger",
