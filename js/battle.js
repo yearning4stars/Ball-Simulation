@@ -1293,9 +1293,47 @@ class Battle {
     return Math.hypot(b.x - f.x, b.y - f.y) <= f.r + b.r + (volley ? 30 : 6) ? "reach" : "chase";
   }
 
+  // เพื่อนร่วมทีมที่ ks.passTo (รายชื่อ def.name) ที่ยังรับบอลได้ (ยังไม่ตาย ไม่หมดแรง)
+  _passMate(f, ks) {
+    if (!ks.passTo) return null;
+    return this.fighters.find((g) => g !== f && g.team === f.team && g.hp > 0 && ks.passTo.includes(g.def.name) && !(g.def.staminaMax && g.exhausted)) || null;
+  }
+
   _kickBall(f, enemy, ks, speedMult, dmgMult, knockMult, meta) {
     const b = this.balls[0];
     if (!b) return;
+    // เตะบอลที่เพื่อนส่งมาให้ (Hiori -> Isagi): ฟื้นพลังงาน (สตามินา)
+    if (b.passFrom && b.passFrom.team === f.team && b.passFrom !== f) {
+      if (f.def.staminaMax) {
+        const gain = b.passRestore || 40;
+        f.stamina = Math.min(f.def.staminaMax, f.stamina + gain);
+        this.events.push({ type: "passRestore", x: f.x, y: f.y, gain });
+      }
+    }
+    b.passFrom = null;
+    b.pass = false;
+    // มีเพื่อนที่รับบอลได้ (Hiori อยู่ทีมเดียวกับ Isagi): ส่งบอลตรงให้เพื่อนแทนการเตะใส่ศัตรู
+    const mate = this._passMate(f, ks);
+    if (mate) {
+      const psp = ks.passSpeed || 640;
+      const pa = this._leadPoint(b, mate, psp);
+      const pang = Math.atan2(pa.y - b.y, pa.x - b.x);
+      b.vx = Math.cos(pang) * psp;
+      b.vy = Math.sin(pang) * psp;
+      b.hot = true;
+      b.pass = true;
+      b.passTo = mate;
+      b.passFrom = f;
+      b.passRestore = ks.passRestore || 40;
+      b.owner = f;
+      b.meta = false;
+      b.damage = 0;
+      b.knock = 0;
+      b.evadedBy = null;
+      b.reflectCd = 0.2;
+      this.events.push({ type: "kick", x: b.x, y: b.y, meta: false, volley: false, speed: Math.round(psp), pass: true });
+      return;
+    }
     // วอลเลย์: บอลที่มีแรงอยู่แล้ว (ความเร็วเดิมถึงเกณฑ์) เตะซ้ำจะ "ซ้อนแรง" -> เร็วกว่า เจ็บกว่า ผลักแรงกว่า
     const inSp = Math.hypot(b.vx, b.vy);
     const volley = inSp >= (ks.volleySpeed || 260);
@@ -1321,7 +1359,6 @@ class Battle {
     b.vx = Math.cos(ang) * speed;
     b.vy = Math.sin(ang) * speed;
     b.hot = true;
-    b.fake = false;
     b.owner = f;
     b.meta = meta;
     b.damage = Math.round((ks.damage || 12) * dmgMult);
@@ -1365,7 +1402,7 @@ class Battle {
       const drag = Math.exp(-(b.hot ? 0.2 : 1.3) * d);
       b.vx *= drag;
       b.vy *= drag;
-      if (b.hot && Math.hypot(b.vx, b.vy) < 170) { b.fake = false; b.hot = false; b.owner = null; b.meta = false; b.evadedBy = null; }
+      if (b.hot && Math.hypot(b.vx, b.vy) < 170) { b.hot = false; b.pass = false; b.owner = null; b.meta = false; b.evadedBy = null; }
 
       for (const f of this.fighters) {
         if (f.hp <= 0) continue;
@@ -1375,16 +1412,23 @@ class Battle {
         if (dist >= f.r + b.r) continue;
         const nx = dx / dist;
         const ny = dy / dist;
+        if (b.hot && b.pass && f === b.passTo) { // ส่งถึงมือเพื่อน: หยุดบอลไว้ที่เท้า แล้วให้เตะต่อทันที
+          b.hot = false; b.pass = false; b.owner = null; b.vx = 0; b.vy = 0;
+          b.x = f.x + nx * (f.r + b.r);
+          b.y = f.y + ny * (f.r + b.r);
+          for (let i = 0; i < f.skills.length; i++) if (f.skills[i].type === "ballkick") f.cds[i] = 0;
+          f.gcd = 0;
+          this.events.push({ type: "passReceive", x: f.x, y: f.y });
+          continue;
+        }
         if (b.hot) {
           if (b.owner.team === f.team || this._evaded(b, f) || f === this.eraser) continue; // ทีมเดียวกับเจ้าของบอล/หลบไปแล้ว/อยู่นอกความจริง: ทะลุผ่าน
-          if (b.fake) { // ลูกหลอก: ไม่มีดาเมจ ทำให้ศัตรูสับสนแทน
-            if (b.fakeMind) this._hurtMind(f, b.fakeMind, b.x, b.y);
-            this.events.push({ type: "fakePop", x: b.x, y: b.y });
-          } else {
+          if (b.pass) b.passFrom = null; // ศัตรูตัดบอลที่ส่งกัน: ไม่มีดาเมจ และไม่ได้ฟื้นพลังงาน
+          else {
             this._damage(f, this._out(b.owner, b.damage), b.x - nx * b.r, b.y - ny * b.r);
             this._knock(f, b.vx, b.vy, b.knock);
           }
-          b.fake = false;
+          b.pass = false;
           // บอลกระดอนออกจากตัวแล้วกลายเป็นบอลเปล่า
           const dot = b.vx * nx + b.vy * ny;
           b.vx = (b.vx - 2 * dot * nx) * 0.35;
@@ -1396,7 +1440,8 @@ class Battle {
           b.meta = false;
           b.evadedBy = null;
         } else {
-          // บอลเปล่า: ใครชนก็ดันบอลไป (ไม่มีดาเมจ)
+          // บอลเปล่า: ใครชนก็ดันบอลไป (ไม่มีดาเมจ) ศัตรูมาแย่งบอลที่เพื่อนส่งให้ = ไม่ได้ฟื้นพลังงาน
+          if (b.passFrom && f.team !== b.passFrom.team) b.passFrom = null;
           b.x = f.x + nx * (f.r + b.r);
           b.y = f.y + ny * (f.r + b.r);
           const fs = Math.hypot(f.vx + f.knockX, f.vy + f.knockY);
@@ -2148,29 +2193,32 @@ class Battle {
     this.events.push({ type: "muzzle", x, y, sound: sk.sound || "shoot" });
   }
 
-  // ---------- ยิงหลอก/เตะจริง (feintkick): เตะ "บอลหลักบนสนาม" จริงๆ (ไม่ได้เสกลูกใหม่) สลับ pattern เช่น ["fake","real",...] ----------
-  // แต่ละลูก: วิ่งไปที่บอล -> เตะ (ชิ่งกำแพงตาม bank) -> รอบอลหยุด/กลับมา -> วิ่งไปเตะลูกถัดไป
-  // ลูกหลอก (fake) หน้าตาเหมือนลูกจริงแต่โปร่งใสกว่า โดนแล้วไม่มีดาเมจ มีแต่ทำให้สติเสีย (fakeMind) ล่อให้ศัตรูหลบ/ปัดพลาด
-  // sk ใช้ค่าของ ballkick (chaseSpeed, kickSpeed, damage, knockback, bank, volley*) + pattern, fakeMind
+  // ---------- เตะหลอก/เตะจริง (feintkick): วิ่งไปที่ "บอลหลักบนสนาม" ทำท่าจะเตะแต่ไม่ได้เตะ (หลอก) แล้วเตะจริงใส่ศัตรูตรงๆ ทำซ้ำตาม pattern เช่น ["fake","real",...] ----------
+  // ท่าหลอก: เหวี่ยงขาเฉยๆ บอลไม่ขยับ ทำให้ศัตรูเสียสติ/ความมั่นใจนิดหน่อย (fakeMind) / ท่าจริง: เตะตรงเข้าหาศัตรูไม่ชิ่ง (ใช้ค่า damage, kickSpeed ของท่านี้)
+  // sk ใช้ค่าของ ballkick (chaseSpeed, kickSpeed, damage, knockback, volley*) + pattern, fakeMind
   _feintKickRun(f, enemy, sk, c, dt) {
     const pat = sk.pattern || ["fake", "real", "fake", "real"];
     if (c.fi === undefined) { c.fi = 0; c.wait = 0; c.flash = 0; }
     c.flash = Math.max(0, c.flash - dt);
     f.frame = c.flash > 0 ? "kick" : "idle";
     if (c.fi >= pat.length) { if (c.flash <= 0) c.t = sk.duration; return; } // เตะครบแล้ว: จบท่า
-    if (c.wait > 0) { c.wait -= dt; return; } // เพิ่งเตะ: ค้างท่านิดหนึ่ง
+    if (c.wait > 0) { c.wait -= dt; return; } // เพิ่งเตะ/หลอก: ค้างท่านิดหนึ่ง
     const st = this._chaseBall(f, sk, dt); // บอลกำลังลอยอยู่ (และสวนวอลเลย์ไม่ได้) = "none" รอจนกว่าจะหยุด
     if (st === "none") f.dashTimer = 0;
     if (st === "reach") {
       const real = pat[c.fi] === "real";
-      this._kickBall(f, enemy, sk, 1, 1, 1, false);
-      const b = this.balls[0];
-      if (b && !real) { b.fake = true; b.damage = 0; b.knock = 0; b.fakeMind = sk.fakeMind || 6; }
-      c.fi++;
-      c.kicked = true;
-      c.flash = 0.25;
-      c.wait = 0.25;
       f.dashTimer = 0;
+      c.kicked = true;
+      c.fi++;
+      c.flash = 0.3;
+      if (real) {
+        this._kickBall(f, enemy, Object.assign({}, sk, { bank: 0, passTo: null }), 1, 1, 1, false); // เตะตรงใส่ศัตรู
+        c.wait = 0.25;
+      } else { // หลอกว่าจะเตะ: เหวี่ยงขาแต่บอลไม่ขยับ
+        if (enemy.team !== f.team && enemy.hp > 0 && sk.fakeMind) this._hurtMind(enemy, sk.fakeMind, enemy.x, enemy.y);
+        this.events.push({ type: "feint", x: f.x, y: f.y });
+        c.wait = sk.feintPause !== undefined ? sk.feintPause : 0.35; // หยุดจังหวะหลอกก่อนเตะจริง
+      }
     }
   }
 

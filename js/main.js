@@ -1562,10 +1562,16 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 60, text: "สติแตก!", life: 1.3, color: "#ff9bd8", size: 34 });
       shake = Math.max(shake, 10);
       sfx.breakdown();
-    } else if (e.type === "fakePop") {
-      spawnParticles(e.x, e.y, "#9fe8ff", 10, 220);
-      metaRing(e.x, e.y, 46, "159,232,255", 0.3, 2, 0);
-      floaters.push({ x: e.x, y: e.y - 34, text: "หลอก!", life: 0.7, color: "#9fe8ff", size: 24 });
+    } else if (e.type === "feint") {
+      metaRing(e.x, e.y, 60, "159,232,255", 0.3, 2, 0);
+      floaters.push({ x: e.x, y: e.y - 56, text: "หลอก!", life: 0.7, color: "#9fe8ff", size: 26 });
+    } else if (e.type === "passReceive") {
+      metaRing(e.x, e.y, 70, "120,255,170", 0.35, 3, 0);
+      floaters.push({ x: e.x, y: e.y - 56, text: "รับบอล!", life: 0.8, color: "#7dffb0", size: 24 });
+    } else if (e.type === "passRestore") {
+      spawnParticles(e.x, e.y, "#7dffb0", 12, 240);
+      metaRing(e.x, e.y, 90, "120,255,170", 0.4, 3, 0);
+      floaters.push({ x: e.x, y: e.y - 78, text: "ฟื้นพลัง +" + e.gain, life: 1.0, color: "#7dffb0", size: 26 });
     } else if (e.type === "zigDash") {
       addBolt(e.x, e.y, e.tx, e.ty, 3.4, 0.28, 9);
       addBolt(e.x, e.y, e.tx, e.ty, 1.6, 0.2, 14);
@@ -3622,7 +3628,6 @@ function drawSoccer(p) {
 function drawBall(b) {
   const sp = Math.hypot(b.vx, b.vy);
   ctx.save();
-  if (b.fake && b.hot) ctx.globalAlpha = 0.6; // ลูกหลอก (Hiori) โปร่งใสกว่า
   ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.beginPath();
   ctx.ellipse(b.x, b.y + b.r * 0.9, b.r * 0.9, b.r * 0.3, 0, 0, Math.PI * 2);
