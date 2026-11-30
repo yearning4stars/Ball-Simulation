@@ -590,8 +590,8 @@ class Battle {
             f.dashTimer = 0;
           } else if (st === "none") c.t = sk.duration;
         } else if (c.t - c.kickedAt >= 0.25) c.t = sk.duration;
-      } else if (sk.type === "feintshot") {
-        this._feintRun(f, enemy, sk, c, dt); // ยิงหลอก/ยิงจริงสลับกัน (Hiori)
+      } else if (sk.type === "feintkick") {
+        this._feintKickRun(f, enemy, sk, c, dt); // เตะบอลจริงสลับหลอก/จริง (Hiori)
       } else if (sk.type === "metavision") {
         this._metaVision(f, enemy, sk, c, dt); // มองเห็นอนาคต: หลบกระสุน/คลื่น/การพุ่งของศัตรู
       } else if (sk.type === "dash" && sk.zigzag) {
@@ -612,7 +612,7 @@ class Battle {
         if (sk.type === "timeerase") {
           this._endTimeErase(f, enemy, false);
         } else {
-          if (sk.type === "ballkick" && !c.kicked) f.cds[c.i] = 1; // ไปไม่ถึงบอล: ลองใหม่เร็วๆ
+          if ((sk.type === "ballkick" || sk.type === "feintkick") && !c.kicked) f.cds[c.i] = 1; // ไปไม่ถึงบอล: ลองใหม่เร็วๆ
           if (sk.type === "duel" && !f.duel) f.cds[c.i] = Math.min(f.cds[c.i], 3); // พุ่งไม่ถึงคู่ดวล: ลองใหม่เร็วๆ
           if (sk.shuffle) this._shuffle(f, enemy, sk.shuffle); // หลังท่า: ไถลออก + กันสถานะ + วิ่งเร็วขึ้นชั่วครู่
           if (sk.type === "metavision" && sk.counterKick) {
@@ -658,7 +658,7 @@ class Battle {
       if (s2.staminaCost && f.def.staminaMax && f.exhausted) continue; // หมดแรง: ใช้สกิลไม่ได้จนกว่าจะฟื้น
       if (s2.maxRange && Math.hypot(enemy.x - f.x, enemy.y - f.y) > s2.maxRange) continue; // ศัตรูไกลเกินระยะ
       // เตะบอลได้เมื่อมีบอลเปล่าให้เตะ (ถ้าบอลกำลังลอยเป็นอันตรายอยู่ ต้องรอ)
-      if (s2.type === "ballkick" && (!this.balls.length || (this.balls[0].hot && !this._volleyable(f, this.balls[0], s2)))) continue; // บอลลอยอยู่ต้องรอ ยกเว้นพุ่งเข้าหาแรงพอ = เตะวอลเลย์สวนได้
+      if ((s2.type === "ballkick" || s2.type === "feintkick") && (!this.balls.length || (this.balls[0].hot && !this._volleyable(f, this.balls[0], s2)))) continue; // บอลลอยอยู่ต้องรอ ยกเว้นพุ่งเข้าหาแรงพอ = เตะวอลเลย์สวนได้
       cands.push(i);
       if (pick === -1 || f.cds[i] < f.cds[pick]) pick = i;
     }
@@ -1321,6 +1321,7 @@ class Battle {
     b.vx = Math.cos(ang) * speed;
     b.vy = Math.sin(ang) * speed;
     b.hot = true;
+    b.fake = false;
     b.owner = f;
     b.meta = meta;
     b.damage = Math.round((ks.damage || 12) * dmgMult);
@@ -1364,7 +1365,7 @@ class Battle {
       const drag = Math.exp(-(b.hot ? 0.2 : 1.3) * d);
       b.vx *= drag;
       b.vy *= drag;
-      if (b.hot && Math.hypot(b.vx, b.vy) < 170) { b.hot = false; b.owner = null; b.meta = false; b.evadedBy = null; }
+      if (b.hot && Math.hypot(b.vx, b.vy) < 170) { b.fake = false; b.hot = false; b.owner = null; b.meta = false; b.evadedBy = null; }
 
       for (const f of this.fighters) {
         if (f.hp <= 0) continue;
@@ -1376,8 +1377,14 @@ class Battle {
         const ny = dy / dist;
         if (b.hot) {
           if (b.owner.team === f.team || this._evaded(b, f) || f === this.eraser) continue; // ทีมเดียวกับเจ้าของบอล/หลบไปแล้ว/อยู่นอกความจริง: ทะลุผ่าน
-          this._damage(f, this._out(b.owner, b.damage), b.x - nx * b.r, b.y - ny * b.r);
-          this._knock(f, b.vx, b.vy, b.knock);
+          if (b.fake) { // ลูกหลอก: ไม่มีดาเมจ ทำให้ศัตรูสับสนแทน
+            if (b.fakeMind) this._hurtMind(f, b.fakeMind, b.x, b.y);
+            this.events.push({ type: "fakePop", x: b.x, y: b.y });
+          } else {
+            this._damage(f, this._out(b.owner, b.damage), b.x - nx * b.r, b.y - ny * b.r);
+            this._knock(f, b.vx, b.vy, b.knock);
+          }
+          b.fake = false;
           // บอลกระดอนออกจากตัวแล้วกลายเป็นบอลเปล่า
           const dot = b.vx * nx + b.vy * ny;
           b.vx = (b.vx - 2 * dot * nx) * 0.35;
@@ -2129,7 +2136,6 @@ class Battle {
       wobble: sk.wobble || 0, // ความกว้างการส่าย (px)
       wobbleFreq: sk.wobbleFreq || 10,
       knockback: sk.knockback || 0, // แรงผลักศัตรูตอนโดน (เช่นโน้ตของ Luka)
-      fake: !!sk.fake, // ยิงหลอก: โดนแล้วไม่มีดาเมจ (มีแต่ทำให้สติเสีย) แตกหายไป
       bounces: sk.bounces || (sk.bank ? 3 : 0), // สะท้อนกำแพงได้อีกกี่ครั้ง (ลูกเตะของ Isagi / ลูกชิ่งของ Hiori)
       phase: this.rng() * Math.PI * 2,
       t: 0,
@@ -2142,26 +2148,30 @@ class Battle {
     this.events.push({ type: "muzzle", x, y, sound: sk.sound || "shoot" });
   }
 
-  // ---------- ยิงหลอก/ยิงจริง (feintshot): เตะลูกตามลำดับ pattern เช่น ["fake","real",...] ลูกหลอกหน้าตาเหมือนลูกจริง (ชิ่งกำแพงเหมือนกัน) ----------
-  // ใช้ลวงให้ศัตรูใช้การหลบ/ปัดทิ้งไปก่อน ลูกหลอกโดนแล้วไม่มีดาเมจ มีแต่ทำให้สติเสีย (fakeMind)
-  // sk: pattern, windup (รอก่อนลูกแรก), gapFake (พักหลังลูกหลอก), gapReal (พักหลังลูกจริง), fakeMind, + ค่าของ projectile ปกติ (damage, bank, ...)
-  _feintRun(f, enemy, sk, c, dt) {
-    const pat = sk.pattern || ["fake", "real", "fake", "real", "fake", "real"];
-    if (c.fi === undefined) { c.fi = 0; c.ft = sk.windup !== undefined ? sk.windup : 0.25; c.flash = 0; }
+  // ---------- ยิงหลอก/เตะจริง (feintkick): เตะ "บอลหลักบนสนาม" จริงๆ (ไม่ได้เสกลูกใหม่) สลับ pattern เช่น ["fake","real",...] ----------
+  // แต่ละลูก: วิ่งไปที่บอล -> เตะ (ชิ่งกำแพงตาม bank) -> รอบอลหยุด/กลับมา -> วิ่งไปเตะลูกถัดไป
+  // ลูกหลอก (fake) หน้าตาเหมือนลูกจริงแต่โปร่งใสกว่า โดนแล้วไม่มีดาเมจ มีแต่ทำให้สติเสีย (fakeMind) ล่อให้ศัตรูหลบ/ปัดพลาด
+  // sk ใช้ค่าของ ballkick (chaseSpeed, kickSpeed, damage, knockback, bank, volley*) + pattern, fakeMind
+  _feintKickRun(f, enemy, sk, c, dt) {
+    const pat = sk.pattern || ["fake", "real", "fake", "real"];
+    if (c.fi === undefined) { c.fi = 0; c.wait = 0; c.flash = 0; }
     c.flash = Math.max(0, c.flash - dt);
     f.frame = c.flash > 0 ? "kick" : "idle";
-    c.ft -= dt;
-    if (c.fi < pat.length) {
-      if (c.ft <= 0) {
-        const real = pat[c.fi] === "real";
-        const ss = real ? sk : Object.assign({}, sk, { fake: true, damage: 0, knockback: 0, mindDamage: sk.fakeMind || 6 });
-        this._fireProjectile(f, enemy, ss);
-        c.flash = 0.18;
-        c.fi++;
-        c.ft = real ? (sk.gapReal !== undefined ? sk.gapReal : 0.4) : (sk.gapFake !== undefined ? sk.gapFake : 0.22);
-        if (c.fi >= pat.length) c.endAt = c.t + 0.35;
-      }
-    } else if (c.t >= c.endAt) c.t = sk.duration;
+    if (c.fi >= pat.length) { if (c.flash <= 0) c.t = sk.duration; return; } // เตะครบแล้ว: จบท่า
+    if (c.wait > 0) { c.wait -= dt; return; } // เพิ่งเตะ: ค้างท่านิดหนึ่ง
+    const st = this._chaseBall(f, sk, dt); // บอลกำลังลอยอยู่ (และสวนวอลเลย์ไม่ได้) = "none" รอจนกว่าจะหยุด
+    if (st === "none") f.dashTimer = 0;
+    if (st === "reach") {
+      const real = pat[c.fi] === "real";
+      this._kickBall(f, enemy, sk, 1, 1, 1, false);
+      const b = this.balls[0];
+      if (b && !real) { b.fake = true; b.damage = 0; b.knock = 0; b.fakeMind = sk.fakeMind || 6; }
+      c.fi++;
+      c.kicked = true;
+      c.flash = 0.25;
+      c.wait = 0.25;
+      f.dashTimer = 0;
+    }
   }
 
   // ---------- เล็งลูกชิ่งกำแพง (bank shot) ----------
@@ -2557,13 +2567,6 @@ class Battle {
         if (Math.hypot(target.x - p.x, target.y - p.y) < target.r + p.r) {
           // เกราะ (Wither ตอนเลือดต่ำ): กระสุนโดนน้อยลง
           // เกราะ Wither กันได้เฉพาะ "กระสุน" (ดาบ พุ่งชน คลื่น ฯลฯ ไม่ลดดาเมจ)
-          if (p.fake) { // ลูกหลอก: ไม่มีดาเมจ แค่ทำให้ศัตรูสับสน แล้วแตกหาย
-            if (p.mindDamage) this._hurtMind(target, p.mindDamage, p.x, p.y);
-            this.events.push({ type: "fakePop", x: p.x, y: p.y });
-            p.dead = true;
-            hit = true;
-            break;
-          }
           const armored = !p.rip && target.armor && target.def.armorProjMult !== undefined;
           this._damage(target, armored ? p.damage * target.def.armorProjMult : p.damage, p.x, p.y);
           if (armored) this.events.push({ type: "armorBlock", x: p.x, y: p.y });
@@ -2856,7 +2859,7 @@ class Battle {
   }
 
   _threatKind(sk) {
-    if (sk.type === "projectile" || sk.type === "ballkick" || sk.type === "feintshot") return "ranged";
+    if (sk.type === "projectile" || sk.type === "ballkick" || sk.type === "feintkick") return "ranged";
     if (sk.type === "shockwave") return (sk.waveArcDeg || 0) >= 360 ? "aoe" : "ranged";
     if (["dash", "slash", "duel", "triplethreat", "katana", "timeerase", "plungerstab"].includes(sk.type)) return "melee";
     return "utility";

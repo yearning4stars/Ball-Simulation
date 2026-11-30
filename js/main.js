@@ -3622,6 +3622,7 @@ function drawSoccer(p) {
 function drawBall(b) {
   const sp = Math.hypot(b.vx, b.vy);
   ctx.save();
+  if (b.fake && b.hot) ctx.globalAlpha = 0.6; // ลูกหลอก (Hiori) โปร่งใสกว่า
   ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.beginPath();
   ctx.ellipse(b.x, b.y + b.r * 0.9, b.r * 0.9, b.r * 0.3, 0, 0, Math.PI * 2);
@@ -5167,7 +5168,7 @@ function render() {
       if (p.shape === "text") { drawWord(p); gray(false); continue; }
       if (p.shape === "four") { drawFour(p); gray(false); continue; }
       if (p.shape === "witherskull") { drawWitherSkull(p); gray(false); continue; }
-      if (p.shape === "soccer") { if (p.fake) ctx.globalAlpha = 0.6; drawSoccer(p); ctx.globalAlpha = 1; gray(false); continue; }
+      if (p.shape === "soccer") { drawSoccer(p); gray(false); continue; }
       if (p.shape === "dart") { drawDart(p); gray(false); continue; }
       if (p.shape === "plunger") { drawPlunger(p); gray(false); continue; }
       if (p.shape === "trident") { drawTridentProj(p); gray(false); continue; }
