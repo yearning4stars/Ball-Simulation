@@ -456,6 +456,8 @@ const CHARACTERS = {
         kickSpeed: 640, // ความเร็วบอลหลังโดนเตะ
         knockback: 160,
         ballRadius: 15,
+        passOnRequest: ["Hiori"], // เพื่อนร่วมทีมชื่อนี้ขอบอล (รอรับบอลอยู่) = ส่งบอลตรงให้แทนการเตะใส่ศัตรู
+        passSpeed: 640,
         // Volley: ถ้าบอลมีแรงอยู่แล้ว (พุ่งเข้าหาเร็วเกิน volleySpeed px/วินาที) จะเตะสวนแบบวอลเลย์ -> ซ้อนแรงเดิมเข้าไปด้วย
         volleySpeed: 260, // ความเร็วบอลขั้นต่ำที่นับเป็นวอลเลย์
         volleyAbsorb: 0.6, // ซ้อนความเร็วเดิมของบอลเข้าไปกี่เท่า
@@ -1148,7 +1150,7 @@ const CHARACTERS = {
         cooldown: 3,
         initialCooldown: 0.8,
         frame: "idle",
-        duration: 3.5, // วิ่งไปหาบอลนานสุดเท่านี้ ถ้าไปไม่ถึงก็เลิก
+        duration: 6, // รอช่องว่าง + วิ่งไปหาบอลนานสุดเท่านี้ ถ้าไปไม่ถึงก็เลิก
         chaseSpeed: 2.6,
         damage: 9,
         kickSpeed: 900,
@@ -1159,6 +1161,12 @@ const CHARACTERS = {
         passTo: ["Isagi"],
         passSpeed: 640,
         passRestore: 40,
+        passOnRequest: ["Isagi"],
+        // เข้าไปหาบอลแบบคำนวณช่องว่าง: จำลองเส้นทางไปบอล ถ้าเสี่ยงโดนกระสุน/คลื่น/อาวุธ/ท่าพุ่งของศัตรู จะไม่วิ่งตรงเข้าไป
+        // ถอยห่างศัตรูรอช่องว่าง (และขอให้เพื่อนส่งบอลมาให้ ถ้ามี) รอได้ไม่เกิน waitMax วินาทีแล้วค่อยตัดสินใจเข้าไป
+        safeApproach: true,
+        safeMargin: 26,
+        waitMax: 2.4,
         volleySpeed: 260,
         volleyAbsorb: 0.6,
         volleySpeedMult: 1.3,
@@ -1174,9 +1182,13 @@ const CHARACTERS = {
         cooldown: 9,
         initialCooldown: 3,
         frame: "idle",
-        duration: 12, // (ท่าจบเองเมื่อครบ pattern ค่านี้เป็นเพดาน)
+        duration: 16, // (ท่าจบเองเมื่อครบ pattern ค่านี้เป็นเพดาน)
         pattern: ["fake", "real", "fake", "real"], // หลอก -> เตะจริง ซ้ำ 2 รอบ
         feintPause: 0.35, // หยุดตอนหลอกก่อนเตะจริงกี่วินาที
+        passTo: ["Isagi"], // มีเพื่อนให้ส่ง = ท่าหลอกเป็นการ "หลอกส่งบอล" ด้วย (เตะจริงยังเตะใส่ศัตรูตรงๆ เสมอ)
+        safeApproach: true, // เข้าไปหาบอลแบบคำนวณช่องว่างเหมือนท่า 1
+        safeMargin: 26,
+        waitMax: 2.4,
         fakeMind: 5, // ท่าหลอกทำให้ศัตรูเสียสติ/ความมั่นใจเท่านี้
         chaseSpeed: 2.8,
         damage: 11, // ดาเมจของลูกที่เตะจริง

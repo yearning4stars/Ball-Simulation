@@ -1564,7 +1564,8 @@ function handleEvents(events) {
       sfx.breakdown();
     } else if (e.type === "feint") {
       metaRing(e.x, e.y, 60, "159,232,255", 0.3, 2, 0);
-      floaters.push({ x: e.x, y: e.y - 56, text: "หลอก!", life: 0.7, color: "#9fe8ff", size: 26 });
+      if (e.pass) for (let i = 1; i <= 6; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 7, e.y + ((e.ty - e.y) * i) / 7, "#9fe8ff", 1, 60); // เส้นทางส่งบอลหลอก
+      floaters.push({ x: e.x, y: e.y - 56, text: e.pass ? "หลอกส่ง!" : "หลอก!", life: 0.8, color: "#9fe8ff", size: 26 });
     } else if (e.type === "passReceive") {
       metaRing(e.x, e.y, 70, "120,255,170", 0.35, 3, 0);
       floaters.push({ x: e.x, y: e.y - 56, text: "รับบอล!", life: 0.8, color: "#7dffb0", size: 24 });

@@ -330,6 +330,7 @@ class Battle {
       f.guardT = Math.max(0, f.guardT - fdt);
       f.plungerT = Math.max(0, f.plungerT - fdt);
       f.readAlert = Math.max(0, f.readAlert - fdt);
+      f.wantPass = Math.max(0, (f.wantPass || 0) - fdt); // ขอให้เพื่อนส่งบอลให้ (Hiori รอรับบอลแทนการวิ่งไปเตะ)
       f.readT = Math.max(0, f.readT - fdt);
       f.retaliateCd = Math.max(0, f.retaliateCd - fdt);
       if (f.strengthT > 0) { f.strengthT -= fdt; if (f.strengthT <= 0) f.strength = 0; }
@@ -581,7 +582,7 @@ class Battle {
       } else if (sk.type === "ballkick") {
         // พุ่งไปที่บอลแล้วเตะใส่ศัตรู (เตะเสร็จค้างท่าเตะนิดหนึ่งแล้วจบ)
         if (!c.kicked) {
-          const st = this._chaseBall(f, sk, dt);
+          const st = this._chaseBall(f, sk, dt, c);
           if (st === "reach") {
             this._kickBall(f, enemy, sk, 1, 1, 1, false);
             c.kicked = true;
@@ -1281,11 +1282,67 @@ class Battle {
     return (f.x - b.x) * b.vx + (f.y - b.y) * b.vy > 0;
   }
 
-  _chaseBall(f, ks, dt) {
+  // ทางไปบอลปลอดภัยไหม: จำลองการวิ่งไปหาบอล (จุดต่อจุด) แล้วเช็คว่าจะเฉียดกระสุน/คลื่น/อาวุธ/ท่าพุ่งของศัตรูหรือเปล่า
+  // ks.safeMargin = ระยะเผื่อ (px) ถ้าไม่ปลอดภัย = false
+  _routeSafe(f, ks) {
+    const b = this.balls[0];
+    if (!b) return true;
+    const sp = f.def.speed * (ks.chaseSpeed || 2.4) * (f.def.haste || 1);
+    const dx = b.x - f.x, dy = b.y - f.y;
+    const d = Math.hypot(dx, dy);
+    const T = Math.min(1.6, d / Math.max(1, sp)) + 0.25; // เวลาวิ่งไปถึง + จังหวะเตะ
+    const margin = ks.safeMargin !== undefined ? ks.safeMargin : 26;
+    const foes = this._foes(f).filter((e) => e.hp > 0 && e !== this.eraser);
+    const meleeCast = ["dash", "slash", "duel", "triplethreat", "katana", "plungerstab"];
+    for (let t = 0; t <= T; t += 0.08) {
+      const k = Math.min(1, (t * sp) / Math.max(d, 1));
+      const px = f.x + dx * k, py = f.y + dy * k; // ตำแหน่งเราที่เวลา t (บอลเปล่านิ่งอยู่กับที่)
+      for (const p of this.projectiles) { // กระสุนศัตรูที่บินอยู่ (เดินตรงตามทิศปัจจุบัน)
+        if (p.owner.team === f.team || p.dead || p.hoop) continue;
+        if (Math.hypot(px - (p.x + p.dx * p.speed * t), py - (p.y + p.dy * p.speed * t)) < f.r + p.r + margin) return false;
+      }
+      for (const w of this.waves) { // คลื่นศัตรู: วงขยายตัวและอยู่ในมุมของคลื่น
+        if (w.owner && w.owner.team === f.team) continue;
+        const rr = w.r + w.speed * t;
+        if (Math.abs(Math.hypot(px - w.x, py - w.y) - rr) > f.r + margin + 10) continue;
+        const a = Math.atan2(py - w.y, px - w.x);
+        const da = Math.abs(((a - w.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        if (da < w.halfArc + 0.25) return false;
+      }
+      for (const e of foes) { // ตัวศัตรู: ระยะอาวุธ + ท่าพุ่ง/ฟันที่กำลังร่าย
+        const ex = e.x + (e.vx || 0) * t, ey = e.y + (e.vy || 0) * t;
+        let reach = e.r + (e.weapon ? e.weapon.length + (e.weapon.headRadius || 0) : 0);
+        if (e.cast && meleeCast.includes(e.cast.sk.type)) reach += 120;
+        if (Math.hypot(px - ex, py - ey) < f.r + reach + margin) return false;
+      }
+    }
+    return true;
+  }
+
+  // เพื่อนร่วมทีมที่ส่งบอลให้ f ได้เมื่อ f ขอ (ks.passOnRequest มีชื่อ f)
+  _ballPasser(f) {
+    return this.fighters.find((g) => g !== f && g.team === f.team && g.hp > 0 && !(g.def.staminaMax && g.exhausted) && g.skills.some((k) => k.type === "ballkick" && k.passOnRequest && k.passOnRequest.includes(f.def.name))) || null;
+  }
+
+  _chaseBall(f, ks, dt, c) {
     const b = this.balls[0];
     if (!b) return "none";
     const volley = this._volleyable(f, b, ks);
     if (b.hot && !volley) return "none";
+    // เข้าไปหาบอลแบบคำนวณช่องว่าง (Hiori): ถ้าทางไปบอลเสี่ยงโดนท่าศัตรู ไม่วิ่งตรงเข้าไป
+    // รอช่องว่างโดยถอยห่างจากศัตรู และขอให้เพื่อนร่วมทีมส่งบอลมาให้ (ถ้ามี) รอได้สูงสุด waitMax วินาที หมดเวลาก็ตัดสินใจเข้าไปเตะ
+    if (ks.safeApproach && c && !volley && Math.hypot(b.x - f.x, b.y - f.y) > f.r + b.r + 6 && !this._routeSafe(f, ks)) {
+      c.waitT = (c.waitT || 0) + dt;
+      const passer = this._ballPasser(f);
+      if (c.waitT < (ks.waitMax || 2.4) * (passer ? 1.3 : 1)) {
+        if (passer) f.wantPass = 0.4;
+        let near = null, nd = 1e9;
+        for (const e of this._foes(f)) { const dd = Math.hypot(e.x - f.x, e.y - f.y); if (e.hp > 0 && dd < nd) { nd = dd; near = e; } }
+        if (near) this._steer(f, { x: 2 * f.x - near.x, y: 2 * f.y - near.y }, 8 * dt); // ถอยห่างจากศัตรู
+        f.dashTimer = 0;
+        return "wait";
+      }
+    }
     this._steer(f, b, 14 * dt);
     f.dashTimer = 0.2;
     f.dashMult = ks.chaseSpeed || 2.4;
@@ -1294,14 +1351,19 @@ class Battle {
   }
 
   // เพื่อนร่วมทีมที่ ks.passTo (รายชื่อ def.name) ที่ยังรับบอลได้ (ยังไม่ตาย ไม่หมดแรง)
-  _passMate(f, ks) {
-    if (!ks.passTo) return null;
-    return this.fighters.find((g) => g !== f && g.team === f.team && g.hp > 0 && ks.passTo.includes(g.def.name) && !(g.def.staminaMax && g.exhausted)) || null;
+  // ks.passTo = ส่งให้เสมอ / ks.passOnRequest = ส่งให้เมื่อเพื่อนขอบอล (g.wantPass) ไม่ส่งกลับให้คนที่เพิ่งส่งมา (except)
+  _passMate(f, ks, except) {
+    if (!ks.passTo && !ks.passOnRequest) return null;
+    // passTo ส่งให้เสมอ (ส่งกลับให้คนที่เพิ่งส่งมาได้ = จังหวะ 1-2) / passOnRequest ส่งให้เมื่อขอ แต่ไม่ส่งกลับให้คนที่เพิ่งส่งมา (กันส่งเล่นกันไม่จบ)
+    return this.fighters.find((g) => g !== f && g.team === f.team && g.hp > 0 && !(g.def.staminaMax && g.exhausted)
+      && ((ks.passTo && ks.passTo.includes(g.def.name)) || (ks.passOnRequest && g !== except && ks.passOnRequest.includes(g.def.name) && g.wantPass > 0))) || null;
   }
 
   _kickBall(f, enemy, ks, speedMult, dmgMult, knockMult, meta) {
     const b = this.balls[0];
     if (!b) return;
+    const cameFrom = b.passFrom; // คนที่ส่งบอลลูกนี้มาให้เรา (ถ้ามี)
+    f.wantPass = 0; // ได้บอลแล้ว ไม่ต้องขออีก
     // เตะบอลที่เพื่อนส่งมาให้ (Hiori -> Isagi): ฟื้นพลังงาน (สตามินา)
     if (b.passFrom && b.passFrom.team === f.team && b.passFrom !== f) {
       if (f.def.staminaMax) {
@@ -1313,7 +1375,7 @@ class Battle {
     b.passFrom = null;
     b.pass = false;
     // มีเพื่อนที่รับบอลได้ (Hiori อยู่ทีมเดียวกับ Isagi): ส่งบอลตรงให้เพื่อนแทนการเตะใส่ศัตรู
-    const mate = this._passMate(f, ks);
+    const mate = this._passMate(f, ks, cameFrom);
     if (mate) {
       const psp = ks.passSpeed || 640;
       const pa = this._leadPoint(b, mate, psp);
@@ -2203,7 +2265,7 @@ class Battle {
     f.frame = c.flash > 0 ? "kick" : "idle";
     if (c.fi >= pat.length) { if (c.flash <= 0) c.t = sk.duration; return; } // เตะครบแล้ว: จบท่า
     if (c.wait > 0) { c.wait -= dt; return; } // เพิ่งเตะ/หลอก: ค้างท่านิดหนึ่ง
-    const st = this._chaseBall(f, sk, dt); // บอลกำลังลอยอยู่ (และสวนวอลเลย์ไม่ได้) = "none" รอจนกว่าจะหยุด
+    const st = this._chaseBall(f, sk, dt, c); // บอลกำลังลอยอยู่ (และสวนวอลเลย์ไม่ได้) = "none" รอจนกว่าจะหยุด
     if (st === "none") f.dashTimer = 0;
     if (st === "reach") {
       const real = pat[c.fi] === "real";
@@ -2216,7 +2278,8 @@ class Battle {
         c.wait = 0.25;
       } else { // หลอกว่าจะเตะ: เหวี่ยงขาแต่บอลไม่ขยับ
         if (enemy.team !== f.team && enemy.hp > 0 && sk.fakeMind) this._hurtMind(enemy, sk.fakeMind, enemy.x, enemy.y);
-        this.events.push({ type: "feint", x: f.x, y: f.y });
+        const mate = this._passMate(f, sk, null); // มีเพื่อนให้ส่ง = หลอกส่งบอลด้วย (ทำท่าจะส่งให้เพื่อนแต่ไม่ได้ส่ง)
+        this.events.push({ type: "feint", x: f.x, y: f.y, pass: !!mate, tx: mate ? mate.x : 0, ty: mate ? mate.y : 0 });
         c.wait = sk.feintPause !== undefined ? sk.feintPause : 0.35; // หยุดจังหวะหลอกก่อนเตะจริง
       }
     }
