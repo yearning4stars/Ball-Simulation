@@ -1562,6 +1562,10 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 60, text: "สติแตก!", life: 1.3, color: "#ff9bd8", size: 34 });
       shake = Math.max(shake, 10);
       sfx.breakdown();
+    } else if (e.type === "fakePop") {
+      spawnParticles(e.x, e.y, "#9fe8ff", 10, 220);
+      metaRing(e.x, e.y, 46, "159,232,255", 0.3, 2, 0);
+      floaters.push({ x: e.x, y: e.y - 34, text: "หลอก!", life: 0.7, color: "#9fe8ff", size: 24 });
     } else if (e.type === "zigDash") {
       addBolt(e.x, e.y, e.tx, e.ty, 3.4, 0.28, 9);
       addBolt(e.x, e.y, e.tx, e.ty, 1.6, 0.2, 14);
@@ -5163,7 +5167,7 @@ function render() {
       if (p.shape === "text") { drawWord(p); gray(false); continue; }
       if (p.shape === "four") { drawFour(p); gray(false); continue; }
       if (p.shape === "witherskull") { drawWitherSkull(p); gray(false); continue; }
-      if (p.shape === "soccer") { drawSoccer(p); gray(false); continue; }
+      if (p.shape === "soccer") { if (p.fake) ctx.globalAlpha = 0.6; drawSoccer(p); ctx.globalAlpha = 1; gray(false); continue; }
       if (p.shape === "dart") { drawDart(p); gray(false); continue; }
       if (p.shape === "plunger") { drawPlunger(p); gray(false); continue; }
       if (p.shape === "trident") { drawTridentProj(p); gray(false); continue; }

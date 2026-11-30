@@ -1124,7 +1124,7 @@ const CHARACTERS = {
   },
 
   // ---------- Hiori Yo (Blue Lock) ----------
-  // เตะบอลชิ่งกำแพงเพื่อโจมตี: เล็งให้บอลเด้งกำแพง 1-2 ครั้งแล้วเข้าไปโดนศัตรูจากมุมที่ไม่คาดคิด (bank: เลขหรือรายการที่ให้สุ่ม)
+  // เตะบอลชิ่งกำแพงเพื่อโจมตี: สกิล 1 = มีบอลหลักแบบ Isagi พุ่งไปเตะให้บอลชิ่งกำแพง สกิล 2 = ยิงหลอก/ยิงจริงสลับกันซ้ำ (bank: เลขหรือรายการที่ให้สุ่ม)
   // ภาพ: assets/characters/hiori/idle.png, kick.png เป็นภาพชั่วคราว (ก๊อปจาก Isagi) ใส่ของจริงทับชื่อไฟล์เดิมได้
   hiori: {
     name: "Hiori",
@@ -1137,44 +1137,51 @@ const CHARACTERS = {
       kick: "assets/characters/hiori/kick.png",
     },
     passives: [
-      { name: "ชิ่งกำแพง", desc: "คำนวณมุมเด้งกำแพงล่วงหน้า เตะให้บอลเด้ง 1-2 ครั้งแล้วไปโดนศัตรูพอดี" },
+      { name: "ชิ่งกำแพง", desc: "คำนวณมุมเด้งกำแพงล่วงหน้า เตะให้บอลเด้งกำแพง 1-2 ครั้งแล้วไปโดนศัตรูพอดี" },
     ],
     skills: [
       {
-        type: "projectile",
-        name: "Ricochet Shot",
+        // เหมือน Isagi: มีบอลหลักบนสนามตลอด Hiori พุ่งไปที่บอลแล้วเตะ แต่เล็งให้บอลชิ่งกำแพงก่อนโดนศัตรู (ถ้าบอลกำลังพุ่งมาเร็วพอ = วอลเลย์สวนได้)
+        type: "ballkick",
+        name: "พุ่งเตะบอลชิ่ง",
         icon: "⚽",
-        cooldown: 2.6,
-        frame: "kick",
-        duration: 0.5,
-        fireDelay: 0.18,
-        count: 1,
+        cooldown: 3,
+        initialCooldown: 0.8,
+        frame: "idle",
+        duration: 3.5, // วิ่งไปหาบอลนานสุดเท่านี้ ถ้าไปไม่ถึงก็เลิก
+        chaseSpeed: 2.6,
         damage: 9,
-        projectileSpeed: 800,
-        projectileRadius: 15,
-        shape: "soccer",
-        bank: [1, 2], // เด้งกำแพง 1 หรือ 2 ครั้ง (สุ่ม) ก่อนถึงศัตรู
-        bounces: 3,
-        knockback: 220,
-        sound: "kick",
+        kickSpeed: 900,
+        knockback: 200,
+        ballRadius: 15,
+        bank: [1, 2], // บอลเด้งกำแพง 1 หรือ 2 ครั้ง (สุ่ม) ก่อนถึงศัตรู
+        volleySpeed: 260,
+        volleyAbsorb: 0.6,
+        volleySpeedMult: 1.3,
+        volleyDamageMult: 1.6,
+        volleyKnockMult: 1.4,
+        volleyMaxSpeed: 1900,
       },
       {
-        type: "projectile",
-        name: "Pinball Barrage",
-        icon: "🎱",
-        cooldown: 8,
+        // ยิงหลอก/ยิงจริงสลับกันซ้ำ: ลูกหลอกหน้าตาเหมือนลูกจริงและชิ่งกำแพงเหมือนกัน (โดนแล้วไม่เจ็บ แต่ทำให้สับสน) ล่อให้ศัตรูหลบ/ปัดพลาดก่อนลูกจริงตามมา
+        type: "feintshot",
+        name: "ยิงหลอก-ยิงจริง",
+        icon: "🎯",
+        cooldown: 9,
         frame: "kick",
-        duration: 1.3,
-        fireDelay: 0.2,
-        count: 4, // เตะรัว 4 ลูก แต่ละลูกสุ่มเส้นทางชิ่งคนละแบบ
-        interval: 0.17,
-        damage: 5,
+        duration: 4, // (ท่าจบเองเมื่อยิงครบ pattern ค่านี้เป็นเพดาน)
+        pattern: ["fake", "real", "fake", "real", "fake", "real"],
+        windup: 0.25,
+        gapFake: 0.2, // พักหลังลูกหลอก (สั้น: ลูกจริงตามมาติดๆ)
+        gapReal: 0.4, // พักหลังลูกจริง
+        fakeMind: 6, // ลูกหลอกโดนแล้วเสียสติ/ความมั่นใจเท่านี้
+        damage: 8, // ดาเมจของลูกจริง
         projectileSpeed: 820,
         projectileRadius: 14,
         shape: "soccer",
-        bank: [1, 2],
+        bank: [0, 1, 2], // 0 = ยิงตรง 1-2 = ชิ่งกำแพงกี่ครั้ง (สุ่มทุกลูก ทั้งลูกหลอกและลูกจริง)
         bounces: 3,
-        knockback: 120,
+        knockback: 160,
         sound: "kick",
       },
     ],
