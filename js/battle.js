@@ -2066,6 +2066,10 @@ class Battle {
       tx = Math.max(10, Math.min(this.w - 10, tx));
       ty = Math.max(10, Math.min(this.h - 10, ty));
     }
+    if (sk.bank && !hoopShot) { // เตะชิ่งกำแพง: เล็งให้บอลเด้งกำแพงแล้วไปโดนศัตรู (Hiori)
+      const aim = this._bankAim(f, enemy, sk.bank, sk.projectileRadius || 15);
+      if (aim) { tx = f.x + Math.cos(aim) * 200; ty = f.y + Math.sin(aim) * 200; }
+    }
     const base = Math.atan2(ty - f.y, tx - f.x);
     const shotDist = Math.hypot(tx - f.x, ty - f.y); // ระยะยิง (ถึงแป้น/ศัตรู) ใช้ตัดสินว่าเป็นช็อต 3 แต้มหรือไม่
     const three = !!sk.threeRange && shotDist >= sk.threeRange;
@@ -2119,7 +2123,7 @@ class Battle {
       wobble: sk.wobble || 0, // ความกว้างการส่าย (px)
       wobbleFreq: sk.wobbleFreq || 10,
       knockback: sk.knockback || 0, // แรงผลักศัตรูตอนโดน (เช่นโน้ตของ Luka)
-      bounces: sk.bounces || 0, // สะท้อนกำแพงได้อีกกี่ครั้ง (ลูกเตะของ Isagi)
+      bounces: sk.bounces || (sk.bank ? 3 : 0), // สะท้อนกำแพงได้อีกกี่ครั้ง (ลูกเตะของ Isagi / ลูกชิ่งของ Hiori)
       phase: this.rng() * Math.PI * 2,
       t: 0,
       spin: (this.rng() - 0.5) * 0.6,
@@ -2129,6 +2133,36 @@ class Battle {
       this.events.push({ type: "tear", x: x + dx * 30, y: y + dy * 30, ang });
     }
     this.events.push({ type: "muzzle", x, y, sound: sk.sound || "shoot" });
+  }
+
+  // ---------- เล็งลูกชิ่งกำแพง (bank shot) ----------
+  // bank = จำนวนครั้งที่บอลเด้งกำแพงก่อนถึงศัตรู (เลข หรือรายการให้สุ่ม เช่น [1, 2])
+  // หลักการ: สะท้อนตำแหน่งศัตรูข้ามกำแพงที่จะเด้ง (ภาพกระจก) แล้วเล็งตรงไปที่ภาพนั้น จากนั้นจำลองเส้นทางจริงเพื่อเช็คว่าเด้งครบจำนวนแล้วโดนจริง
+  // คืนค่ามุมยิง (เรเดียน) สุ่มจากเส้นทางที่ใช้ได้ ไม่มีเส้นทางที่ใช้ได้ = null (ยิงตรงแทน)
+  _bankAim(f, enemy, bank, rad) {
+    const W = this.w, H = this.h;
+    const n = Array.isArray(bank) ? bank[Math.floor(this.rng() * bank.length)] : bank;
+    const refl = (p, wall) => (wall === 0 ? { x: 2 * rad - p.x, y: p.y } : wall === 1 ? { x: 2 * (W - rad) - p.x, y: p.y } : wall === 2 ? { x: p.x, y: 2 * rad - p.y } : { x: p.x, y: 2 * (H - rad) - p.y });
+    const seqs = [];
+    if (n <= 1) for (let a = 0; a < 4; a++) seqs.push([a]);
+    else for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (a !== b) seqs.push([a, b]);
+    const ok = [];
+    for (const seq of seqs) {
+      let t = { x: enemy.x, y: enemy.y };
+      for (let i = seq.length - 1; i >= 0; i--) t = refl(t, seq[i]); // กำแพงแรกที่เด้งอยู่ท้ายสุดของการสะท้อน
+      const ang = Math.atan2(t.y - f.y, t.x - f.x);
+      // จำลองเส้นทางจริง
+      let x = f.x, y = f.y, dx = Math.cos(ang), dy = Math.sin(ang), bounces = 0, good = false;
+      for (let s = 0; s < 420; s++) {
+        x += dx * 8; y += dy * 8;
+        if (x < rad) { x = rad; dx = Math.abs(dx); bounces++; } else if (x > W - rad) { x = W - rad; dx = -Math.abs(dx); bounces++; }
+        if (y < rad) { y = rad; dy = Math.abs(dy); bounces++; } else if (y > H - rad) { y = H - rad; dy = -Math.abs(dy); bounces++; }
+        if (Math.hypot(x - enemy.x, y - enemy.y) <= enemy.r + rad * 0.5) { good = bounces === seq.length; break; }
+        if (bounces > seq.length) break;
+      }
+      if (good) ok.push(ang);
+    }
+    return ok.length ? ok[Math.floor(this.rng() * ok.length)] : null;
   }
 
   _fireWave(f, enemy, sk) {

@@ -89,6 +89,7 @@
 //        type "plungerstab" (สกิล Plungerman) windup, thrust, hold, pull, extend, step: อันช้าง้างแล้วแทงยื่นยาวออกไป ดาเมจ damage ครั้งเดียว
 //        speeds [ช้า, เร็ว] (ไม่บังคับ) ให้อาวุธแต่ละอันหมุนแยกกันด้วยความเร็วของตัวเอง เหมือนเข็มนาฬิกา (ฟันโดนแล้วกลับทิศเฉพาะอันนั้น)
 //        type: "plunger" = Spiked Plunger (Plungerman)
+//        bank (เฉพาะ projectile ไม่บังคับ) เลขหรือรายการ เช่น [1, 2]: เล็งให้ลูกบอลเด้งกำแพงกี่ครั้งแล้วค่อยโดนศัตรู (Hiori) ใช้ bounces กำหนดจำนวนครั้งที่เด้งได้
 //  phase2 (ไม่บังคับ) {at, name, speed, radius, color, seek, skills, passives} เลือดเหลือ at เท่าไร (0-1) แล้วเปลี่ยนร่าง: ทิ้ง weapon, ใช้ skills ชุดใหม่แทน (Plungerman -> Glitchmobile)
 //        type: "katana" (ค่าเริ่มต้น) = ดาบ | "compass" = ไม้เท้าหัวเข็มทิศ (เข็มชี้ไปที่ศัตรูเสมอ)
 //        headRadius (เฉพาะ compass) = รัศมีหัวเข็มทิศ หัวก็ฟันโดนและปัดกระสุนได้ด้วย ไม่ใช่แค่ก้าน
@@ -1118,6 +1119,63 @@ const CHARACTERS = {
         knockback: 380,
         projectileEffect: "push",
         sound: "wave",
+      },
+    ],
+  },
+
+  // ---------- Hiori Yo (Blue Lock) ----------
+  // เตะบอลชิ่งกำแพงเพื่อโจมตี: เล็งให้บอลเด้งกำแพง 1-2 ครั้งแล้วเข้าไปโดนศัตรูจากมุมที่ไม่คาดคิด (bank: เลขหรือรายการที่ให้สุ่ม)
+  // ภาพ: assets/characters/hiori/idle.png, kick.png เป็นภาพชั่วคราว (ก๊อปจาก Isagi) ใส่ของจริงทับชื่อไฟล์เดิมได้
+  hiori: {
+    name: "Hiori",
+    color: "#5fd0b0",
+    hp: 95,
+    speed: 195,
+    radius: 36,
+    frames: {
+      idle: "assets/characters/hiori/idle.png",
+      kick: "assets/characters/hiori/kick.png",
+    },
+    passives: [
+      { name: "ชิ่งกำแพง", desc: "คำนวณมุมเด้งกำแพงล่วงหน้า เตะให้บอลเด้ง 1-2 ครั้งแล้วไปโดนศัตรูพอดี" },
+    ],
+    skills: [
+      {
+        type: "projectile",
+        name: "Ricochet Shot",
+        icon: "⚽",
+        cooldown: 2.6,
+        frame: "kick",
+        duration: 0.5,
+        fireDelay: 0.18,
+        count: 1,
+        damage: 9,
+        projectileSpeed: 800,
+        projectileRadius: 15,
+        shape: "soccer",
+        bank: [1, 2], // เด้งกำแพง 1 หรือ 2 ครั้ง (สุ่ม) ก่อนถึงศัตรู
+        bounces: 3,
+        knockback: 220,
+        sound: "kick",
+      },
+      {
+        type: "projectile",
+        name: "Pinball Barrage",
+        icon: "🎱",
+        cooldown: 8,
+        frame: "kick",
+        duration: 1.3,
+        fireDelay: 0.2,
+        count: 4, // เตะรัว 4 ลูก แต่ละลูกสุ่มเส้นทางชิ่งคนละแบบ
+        interval: 0.17,
+        damage: 5,
+        projectileSpeed: 820,
+        projectileRadius: 14,
+        shape: "soccer",
+        bank: [1, 2],
+        bounces: 3,
+        knockback: 120,
+        sound: "kick",
       },
     ],
   },

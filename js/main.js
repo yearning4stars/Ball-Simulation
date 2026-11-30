@@ -402,7 +402,7 @@ const CHAR_CATEGORIES = [
   { id: "aoso", label: "Wheel of Aoso", match: ["funx", "johan", "solar", "hatsu"] }, // รวม FuNx (Prime),
   { id: "projectmoon", label: "Project Moon", match: ["red mist", "redmist", "the red mist"] },
   { id: "alien", label: "Alien Stage", match: ["luka"] },
-  { id: "bluelock", label: "Blue Lock", match: ["isagi"] },
+  { id: "bluelock", label: "Blue Lock", match: ["isagi", "hiori"] },
   { id: "rov", label: "RoV", match: ["florentino"] },
   { id: "minecraft", label: "Minecraft", match: ["warden", "wither"] },
   { id: "skibidi", label: "Skibidi Toilet", match: ["plungerman"] },
