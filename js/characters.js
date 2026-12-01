@@ -417,6 +417,7 @@ const CHARACTERS = {
   // ภาพ: assets/characters/isagi/idle.png, kick.png (ท่าเตะ), meta.png (ท่า Meta Vision)  ลูกบอลกับเส้นอนาคต เกมวาดให้เองด้วยโค้ด
   isagi: {
     name: "Isagi",
+    teamRole: "striker", // ผู้ยิง: ไม่แย่งบอลกับผู้ส่ง ไปยืนรอรับบอล
     teamwork: true, // ปฏิกิริยาเคมีกับเพื่อนร่วมทีมที่มี teamwork (Hiori): สื่อสารแผน เตือนหลบ สะสม chem
     color: "#2f7bff",
     hp: 90,
@@ -1130,6 +1131,7 @@ const CHARACTERS = {
   hiori: {
     name: "Hiori",
     teamwork: true,
+    teamRole: "passer", // ผู้ส่ง: คุมบอล ส่งให้ผู้ยิง
     color: "#5fd0b0",
     hp: 95,
     speed: 195,

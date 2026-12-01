@@ -106,6 +106,14 @@ class Battle {
       const d = Math.hypot(g.x - f.x, g.y - f.y);
       if (d < bd) { bd = d; best = g; }
     }
+    // ทีมเวิร์ก: โฟกัสศัตรูคนเดียวกับเพื่อน (คนที่อยู่ใกล้จุดกึ่งกลางของคู่ที่สุด) ถ้าไม่ไกลเกินกว่าที่ใกล้สุดมากนัก
+    const tm = f.def.teamwork ? this._mateOf(f) : null;
+    if (tm && best) {
+      const mx = (f.x + tm.x) / 2, my = (f.y + tm.y) / 2;
+      let fb = null, fd = Infinity;
+      for (const g of this._foes(f)) { const d = Math.hypot(g.x - mx, g.y - my) + g.hp * 1.5; if (d < fd) { fd = d; fb = g; } }
+      if (fb && Math.hypot(fb.x - f.x, fb.y - f.y) < bd * 1.7 + 80) best = fb;
+    }
     return best || this.fighters.find((g) => g !== f && g.hp > 0) || f;
   }
 
@@ -660,6 +668,7 @@ class Battle {
       if (s2.staminaCost && f.def.staminaMax && f.exhausted) continue; // หมดแรง: ใช้สกิลไม่ได้จนกว่าจะฟื้น
       if (s2.maxRange && Math.hypot(enemy.x - f.x, enemy.y - f.y) > s2.maxRange) continue; // ศัตรูไกลเกินระยะ
       // เตะบอลได้เมื่อมีบอลเปล่าให้เตะ (ถ้าบอลกำลังลอยเป็นอันตรายอยู่ ต้องรอ)
+      if ((s2.type === "ballkick" || s2.type === "feintkick") && f.yield) continue; // ปล่อยบอลให้เพื่อน (ผู้ส่ง) จัดการ
       if ((s2.type === "ballkick" || s2.type === "feintkick") && (!this.balls.length || (this.balls[0].hot && !this._volleyable(f, this.balls[0], s2)))) continue; // บอลลอยอยู่ต้องรอ ยกเว้นพุ่งเข้าหาแรงพอ = เตะวอลเลย์สวนได้
       cands.push(i);
       if (pick === -1 || f.cds[i] < f.cds[pick]) pick = i;
@@ -1405,6 +1414,52 @@ class Battle {
     return null;
   }
 
+  // บทบาท: ผู้ส่ง (teamRole passer) คุมบอล / ผู้ยิง (striker) ไม่แย่งบอล ไปยืนในตำแหน่งรับบอลที่โล่งและปลอดภัย แล้วหันเตรียมรับตอนบอลถูกส่ง
+  _roles(f, mate, dt) {
+    if (f.def.teamRole !== "striker" || mate.def.teamRole !== "passer") return;
+    const b = this.balls[0];
+    const busy = mate.cast && (mate.cast.sk.type === "ballkick" || mate.cast.sk.type === "feintkick");
+    const passerOk = mate.hp > 0 && mate.stun <= 0 && !(mate.def.staminaMax && mate.exhausted);
+    let y = false;
+    if (b && passerOk) {
+      if (b.pass && b.passTo === f) y = false;
+      else {
+        const ready = mate.skills.some((k, ix) => (k.type === "ballkick" || k.type === "feintkick") && mate.cds[ix] <= 1.2);
+        y = busy || ready; // ผู้ส่งพร้อมเข้าไปเล่นบอล = ปล่อยให้เขาทำ (ถึงบอลจะอยู่ใกล้ตัวเรากว่า)
+      }
+    }
+    if (y && f.cast && (f.cast.sk.type === "ballkick" || f.cast.sk.type === "feintkick") && !f.cast.kicked) f.cast.t = f.cast.sk.duration; // เลิกไล่บอลที่เริ่มไปก่อนหน้า
+    f.yieldT = y ? (f.yieldT || 0) + dt : 0;
+    if (f.yieldT > 3.5) y = false; // ผู้ส่งไม่ทำอะไรนานเกินไป: ลุยเอง
+    f.yield = y;
+    if (!b || f.cast) return;
+    if (b.pass && b.passTo === f) { this._steer(f, b, 7 * dt); return; } // บอลส่งมาแล้ว: หันรับ
+    if (!y) return;
+    // เลือกจุดรับบอลรอบผู้ส่ง: ห่างศัตรู ไม่มีศัตรูขวางเส้นส่ง ไม่ไกลจากตำแหน่งตอนนี้มาก
+    f.spotT = (f.spotT || 0) - dt;
+    if (f.spotT <= 0 || !f.spot) {
+      f.spotT = 0.5;
+      const foes = this._foes(f).filter((e) => e.hp > 0);
+      let best = null, bs = -1e9;
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2, R = 250;
+        const px = mate.x + Math.cos(a) * R, py = mate.y + Math.sin(a) * R;
+        const m = f.r + 30;
+        if (px < m || py < m || px > this.w - m || py > this.h - m) continue;
+        let sc = -Math.hypot(px - f.x, py - f.y) * 0.4;
+        for (const e of foes) {
+          sc += Math.min(Math.hypot(e.x - px, e.y - py), 400) * 0.8;
+          const vx = px - mate.x, vy = py - mate.y, L = Math.hypot(vx, vy) || 1;
+          const t = Math.max(0, Math.min(1, ((e.x - mate.x) * vx + (e.y - mate.y) * vy) / (L * L)));
+          if (Math.hypot(mate.x + vx * t - e.x, mate.y + vy * t - e.y) < e.r + 60) sc -= 400; // ศัตรูขวางเส้นส่ง
+        }
+        if (sc > bs) { bs = sc; best = { x: px, y: py }; }
+      }
+      f.spot = best;
+    }
+    if (f.spot && Math.hypot(f.spot.x - f.x, f.spot.y - f.y) > 50) this._steer(f, f.spot, 3.5 * dt);
+  }
+
   _teamwork(dt) {
     for (const f of this.fighters) {
       if (!f.def.teamwork || f.hp <= 0) continue;
@@ -1413,7 +1468,8 @@ class Battle {
       if (f.chem) { f.chemT -= dt; if (f.chemT <= 0) { f.chem--; f.chemT = 4; } }
       if (f.ackT > 0) { f.ackT -= dt; if (f.ackT <= 0 && f.ackText) { this._say(f, f.ackText, "ack"); f.ackText = null; } }
       const mate = this._mateOf(f);
-      if (!mate) continue;
+      if (!mate) { f.yield = false; continue; }
+      this._roles(f, mate, dt);
       // เพื่อนที่ถูกเตือน: หลบหลังหน่วงตอบสนองสั้นๆ
       if (f.dodgeQ) {
         const q = f.dodgeQ;
@@ -1703,7 +1759,7 @@ class Battle {
     const ks = f.skills.find((k) => k.type === "ballkick");
     c.kickFlash = Math.max(0, (c.kickFlash || 0) - dt);
     f.frame = c.kickFlash > 0 ? "kick" : sk.frame || "idle";
-    if (ks && f.kickCd <= 0 && !f.exhausted) {
+    if (ks && f.kickCd <= 0 && !f.exhausted && !f.yield) {
       const st = this._chaseBall(f, ks, dt);
       if (st === "reach") {
         this._kickBall(f, enemy, ks, sk.kickSpeedMult || 1.5, sk.kickDamageMult || 1.8, sk.kickKnockMult || 1.6, true);
