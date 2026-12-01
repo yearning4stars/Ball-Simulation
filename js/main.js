@@ -1254,6 +1254,11 @@ function skillDetail(sk) {
     parts.push("ฟื้น " + sk.healPerSec + " HP/วิ (ใช้เมื่อเลือด < " + Math.round((sk.useBelow || 0.85) * 100) + "%)");
     parts.push("โดนดาเมจ = ยกเลิก แฮมสเตอร์หลุดวิ่งหนี ล่อศัตรูให้ไล่ ชนศัตรู สติ −" + (sk.hamsterMind || 25) + " เลือด −" + (sk.hamsterDamage !== undefined ? sk.hamsterDamage : 1));
   }
+  if (sk.type === "yamin") {
+    parts.push("กล่องผนึก ×" + sk.count + " ใบ ใบละ " + sk.damage + " ดาเมจ");
+    parts.push("ผนึกสกิล: ใบ้ " + sk.seal + " วิ/ใบ (รวมสูงสุด " + sk.sealCap + " วิ) + คูลดาวน์ศัตรู +" + sk.cdAdd + " วิ");
+    parts.push("ฟื้นเลือด FuNx +" + sk.heal + "/ใบที่ถึงเป้า (+" + sk.healReturn + " ถ้ากลับมือเปล่า)");
+  }
   if (sk.knockback) parts.push("ผลัก " + sk.knockback);
   if (sk.bleed) parts.push("เลือดไหล " + sk.bleed + " วิ");
   if (sk.guard) parts.push("ตั้งการ์ดลดดาเมจ " + Math.round(sk.guard.reduce * 100) + "%");
@@ -1802,6 +1807,29 @@ function handleEvents(events) {
       addRing(e.x, e.y, 60, 0.35);
       for (let i = 0; i < 10; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 180);
       shake = Math.max(shake, 4);
+    } else if (e.type === "yaminAppear") { // Yamin ปรากฏจากรอยแยก
+      screenFlash = Math.max(screenFlash || 0, 0.08);
+      floaters.push({ x: e.x, y: e.y - 92, text: "Yamin — อดีตคนรักที่ไม่มีวันสมหวัง", life: 1.5, color: e.color || "#ff8fd0", size: 22 });
+      if (e.text) floaters.push({ x: e.x, y: e.y - 62, text: "“" + e.text + "”", life: 2.0, color: "#ffd9ee", size: 24 });
+      for (let i = 0; i < 16; i++) spawnParticles(e.x, e.y, i % 2 ? "#ff8fd0" : "#ffffff", 1, 160);
+      sfx.dash();
+    } else if (e.type === "sealCast") {
+      addRing(e.x, e.y, 110, 0.5);
+      if (e.text) floaters.push({ x: e.x, y: e.y - 46, text: e.text, life: 0.9, color: "#ffb3e0", size: 30 });
+    } else if (e.type === "sealHit") { // กล่องผนึกถึงเป้า (ล็อกสกิล) หรือกลับมาถึง FuNx
+      if (e.absorb) {
+        spawnParticles(e.x, e.y, e.color || "#ff8fd0", 10, 160);
+      } else {
+        addRing(e.x, e.y, 90, 0.4);
+        spawnParticles(e.x, e.y, "#ffffff", 8, 260);
+        spawnParticles(e.x, e.y, e.color || "#ff8fd0", 16, 320);
+        floaters.push({ x: e.x, y: e.y - 44, text: "🔒 ผนึกสกิล!", life: 0.9, color: "#ffb3e0", size: 26 });
+        shake = Math.max(shake, 5);
+        if (e.tx !== undefined) for (let i = 1; i <= 6; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 7, e.y + ((e.ty - e.y) * i) / 7, "#6bff9e", 1, 40); // สายใยฟื้นเลือดกลับไปหา FuNx
+      }
+    } else if (e.type === "yaminFade") { // Yamin ถูกลบหายไปอีกครั้ง
+      for (let i = 0; i < 22; i++) spawnParticles(e.x, e.y, i % 3 ? "#ffd9ee" : "#9b6bff", 1, 140);
+      if (e.text) floaters.push({ x: e.x, y: e.y - 54, text: e.text, life: 1.4, color: "#d8c8ff", size: 20 });
     } else if (e.type === "summon") {
       screenFlash = 0.1;
       floaters.push({ x: e.x, y: e.y - 62, text: "เรียก " + e.name + "!", life: 1.0, color: e.color || "#ffd65a", size: 28 });
@@ -3348,6 +3376,149 @@ function drawWarpSpear(s) {
   ctx.restore();
 }
 
+// ---------- Yamin: วิญญาณอดีตคนรักของ FuNx Prime ----------
+// ภาพ: ใส่ assets/characters/funxprime/yamin.png ทับได้ (หันขวา) ถ้าไม่มีไฟล์ วาดเงาวิญญาณสีชมพูด้วยโค้ด
+// ตัวเธอ "ถูกลบ" จากทุกจักรวาล: ร่างกะพริบ ถูกตัดเป็นแถบหายไปทีละช่วง และสลายเป็นเม็ดพิกเซลลอยขึ้น
+const yaminImg = new Image();
+let yaminImgOk = false;
+yaminImg.onload = () => { yaminImgOk = true; };
+yaminImg.src = "assets/characters/funxprime/yamin.png";
+
+function drawYamin(s) {
+  const t = performance.now() / 1000;
+  const k = Math.min(1, s.t / 0.4, Math.max(0, (s.life - s.t) / 0.5)); // ค่อยๆ ปรากฏ แล้วถูกลบเลือนหาย
+  if (k <= 0) return;
+  const R = 46; // ขนาดตัว (ใกล้เคียงตัวละครทั่วไป)
+  const face = -s.side; // หันเข้าหา FuNx
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.globalAlpha = 0.78 * k * (0.85 + 0.15 * Math.sin(t * 17)); // กะพริบ
+  ctx.shadowColor = s.sk.color || "#ff8fd0"; ctx.shadowBlur = 24;
+  // แถบที่ถูก "ลบ" (clip ตัดออกเป็นช่วงๆ ขยับขึ้นลงตามเวลา)
+  const gaps = [];
+  for (let i = 0; i < 3; i++) {
+    const gy = -R * 1.2 + ((t * (0.55 + i * 0.23) + i * 0.37) % 1) * R * 3.2;
+    gaps.push([gy, 3 + i * 2]);
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-R * 2, -R * 1.8, R * 4, R * 4.2);
+  for (const [gy, gh] of gaps) ctx.rect(-R * 2, gy, R * 4, gh);
+  ctx.clip("evenodd");
+  if (yaminImgOk) {
+    ctx.scale(face, 1);
+    const h = R * 2.6, w = h * (yaminImg.width / yaminImg.height || 0.6);
+    ctx.drawImage(yaminImg, -w / 2, -h * 0.55, w, h);
+  } else {
+    ctx.scale(face, 1);
+    const sway = Math.sin(t * 2.4) * 4;
+    // ชายกระโปรง/หางวิญญาณ ค่อยๆ จางลงเป็นเส้นด้านล่าง
+    const g = ctx.createLinearGradient(0, -R * 0.2, 0, R * 1.7);
+    g.addColorStop(0, "rgba(255,214,238,0.95)");
+    g.addColorStop(1, "rgba(255,143,208,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.42, -R * 0.1);
+    ctx.quadraticCurveTo(-R * 0.75 + sway, R * 0.9, -R * 0.3 + sway * 1.5, R * 1.7);
+    ctx.lineTo(R * 0.3 + sway * 1.5, R * 1.7);
+    ctx.quadraticCurveTo(R * 0.75 + sway, R * 0.9, R * 0.42, -R * 0.1);
+    ctx.closePath(); ctx.fill();
+    // ผมยาวปลิว
+    ctx.fillStyle = "rgba(120,70,170,0.9)";
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.4, -R * 0.78);
+    ctx.quadraticCurveTo(-R * 0.62, -R * 1.2, 0, -R * 1.18);
+    ctx.quadraticCurveTo(R * 0.62, -R * 1.2, R * 0.4, -R * 0.78);
+    ctx.quadraticCurveTo(R * 0.52 - sway, R * 0.2, R * 0.2 - sway * 1.4, R * 0.78);
+    ctx.quadraticCurveTo(0, R * 0.2, -R * 0.2 + sway * 0.5, R * 0.78);
+    ctx.quadraticCurveTo(-R * 0.55 + sway, R * 0.2, -R * 0.4, -R * 0.78);
+    ctx.closePath(); ctx.fill();
+    // หัว + หน้า (ตาเศร้าหลับครึ่งหนึ่ง น้ำตาหยด)
+    ctx.fillStyle = "#ffe8f4";
+    ctx.beginPath(); ctx.arc(0, -R * 0.62, R * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#7a4a9a"; ctx.lineWidth = 2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(-R * 0.13, -R * 0.62, R * 0.07, 0.2, Math.PI - 0.2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(R * 0.13, -R * 0.62, R * 0.07, 0.2, Math.PI - 0.2); ctx.stroke();
+    ctx.fillStyle = "#8fd8ff";
+    ctx.beginPath(); ctx.ellipse(R * 0.15, -R * 0.45 + ((t * 0.9) % 1) * R * 0.5, 2.2, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+    // แขนยื่นออกไปทางศัตรู (เสกกล่อง)
+    ctx.strokeStyle = "rgba(255,232,244,0.95)"; ctx.lineWidth = R * 0.14;
+    ctx.beginPath(); ctx.moveTo(R * 0.12, -R * 0.1); ctx.quadraticCurveTo(R * 0.5, -R * 0.35, R * 0.78, -R * 0.2 + Math.sin(t * 5) * 3); ctx.stroke();
+    // หัวใจที่ร้าวกลางอก
+    ctx.fillStyle = "#ff5aa8";
+    ctx.beginPath();
+    ctx.moveTo(0, R * 0.34); ctx.bezierCurveTo(-R * 0.34, R * 0.04, -R * 0.1, -R * 0.14, 0, R * 0.06); ctx.bezierCurveTo(R * 0.1, -R * 0.14, R * 0.34, R * 0.04, 0, R * 0.34);
+    ctx.fill();
+    ctx.strokeStyle = "#2a1236"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(R * 0.02, R * 0.04); ctx.lineTo(-R * 0.05, R * 0.14); ctx.lineTo(R * 0.04, R * 0.22); ctx.lineTo(-R * 0.02, R * 0.3); ctx.stroke();
+  }
+  ctx.restore();
+  // เม็ดพิกเซลที่ถูกลบ ลอยขึ้นจากตัว
+  ctx.shadowBlur = 0;
+  for (let i = 0; i < 9; i++) {
+    const ph = (t * 0.7 + i * 0.113) % 1;
+    const px = Math.sin(i * 12.9 + 1.7) * R * 0.7, py = R * 0.9 - ph * R * 2.4;
+    ctx.globalAlpha = 0.7 * k * (1 - ph);
+    ctx.fillStyle = i % 2 ? "#ffd9ee" : "#9b6bff";
+    ctx.fillRect(px, py, 4, 4);
+  }
+  ctx.restore();
+}
+
+// กล่องผนึกสกิล: กล่องม่วงเข้มมีโซ่ไขว้และแม่กุญแจชมพู ลอยหมุนวนรอบ Yamin แล้วพุ่งหาศัตรู
+function drawSealBox(b) {
+  const t = performance.now() / 1000;
+  const r = b.r;
+  const fly = b.phase === "fly" || b.phase === "return";
+  ctx.save();
+  if (fly) { // หางแสงตามหลัง
+    for (let j = 1; j <= 5; j++) {
+      ctx.globalAlpha = 0.35 * (1 - j / 6);
+      ctx.fillStyle = j % 2 ? "#ff8fd0" : "#d9c7ff";
+      ctx.beginPath(); ctx.arc(b.x - Math.cos(b.ang) * j * 14, b.y - Math.sin(b.ang) * j * 14, r * (1 - j * 0.12), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = b.phase === "conjure" ? Math.min(1, 0.3 + b.t * 3) : 1;
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.phase === "conjure" ? b.a : Math.sin(t * 8 + b.x * 0.01) * 0.25 + b.ang * 0.2);
+  const sc = b.phase === "conjure" ? Math.min(1, 0.4 + b.t * 2.4) : 1;
+  ctx.scale(sc, sc);
+  ctx.shadowColor = "#ff8fd0"; ctx.shadowBlur = 16;
+  ctx.fillStyle = "#2c1745";
+  ctx.strokeStyle = "#ff8fd0"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(-r, -r, r * 2, r * 2, r * 0.22); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  // โซ่ไขว้
+  ctx.strokeStyle = "#e9ddff"; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(-r, -r); ctx.lineTo(r, r); ctx.moveTo(r, -r); ctx.lineTo(-r, r); ctx.stroke();
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = "#9b6bff";
+  ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke();
+  ctx.setLineDash([]);
+  // แม่กุญแจ
+  ctx.fillStyle = "#ff8fd0";
+  ctx.beginPath(); ctx.roundRect(-r * 0.32, -r * 0.1, r * 0.64, r * 0.5, 3); ctx.fill();
+  ctx.strokeStyle = "#ff8fd0"; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(0, -r * 0.1, r * 0.22, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = "#2c1745";
+  ctx.beginPath(); ctx.arc(0, r * 0.12, r * 0.07, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// ตัวที่ถูกผนึกสกิล: กล่องล็อกลอยเหนือหัวตลอดเวลาที่ถูกใบ้
+function drawLockedMark(f) {
+  const t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(f.x, f.y - f.r - 62 + Math.sin(t * 4) * 3);
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = "#2c1745"; ctx.strokeStyle = "#ff8fd0"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(-11, -11, 22, 22, 4); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "#e9ddff"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(11, 11); ctx.moveTo(11, -11); ctx.lineTo(-11, 11); ctx.stroke();
+  ctx.fillStyle = "#ff8fd0"; ctx.fillRect(-4, -1, 8, 7);
+  ctx.strokeStyle = "#ff8fd0"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(0, -1, 3.2, Math.PI, 0); ctx.stroke();
+  ctx.restore();
+}
+
 // ที่ปั๊มชักโครก (กระสุนของ Plungerman): หมุนติ้วตามทิศที่บิน ด้ามไม้ + ถ้วยยางแดง
 function drawPlunger(p) {
   const a = Math.atan2(p.dy, p.dx) + (p.age || performance.now() / 1000) * 14;
@@ -4753,7 +4924,7 @@ function panelSide(i) {
 // ไอคอนสกิล: ใส่ icon: "🔥" ในสกิลใน characters.js เพื่อกำหนดเอง ไม่ใส่ = เลือกตามชนิดสกิล
 const SKILL_ICONS = {
   projectile: "🎯", dash: "💨", shockwave: "🌊", timeerase: "⏳", rewind: "⏪",
-  timeaccel: "⚡", timeslow: "🐌", ballkick: "⚽", squeeze: "🐹",
+  timeaccel: "⚡", timeslow: "🐌", ballkick: "⚽", squeeze: "🐹", yamin: "👻",
 };
 function skillIcon(sk) {
   if (sk.icon) return sk.icon;
@@ -5152,6 +5323,14 @@ function render() {
         ctx.restore();
       }
     }
+    // ตัวที่ถูกกล่องผนึกของ Yamin: กล่องล็อกลอยเหนือหัวตลอดที่ถูกใบ้
+    for (const f of battle.fighters) {
+      if (!(f.sealedT > 0) && !(f.silence > 0 && f.sealedSeen)) continue;
+      if (f.hp <= 0) continue;
+      if (f.sealedT > 0) f.sealedSeen = true;
+      drawLockedMark(f);
+    }
+    for (const f of battle.fighters) if (f.silence <= 0) f.sealedSeen = false;
     // ตัวที่ถูกใบ้สกิล: โชว์ป้ายเวลาเหนือหัว
     for (const f of battle.fighters) {
       if (f.silence <= 0 || f.hp <= 0) continue;
@@ -5180,6 +5359,8 @@ function render() {
     }
     for (const gu of battle.guests || []) drawGuest(gu);
     for (const sp of battle.spears || []) drawWarpSpear(sp);
+    for (const sp of battle.spirits || []) drawYamin(sp);
+    for (const b of battle.seals || []) drawSealBox(b);
     drawTears();
     for (const fl of battle.flowers) drawFlower(fl);
     drawBallTrail();

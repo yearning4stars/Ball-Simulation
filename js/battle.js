@@ -51,6 +51,8 @@ class Battle {
     // บอลบนสนาม: สร้างเมื่อมีตัวละครที่มีสกิล ballkick (Isagi)
     this.balls = [];
     this.spears = []; // หอกวาร์ปของ FuNx (Prime): {owner,target,x,y,phase:"tele"|"strike"|"stuck"|"exit"|"wait"|"return",t,ang,dmg,...}
+    this.spirits = []; // วิญญาณ Yamin ของ FuNx (Prime): {owner,sk,x,y,t,life,side,said}
+    this.seals = []; // กล่องผนึกสกิลของ Yamin: {owner,sk,x,y,phase:"conjure"|"fly"|"return"|"gone",t,a,ang,target,spirit}
     this.guests = []; // เพื่อนที่ Solar เรียกมาโจมตี {name, owner, target, x, y, phase, t, g}
     this.flowers = []; // ดอกไม้ของ Florentino (จาก Blossom): เก็บแล้วเติมพลังงานและรีเซ็ต Triple Threat
     // แป้นบาส: สร้างเมื่อมีตัวละครที่มีสกิลที่ตั้ง toHoop (Solar) ตั้งอยู่กลางขอบบนของสนาม
@@ -414,6 +416,8 @@ class Battle {
     this._updateFlowers(dt);
     this._updateGuests(dt);
     this._updateSpears(dt);
+    this._updateSpirits(dt);
+    this._updateSeals(dt);
     this._updateWaves(dt);
     this._updateHamsters(dt);
     // ตัดเวลาอาจจบกลางก้าวนี้ (cast ถูกเคลียร์) ให้สถานะที่ตัววาดอ่านตรงกับความจริงเสมอ
@@ -585,6 +589,8 @@ class Battle {
         this._slashRun(f, enemy, sk, c, dt);
       } else if (sk.type === "plungerstab") {
         this._plungerStabRun(f, enemy, sk, c, dt);
+      } else if (sk.type === "yamin") {
+        this._yaminRun(f, enemy, sk, c);
       } else if (sk.type === "summon") {
         if (!c.fired && c.t >= (sk.fireDelay || 0)) {
           c.fired = true;
@@ -668,6 +674,7 @@ class Battle {
       if (s2.requires === "lunge" && (!f.lunge || this.flowers.some((fl) => fl.owner === f) || this._stabReady(f, enemy))) continue;
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
+      if (s2.type === "yamin" && !this._foes(f).length) continue; // ไม่มีศัตรูให้ผนึก
       if (s2.type === "summon" && !this._summonChoices(f, s2).length) continue; // ไม่มีเพื่อนให้เรียก (ต้องสู้กับคนนั้นอยู่)
       if (s2.requires === "ego" && !f.ego) continue; // ท่าของ E.G.O. ใช้ได้หลังปรากฏเท่านั้น
       if (s2.energyCost && f.energy < s2.energyCost) continue; // พลังงานไม่พอ
@@ -2832,6 +2839,131 @@ class Battle {
     this.spears = this.spears.filter((s) => s.phase !== "gone");
   }
 
+  // ---------- Yamin: วิญญาณอดีตคนรักของ FuNx Prime เสกกล่องผนึกสกิล ----------
+  // Yamin ปรากฏออกจากรอยแยกมิติข้างตัว FuNx เสกกล่องหลายใบลอยวนรอบตัวเธอ แล้วกล่องพุ่งตามศัตรู
+  // กล่องถึงเป้า = ดาเมจ + ผนึกสกิล (ใบ้ + คูลดาวน์เพิ่ม) + ฟื้นเลือด FuNx / ไม่ถึงเป้า = บินกลับมาหา FuNx ฟื้นเลือดน้อยลง
+  _yaminRun(f, enemy, sk, c) {
+    if (!c.yamin) {
+      const side = f.x > this.w / 2 ? -1 : 1; // โผล่ข้างตัวที่อยู่ฝั่งกลางสนาม
+      const lines = sk.lines || [];
+      const text = lines.length ? lines[Math.floor(this.rng() * lines.length)] : "";
+      c.yamin = { boxes: 0, spirit: { owner: f, sk, x: f.x + side * (f.r + 64), y: f.y - f.r * 0.6, t: 0, life: sk.duration + 0.5, side, said: false, fadeSaid: false } };
+      this.spirits.push(c.yamin.spirit);
+      this.events.push({ type: "rift", x: c.yamin.spirit.x, y: c.yamin.spirit.y, color: sk.color });
+      this.events.push({ type: "yaminAppear", x: c.yamin.spirit.x, y: c.yamin.spirit.y, color: sk.color, text });
+    }
+    const y = c.yamin;
+    const n = sk.count || 3;
+    while (y.boxes < n && c.t >= (sk.fireDelay || 0) + y.boxes * (sk.interval || 0.3)) {
+      const a = (y.boxes / n) * Math.PI * 2 + this.rng() * 0.6;
+      this.seals.push({ owner: f, sk, spirit: y.spirit, x: y.spirit.x, y: y.spirit.y, phase: "conjure", t: 0, a, ang: a, target: null, spd: 0, r: sk.boxRadius || 17 });
+      if (y.boxes === 0) this.events.push({ type: "sealCast", x: y.spirit.x, y: y.spirit.y, color: sk.color, text: sk.sealLine });
+      y.boxes++;
+    }
+  }
+
+  _updateSpirits(dt) {
+    for (const s of this.spirits) {
+      s.t += dt;
+      const o = s.owner;
+      if (o.hp <= 0) { s.t = s.life; continue; }
+      // ลอยตามเจ้าของ (ส่ายขึ้นลงเบาๆ)
+      const tx = o.x + s.side * (o.r + 64), ty = o.y - o.r * 0.6 + Math.sin(s.t * 3) * 8;
+      s.x += (tx - s.x) * Math.min(1, dt * 8);
+      s.y += (ty - s.y) * Math.min(1, dt * 8);
+      if (s.t >= s.life - 0.5 && !s.fadeSaid) {
+        s.fadeSaid = true;
+        this.events.push({ type: "yaminFade", x: s.x, y: s.y, color: s.sk.color, text: s.sk.fadeLine });
+      }
+    }
+    this.spirits = this.spirits.filter((s) => s.t < s.life);
+  }
+
+  _sealTarget(b) {
+    let best = null, bd = Infinity;
+    for (const g of this._foes(b.owner)) {
+      if (g === this.eraser) continue; // อยู่นอกความจริงตอนตัดเวลา
+      const d = Math.hypot(g.x - b.x, g.y - b.y);
+      if (d < bd) { bd = d; best = g; }
+    }
+    return best;
+  }
+
+  _healBy(o, amount) {
+    const h = Math.min(o.maxHp - o.hp, amount);
+    if (h <= 0) return;
+    o.hp += h;
+    this.events.push({ type: "heal", x: o.x, y: o.y, amount: Math.round(h) });
+  }
+
+  _updateSeals(dt) {
+    for (const b of this.seals) {
+      const o = b.owner, sk = b.sk;
+      b.t += dt;
+      if (o.hp <= 0) { b.phase = "gone"; continue; }
+      if (b.phase === "conjure") {
+        // ลอยวนรอบ Yamin (ถ้าเธอหายไปแล้ว ลอยวนรอบ FuNx)
+        const cx = b.spirit && this.spirits.includes(b.spirit) ? b.spirit.x : o.x, cy = b.spirit && this.spirits.includes(b.spirit) ? b.spirit.y : o.y;
+        const k = Math.min(1, b.t / (sk.conjure || 0.45));
+        const rad = 30 + 22 * Math.sin(k * Math.PI);
+        b.a += dt * 7;
+        b.x = cx + Math.cos(b.a) * rad;
+        b.y = cy + Math.sin(b.a) * rad;
+        if (b.t >= (sk.conjure || 0.45)) {
+          b.target = this._sealTarget(b);
+          if (!b.target) { b.phase = "return"; b.t = 0; continue; }
+          b.phase = "fly"; b.t = 0;
+          b.ang = Math.atan2(b.target.y - b.y, b.target.x - b.x);
+          b.spd = (sk.boxSpeed || 620) * 0.5;
+        }
+      } else if (b.phase === "fly") {
+        let t = b.target;
+        if (!t || t.hp <= 0 || t === this.eraser) { t = b.target = this._sealTarget(b); }
+        if (!t || b.t > (sk.flyMax || 3)) { b.phase = "return"; b.t = 0; continue; }
+        // เลี้ยวเข้าหาเป้า + เร่งความเร็ว
+        const want = Math.atan2(t.y - b.y, t.x - b.x);
+        let d = want - b.ang;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        const turn = (sk.boxTurn || 5.5) * dt;
+        b.ang += Math.max(-turn, Math.min(turn, d));
+        b.spd = Math.min(sk.boxSpeed || 620, b.spd + 900 * dt);
+        b.x += Math.cos(b.ang) * b.spd * dt;
+        b.y += Math.sin(b.ang) * b.spd * dt;
+        b.x = Math.max(0, Math.min(this.w, b.x));
+        b.y = Math.max(0, Math.min(this.h, b.y));
+        const dx = t.x - b.x, dy = t.y - b.y;
+        if (Math.hypot(dx, dy) < t.r + b.r) {
+          // ถึงเป้า: ดาเมจ + ผนึกสกิล + ฟื้นเลือด FuNx
+          this._damage(t, this._out(o, sk.damage), b.x, b.y);
+          this._knock(t, Math.cos(b.ang), Math.sin(b.ang), sk.knockback || 0);
+          if (t.ccT <= 0 && t.hp > 0) {
+            t.silence = Math.min(sk.sealCap || 4.5, Math.max(t.silence, 0) + (sk.seal || 1.8));
+            if (t.cds && sk.cdAdd) for (let i = 0; i < t.cds.length; i++) t.cds[i] += sk.cdAdd;
+            if (t.cast && t.cast.sk && !TIME_SKILLS.includes(t.cast.sk.type)) { t.cast = null; t.frame = "idle"; t.dashTimer = 0; } // ท่าที่กำลังร่ายถูกผนึกตัดทิ้ง
+            t.sealedT = 1.2; // ให้ตัววาดโชว์กล่องล็อกบนหัว
+          }
+          this._healBy(o, sk.heal || 0);
+          this.events.push({ type: "sealHit", x: b.x, y: b.y, color: sk.color, tx: o.x, ty: o.y });
+          b.phase = "gone";
+        }
+      } else if (b.phase === "return") {
+        // กลับมาหา FuNx: ถึงแล้วฟื้นเลือดให้น้อยลง
+        const dx = o.x - b.x, dy = o.y - b.y, dist = Math.hypot(dx, dy) || 1;
+        b.ang = Math.atan2(dy, dx);
+        const step = 900 * dt;
+        if (dist <= o.r + 8 || dist <= step) {
+          this._healBy(o, sk.healReturn || 0);
+          this.events.push({ type: "sealHit", x: o.x, y: o.y, color: sk.color, absorb: true });
+          b.phase = "gone";
+        } else { b.x += (dx / dist) * step; b.y += (dy / dist) * step; }
+        if (b.t > 4) b.phase = "gone";
+      }
+    }
+    this.seals = this.seals.filter((b) => b.phase !== "gone");
+    for (const f of this.fighters) if (f.sealedT > 0) f.sealedT = Math.max(0, f.sealedT - dt);
+  }
+
   _updateProjectiles(dt) {
     for (const p of this.projectiles) {
       const ps = this._timeScale(p.x, p.y, p.owner); // อยู่ในวงชะลอเวลาของ Johan -> ช้าลง
@@ -3421,6 +3553,8 @@ class Battle {
       this.balls = [];
       this.flowers = [];
       this.guests = [];
+      this.spirits = [];
+      this.seals = [];
       this.waves = [];
       this.hamsters = [];
       this.rewind = null;
