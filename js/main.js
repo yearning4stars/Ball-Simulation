@@ -1572,6 +1572,10 @@ function handleEvents(events) {
     } else if (e.type === "warn") {
       for (let i = 1; i <= 7; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 8, e.y + ((e.ty - e.y) * i) / 8, "#ff8a8a", 1, 50);
       metaRing(e.tx, e.ty, 80, "255,138,138", 0.3, 3, 0);
+    } else if (e.type === "metaShare") {
+      for (let i = 1; i <= 8; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 9, e.y + ((e.ty - e.y) * i) / 9, "#9fe8ff", 1, 50);
+      metaRing(e.tx, e.ty, 110, "159,232,255", 0.5, 4, 0);
+      floaters.push({ x: e.tx, y: e.ty - 110, text: "แชร์ Meta Vision!", life: 1.2, color: "#9fe8ff", size: 26 });
     } else if (e.type === "teamDodge") {
       spawnParticles(e.x, e.y, "#9fe8ff", 10, 260);
       metaRing(e.x, e.y, 70, "159,232,255", 0.3, 3, 0);
@@ -3792,7 +3796,7 @@ function drawMetaAura(f) {
 
 // เส้นอนาคตที่ Isagi เห็น: เส้นไล่แสงจากท่าของศัตรูไปจุดที่จะโดน + จุดแสงวิ่งตามเส้น + กากบาทและวงเตือนที่จุดตกกระทบ
 function drawMetaThreats(f) {
-  const th = f.cast && f.cast.threats;
+  const th = (f.cast && f.cast.threats) || (f.sharedMeta && f.sharedMeta.threats) || (f.passiveMeta && f.passiveMeta.threats);
   if (!th || !th.length) return;
   const t = performance.now() / 1000;
   ctx.save();
@@ -5165,7 +5169,7 @@ function render() {
     drawShards();
     drawRmImpacts(1 / 60);
     drawRmReads(1 / 60);
-    for (const f of battle.fighters) if (f.hp > 0 && f.cast && f.cast.sk.type === "metavision") drawMetaThreats(f);
+    for (const f of battle.fighters) if (f.hp > 0 && ((f.cast && f.cast.sk.type === "metavision") || f.sharedMeta)) drawMetaThreats(f);
     for (const f of battle.fighters) if (f.hp > 0) drawDuelLink(f);
 
     if (battle.hoop) drawHoop(battle.hoop);

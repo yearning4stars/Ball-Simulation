@@ -384,6 +384,12 @@ class Battle {
       }
       // มองเห็นอนาคตตลอดเวลา (Glitchmobile: แบบ Isagi แต่ไม่มีหมดเวลา) ระหว่างพุ่ง Blitz ไม่หลบ (ไม่งั้นท่าเพี้ยน)
       if (f.passiveMeta && f.hp > 0 && f.stun <= 0 && enemy.team !== f.team && enemy !== f && !(f.cast && f.cast.sk.zigzag)) this._metaVision(f, enemy, f.passiveMeta.sk, f.passiveMeta, cdt);
+      // Meta Vision ที่เพื่อนแชร์ให้ (Isagi เปิด -> Hiori ได้ด้วยตลอดช่วงเดียวกัน)
+      if (f.sharedMeta) {
+        f.sharedMeta.t -= cdt;
+        if (f.sharedMeta.t <= 0 || f.hp <= 0) f.sharedMeta = null;
+        else if (f.stun <= 0 && enemy.team !== f.team && enemy !== f && !(f.cast && f.cast.sk.type === "metavision")) this._metaVision(f, enemy, f.sharedMeta.sk, f.sharedMeta, cdt);
+      }
       this._move(f, fdt);
     }
 
@@ -684,6 +690,7 @@ class Battle {
     f.cast = { i: pick, sk, t: 0, shots: 0, fired: false, hit: false };
     f.frame = sk.frame || "idle";
     this._announce(f, sk);
+    if (sk.type === "metavision" && f.def.teamwork) this._shareMeta(f, sk);
     // ยืนใกล้แป้นมาก (dunkRange): ไม่ชู้ตแล้ว วิ่งขึ้นไป dunk หรือ lay up แทน
     if (sk.toHoop && this.hoop && sk.dunkRange && Math.hypot(this.hoop.x - f.x, this.hoop.y - f.y) <= sk.dunkRange) {
       const style = this.rng() < 0.5 ? "dunk" : "layup";
@@ -1357,6 +1364,13 @@ class Battle {
     this._ackLater(mate, sk.type === "feintkick" ? "จังหวะนี้เอง!" : "ได้เลย!", 0.4);
   }
 
+  _shareMeta(f, sk) {
+    const mate = this._mateOf(f);
+    if (!mate || mate.cast && mate.cast.sk.type === "metavision") return;
+    mate.sharedMeta = { sk: Object.assign({}, sk, { counterKick: false, frame: "idle" }), t: sk.duration, dodges: 0, dodgeCd: 0.1, threats: [] };
+    this.events.push({ type: "metaShare", x: f.x, y: f.y, tx: mate.x, ty: mate.y });
+  }
+
   _chemUp(a, b) {
     for (const g of [a, b]) {
       if (!g || !g.def.teamwork || g.hp <= 0) continue;
@@ -1416,21 +1430,20 @@ class Battle {
 
   // บทบาท: ผู้ส่ง (teamRole passer) คุมบอล / ผู้ยิง (striker) ไม่แย่งบอล ไปยืนในตำแหน่งรับบอลที่โล่งและปลอดภัย แล้วหันเตรียมรับตอนบอลถูกส่ง
   _roles(f, mate, dt) {
-    if (f.def.teamRole !== "striker" || mate.def.teamRole !== "passer") return;
     const b = this.balls[0];
-    const busy = mate.cast && (mate.cast.sk.type === "ballkick" || mate.cast.sk.type === "feintkick");
-    const passerOk = mate.hp > 0 && mate.stun <= 0 && !(mate.def.staminaMax && mate.exhausted);
+    const kickType = (k) => k.type === "ballkick" || k.type === "feintkick";
+    const busy = mate.cast && (kickType(mate.cast.sk) || mate.cast.sk.type === "metavision");
+    const mateOk = mate.hp > 0 && mate.stun <= 0 && !(mate.def.staminaMax && mate.exhausted)
+      && (busy || mate.skills.some((k, ix) => kickType(k) && mate.cds[ix] <= 1.2));
     let y = false;
-    if (b && passerOk) {
-      if (b.pass && b.passTo === f) y = false;
-      else {
-        const ready = mate.skills.some((k, ix) => (k.type === "ballkick" || k.type === "feintkick") && mate.cds[ix] <= 1.2);
-        y = busy || ready; // ผู้ส่งพร้อมเข้าไปเล่นบอล = ปล่อยให้เขาทำ (ถึงบอลจะอยู่ใกล้ตัวเรากว่า)
-      }
+    if (b && mateOk && !(b.pass && b.passTo === f)) {
+      // ใครใกล้บอลกว่า คนนั้นเตะ (เผื่อระยะนิดหน่อยกันสลับไปมา) / เพื่อนกำลังไล่บอลอยู่แล้วก็ปล่อยให้เขาไป
+      const dm = Math.hypot(mate.x - b.x, mate.y - b.y), ds = Math.hypot(f.x - b.x, f.y - b.y);
+      y = dm < ds - (f.yield ? -20 : 20) || (busy && mate.cast.sk.type !== "metavision" && !mate.cast.kicked && dm < ds + 60);
     }
     if (y && f.cast && (f.cast.sk.type === "ballkick" || f.cast.sk.type === "feintkick") && !f.cast.kicked) f.cast.t = f.cast.sk.duration; // เลิกไล่บอลที่เริ่มไปก่อนหน้า
     f.yieldT = y ? (f.yieldT || 0) + dt : 0;
-    if (f.yieldT > 3.5) y = false; // ผู้ส่งไม่ทำอะไรนานเกินไป: ลุยเอง
+    if (f.yieldT > 3.5) y = false; // เพื่อนไม่เข้าไปเตะนานเกินไป: ลุยเอง
     f.yield = y;
     if (!b || f.cast) return;
     if (b.pass && b.passTo === f) { this._steer(f, b, 7 * dt); return; } // บอลส่งมาแล้ว: หันรับ
@@ -2459,7 +2472,7 @@ class Battle {
       c.fi++;
       c.flash = 0.3;
       if (real) {
-        this._kickBall(f, enemy, Object.assign({}, sk, { bank: 0, passTo: null }), 1, 1, 1, false); // เตะตรงใส่ศัตรู
+        this._kickBall(f, enemy, Object.assign({}, sk, { bank: 0 }), 1, 1, 1, false); // เตะจริง: มีเพื่อน (Isagi) = ส่งให้ / ไม่มี = เตะตรงใส่ศัตรู
         c.wait = 0.25;
       } else { // หลอกว่าจะเตะ: เหวี่ยงขาแต่บอลไม่ขยับ
         if (enemy.team !== f.team && enemy.hp > 0 && sk.fakeMind) this._hurtMind(enemy, sk.fakeMind, enemy.x, enemy.y);
