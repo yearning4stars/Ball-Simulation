@@ -1566,6 +1566,19 @@ function handleEvents(events) {
       metaRing(e.x, e.y, 60, "159,232,255", 0.3, 2, 0);
       if (e.pass) for (let i = 1; i <= 6; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 7, e.y + ((e.ty - e.y) * i) / 7, "#9fe8ff", 1, 60); // เส้นทางส่งบอลหลอก
       floaters.push({ x: e.x, y: e.y - 56, text: e.pass ? "หลอกส่ง!" : "หลอก!", life: 0.8, color: "#9fe8ff", size: 26 });
+    } else if (e.type === "say") {
+      const col = e.kind === "warn" ? "#ff8a8a" : e.kind === "ack" ? "#7dffb0" : "#ffe27a";
+      floaters.push({ x: e.x, y: e.y - 96, text: "💬 " + e.text, life: 1.3, color: col, size: e.kind === "warn" ? 30 : 24 });
+    } else if (e.type === "warn") {
+      for (let i = 1; i <= 7; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 8, e.y + ((e.ty - e.y) * i) / 8, "#ff8a8a", 1, 50);
+      metaRing(e.tx, e.ty, 80, "255,138,138", 0.3, 3, 0);
+    } else if (e.type === "teamDodge") {
+      spawnParticles(e.x, e.y, "#9fe8ff", 10, 260);
+      metaRing(e.x, e.y, 70, "159,232,255", 0.3, 3, 0);
+    } else if (e.type === "chem") {
+      metaRing(e.x, e.y, 100, "255,226,122", 0.45, 4, 0);
+      spawnParticles(e.x, e.y, "#ffe27a", 10, 220);
+      floaters.push({ x: e.x, y: e.y - 120, text: "เคมี x" + e.level, life: 1.0, color: "#ffe27a", size: 24 });
     } else if (e.type === "passReceive") {
       metaRing(e.x, e.y, 70, "120,255,170", 0.35, 3, 0);
       floaters.push({ x: e.x, y: e.y - 56, text: "รับบอล!", life: 0.8, color: "#7dffb0", size: 24 });

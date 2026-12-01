@@ -396,6 +396,7 @@ class Battle {
     this._updateProjectiles(dt);
     this._updateLooseBalls(dt);
     this._updateBalls(dt);
+    this._teamwork(dt);
     this._updateFlowers(dt);
     this._updateGuests(dt);
     this._updateSpears(dt);
@@ -673,6 +674,7 @@ class Battle {
     if (sk.requires === "lunge") f.lunge = false;
     f.cast = { i: pick, sk, t: 0, shots: 0, fired: false, hit: false };
     f.frame = sk.frame || "idle";
+    this._announce(f, sk);
     // ยืนใกล้แป้นมาก (dunkRange): ไม่ชู้ตแล้ว วิ่งขึ้นไป dunk หรือ lay up แทน
     if (sk.toHoop && this.hoop && sk.dunkRange && Math.hypot(this.hoop.x - f.x, this.hoop.y - f.y) <= sk.dunkRange) {
       const style = this.rng() < 0.5 ? "dunk" : "layup";
@@ -1319,6 +1321,131 @@ class Battle {
     return true;
   }
 
+  // ---------- ปฏิกิริยาเคมี (def.teamwork): เพื่อนร่วมทีมสื่อสารแผน + เตือนหลบท่าศัตรู + สะสม chem เพิ่มดาเมจ ----------
+  _say(f, text, kind) {
+    this.events.push({ type: "say", x: f.x, y: f.y, text, kind: kind || "plan" });
+  }
+
+  _ackLater(g, text, delay) {
+    if (!g.def.teamwork || g.hp <= 0) return;
+    g.ackT = delay;
+    g.ackText = text;
+  }
+
+  _mateOf(f) {
+    return this.fighters.find((g) => g !== f && g.team === f.team && g.hp > 0 && g.def.teamwork) || null;
+  }
+
+  // ประกาศแผนตอนเริ่มท่า แล้วเพื่อนตอบรับ (กันพูดถี่ด้วย sayCd)
+  _announce(f, sk) {
+    if (!f.def.teamwork || f.sayCd > 0) return;
+    const mate = this._mateOf(f);
+    if (!mate) return;
+    const txt = sk.type === "ballkick" ? "พุ่งไปเตะบอล!" : sk.type === "feintkick" ? "หลอกก่อนนะ!" : sk.type === "metavision" ? "ดูอนาคตให้!" : null;
+    if (!txt) return;
+    f.sayCd = 3;
+    this._say(f, txt, "plan");
+    this._ackLater(mate, sk.type === "feintkick" ? "จังหวะนี้เอง!" : "ได้เลย!", 0.4);
+  }
+
+  _chemUp(a, b) {
+    for (const g of [a, b]) {
+      if (!g || !g.def.teamwork || g.hp <= 0) continue;
+      g.chem = Math.min(3, (g.chem || 0) + 1);
+      g.chemT = 9;
+      this.events.push({ type: "chem", x: g.x, y: g.y, level: g.chem });
+    }
+  }
+
+  // หาท่าศัตรูที่กำลังจะโดน a (ภายใน ~0.8 วินาที)
+  _allyThreat(a) {
+    const look = 0.8;
+    const aim = (o, dx, dy, t, kind, ref) => ({ kind, ref, t, dx, dy, ox: o.x, oy: o.y });
+    for (const p of this.projectiles) {
+      if (p.owner.team === a.team || p.dead || p.hoop || this._evaded(p, a) || !p.speed) continue;
+      const rx = a.x - p.x, ry = a.y - p.y;
+      const along = rx * p.dx + ry * p.dy;
+      if (along < 0) continue;
+      const t = along / p.speed;
+      if (t > look || Math.abs(p.dx * ry - p.dy * rx) > a.r + p.r + 14) continue;
+      return aim(p, p.dx, p.dy, t, "p", p);
+    }
+    for (const b of this.balls) {
+      if (!b.hot || !b.owner || b.owner.team === a.team || this._evaded(b, a)) continue;
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp < 80) continue;
+      const dx = b.vx / sp, dy = b.vy / sp, rx = a.x - b.x, ry = a.y - b.y;
+      const along = rx * dx + ry * dy;
+      if (along < 0 || along / sp > look || Math.abs(dx * ry - dy * rx) > a.r + b.r + 14) continue;
+      return aim(b, dx, dy, along / sp, "p", b);
+    }
+    for (const w of this.waves) {
+      if (!w.owner || w.owner.team === a.team || w.hits.includes(a) || this._evaded(w, a)) continue;
+      const d = Math.hypot(a.x - w.x, a.y - w.y);
+      const gap = d - w.r;
+      if (gap < -a.r || gap > w.speed * look) continue;
+      const ang = Math.atan2(a.y - w.y, a.x - w.x);
+      const da = Math.abs(((ang - w.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (da > w.halfArc + 0.25) continue;
+      return aim(w, (a.x - w.x) / (d || 1), (a.y - w.y) / (d || 1), Math.max(0, gap) / w.speed, "w", w);
+    }
+    for (const e of this._foes(a)) {
+      const ec = e.cast;
+      if (!ec || this._evaded(ec, a)) continue;
+      const dx = a.x - e.x, dy = a.y - e.y, dist = Math.hypot(dx, dy) || 1;
+      if (ec.sk.type === "dash" && !ec.hit && e.dashTimer > 0) {
+        const sp = Math.hypot(e.vx, e.vy) || 1;
+        const t = (dist - a.r - e.r) / sp;
+        if ((e.vx * dx + e.vy * dy) / (sp * dist) > 0.6 && t <= look) return aim(e, e.vx / sp, e.vy / sp, Math.max(0, t), "d", ec);
+      } else if (ec.sk.type === "slash" && !ec.fired) {
+        const tt = Math.max(0, (ec.sk.fireDelay || 0) - ec.t);
+        if (tt <= look && dist - a.r <= (ec.sk.reach || 100) + (ec.sk.step || 0) * tt) return aim(e, dx / dist, dy / dist, tt, "s", ec);
+      }
+    }
+    return null;
+  }
+
+  _teamwork(dt) {
+    for (const f of this.fighters) {
+      if (!f.def.teamwork || f.hp <= 0) continue;
+      f.warnCd = Math.max(0, (f.warnCd || 0) - dt);
+      f.sayCd = Math.max(0, (f.sayCd || 0) - dt);
+      if (f.chem) { f.chemT -= dt; if (f.chemT <= 0) { f.chem--; f.chemT = 4; } }
+      if (f.ackT > 0) { f.ackT -= dt; if (f.ackT <= 0 && f.ackText) { this._say(f, f.ackText, "ack"); f.ackText = null; } }
+      const mate = this._mateOf(f);
+      if (!mate) continue;
+      // เพื่อนที่ถูกเตือน: หลบหลังหน่วงตอบสนองสั้นๆ
+      if (f.dodgeQ) {
+        const q = f.dodgeQ;
+        q.t -= dt;
+        if (q.t <= 0) {
+          f.dodgeQ = null;
+          if (f.stun <= 0 && !f.freezeT) {
+            this._knock(f, q.nx, q.ny, q.power);
+            if (q.kind === "d") q.ref.hit = true; else this._markEvaded(q.ref, f);
+            this.events.push({ type: "teamDodge", x: f.x, y: f.y });
+            this._say(f, "ขอบใจ!", "ack");
+            this._chemUp(f, q.by);
+          }
+        }
+        continue;
+      }
+      // เตือนเพื่อนที่กำลังจะโดน
+      if (f.warnCd > 0 || f.stun > 0 || mate.dodgeQ || mate.stun > 0) continue;
+      const th = this._allyThreat(mate);
+      if (!th) continue;
+      f.warnCd = 2;
+      let nx = -th.dy, ny = th.dx;
+      const rx = mate.x - th.ox, ry = mate.y - th.oy;
+      let sign = (-th.dy * rx + th.dx * ry) >= 0 ? 1 : -1; // หนีออกจากแนวท่าไปทางที่เพื่อนยืนอยู่
+      const room = (sg) => { const px = mate.x + nx * sg * 120, py = mate.y + ny * sg * 120; return Math.min(px, this.w - px, py, this.h - py); };
+      if (room(sign) < mate.r * 2.2 && room(-sign) > room(sign)) sign = -sign;
+      mate.dodgeQ = { t: 0.15, nx: nx * sign, ny: ny * sign, power: 560, kind: th.kind, ref: th.ref, by: f };
+      this._say(f, "หลบ!", "warn");
+      this.events.push({ type: "warn", x: f.x, y: f.y, tx: mate.x, ty: mate.y });
+    }
+  }
+
   // เพื่อนร่วมทีมที่ส่งบอลให้ f ได้เมื่อ f ขอ (ks.passOnRequest มีชื่อ f)
   _ballPasser(f) {
     return this.fighters.find((g) => g !== f && g.team === f.team && g.hp > 0 && !(g.def.staminaMax && g.exhausted) && g.skills.some((k) => k.type === "ballkick" && k.passOnRequest && k.passOnRequest.includes(f.def.name))) || null;
@@ -1371,6 +1498,7 @@ class Battle {
         f.stamina = Math.min(f.def.staminaMax, f.stamina + gain);
         this.events.push({ type: "passRestore", x: f.x, y: f.y, gain });
       }
+      if (f.def.teamwork) { this._say(f, "ยิงต่อ!", "plan"); this._chemUp(f, b.passFrom); }
     }
     b.passFrom = null;
     b.pass = false;
@@ -1394,6 +1522,7 @@ class Battle {
       b.evadedBy = null;
       b.reflectCd = 0.2;
       this.events.push({ type: "kick", x: b.x, y: b.y, meta: false, volley: false, speed: Math.round(psp), pass: true });
+      if (f.def.teamwork) { this._say(f, "ส่งให้" + mate.def.name + "!", "plan"); this._ackLater(mate, "รับแล้ว!", 0.3); }
       return;
     }
     // วอลเลย์: บอลที่มีแรงอยู่แล้ว (ความเร็วเดิมถึงเกณฑ์) เตะซ้ำจะ "ซ้อนแรง" -> เร็วกว่า เจ็บกว่า ผลักแรงกว่า
@@ -2280,6 +2409,7 @@ class Battle {
         if (enemy.team !== f.team && enemy.hp > 0 && sk.fakeMind) this._hurtMind(enemy, sk.fakeMind, enemy.x, enemy.y);
         const mate = this._passMate(f, sk, null); // มีเพื่อนให้ส่ง = หลอกส่งบอลด้วย (ทำท่าจะส่งให้เพื่อนแต่ไม่ได้ส่ง)
         this.events.push({ type: "feint", x: f.x, y: f.y, pass: !!mate, tx: mate ? mate.x : 0, ty: mate ? mate.y : 0 });
+        if (mate && f.def.teamwork) { this._say(f, "หลอกส่ง…แล้วยิงเอง!", "plan"); this._ackLater(mate, "เข้าใจ!", 0.35); }
         c.wait = sk.feintPause !== undefined ? sk.feintPause : 0.35; // หยุดจังหวะหลอกก่อนเตะจริง
       }
     }
@@ -2845,7 +2975,7 @@ class Battle {
 
   // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
   _out(f, dmg) {
-    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 - 0.35 * (f.mind / 100))));
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100))));
   }
 
   // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)

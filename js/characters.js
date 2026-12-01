@@ -417,6 +417,7 @@ const CHARACTERS = {
   // ภาพ: assets/characters/isagi/idle.png, kick.png (ท่าเตะ), meta.png (ท่า Meta Vision)  ลูกบอลกับเส้นอนาคต เกมวาดให้เองด้วยโค้ด
   isagi: {
     name: "Isagi",
+    teamwork: true, // ปฏิกิริยาเคมีกับเพื่อนร่วมทีมที่มี teamwork (Hiori): สื่อสารแผน เตือนหลบ สะสม chem
     color: "#2f7bff",
     hp: 90,
     speed: 190,
@@ -456,8 +457,6 @@ const CHARACTERS = {
         kickSpeed: 640, // ความเร็วบอลหลังโดนเตะ
         knockback: 160,
         ballRadius: 15,
-        passOnRequest: ["Hiori"], // เพื่อนร่วมทีมชื่อนี้ขอบอล (รอรับบอลอยู่) = ส่งบอลตรงให้แทนการเตะใส่ศัตรู
-        passSpeed: 640,
         // Volley: ถ้าบอลมีแรงอยู่แล้ว (พุ่งเข้าหาเร็วเกิน volleySpeed px/วินาที) จะเตะสวนแบบวอลเลย์ -> ซ้อนแรงเดิมเข้าไปด้วย
         volleySpeed: 260, // ความเร็วบอลขั้นต่ำที่นับเป็นวอลเลย์
         volleyAbsorb: 0.6, // ซ้อนความเร็วเดิมของบอลเข้าไปกี่เท่า
@@ -1130,6 +1129,7 @@ const CHARACTERS = {
   // ภาพ: assets/characters/hiori/idle.png, kick.png เป็นภาพชั่วคราว (ก๊อปจาก Isagi) ใส่ของจริงทับชื่อไฟล์เดิมได้
   hiori: {
     name: "Hiori",
+    teamwork: true,
     color: "#5fd0b0",
     hp: 95,
     speed: 195,
@@ -1161,7 +1161,6 @@ const CHARACTERS = {
         passTo: ["Isagi"],
         passSpeed: 640,
         passRestore: 40,
-        passOnRequest: ["Isagi"],
         // เข้าไปหาบอลแบบคำนวณช่องว่าง: จำลองเส้นทางไปบอล ถ้าเสี่ยงโดนกระสุน/คลื่น/อาวุธ/ท่าพุ่งของศัตรู จะไม่วิ่งตรงเข้าไป
         // ถอยห่างศัตรูรอช่องว่าง (และขอให้เพื่อนส่งบอลมาให้ ถ้ามี) รอได้ไม่เกิน waitMax วินาทีแล้วค่อยตัดสินใจเข้าไป
         safeApproach: true,
