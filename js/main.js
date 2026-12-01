@@ -1254,11 +1254,6 @@ function skillDetail(sk) {
     parts.push("ฟื้น " + sk.healPerSec + " HP/วิ (ใช้เมื่อเลือด < " + Math.round((sk.useBelow || 0.85) * 100) + "%)");
     parts.push("โดนดาเมจ = ยกเลิก แฮมสเตอร์หลุดวิ่งหนี ล่อศัตรูให้ไล่ ชนศัตรู สติ −" + (sk.hamsterMind || 25) + " เลือด −" + (sk.hamsterDamage !== undefined ? sk.hamsterDamage : 1));
   }
-  if (sk.type === "yamin") {
-    parts.push("กล่องผนึก ×" + sk.count + " ใบ ใบละ " + sk.damage + " ดาเมจ");
-    parts.push("ผนึกสกิล: ใบ้ " + sk.seal + " วิ/ใบ (รวมสูงสุด " + sk.sealCap + " วิ) + คูลดาวน์ศัตรู +" + sk.cdAdd + " วิ");
-    parts.push("ฟื้นเลือด FuNx +" + sk.heal + "/ใบที่ถึงเป้า (+" + sk.healReturn + " ถ้ากลับมือเปล่า)");
-  }
   if (sk.knockback) parts.push("ผลัก " + sk.knockback);
   if (sk.bleed) parts.push("เลือดไหล " + sk.bleed + " วิ");
   if (sk.guard) parts.push("ตั้งการ์ดลดดาเมจ " + Math.round(sk.guard.reduce * 100) + "%");
@@ -1809,27 +1804,27 @@ function handleEvents(events) {
       shake = Math.max(shake, 4);
     } else if (e.type === "yaminAppear") { // Yamin ปรากฏจากรอยแยก
       screenFlash = Math.max(screenFlash || 0, 0.08);
-      floaters.push({ x: e.x, y: e.y - 92, text: "Yamin — อดีตคนรักที่ไม่มีวันสมหวัง", life: 1.5, color: e.color || "#ff8fd0", size: 22 });
-      if (e.text) floaters.push({ x: e.x, y: e.y - 62, text: "“" + e.text + "”", life: 2.0, color: "#ffd9ee", size: 24 });
-      for (let i = 0; i < 16; i++) spawnParticles(e.x, e.y, i % 2 ? "#ff8fd0" : "#ffffff", 1, 160);
+      floaters.push({ x: e.x, y: e.y - 92, text: "Yamin — อดีตคนรักที่ไม่มีวันสมหวัง", life: 1.5, color: e.color || "#7dffd0", size: 22 });
+      if (e.text) floaters.push({ x: e.x, y: e.y - 62, text: "“" + e.text + "”", life: 2.0, color: "#c8ffec", size: 24 });
+      for (let i = 0; i < 16; i++) spawnParticles(e.x, e.y, i % 2 ? "#7dffd0" : "#ffffff", 1, 160);
       sfx.dash();
     } else if (e.type === "sealCast") {
       addRing(e.x, e.y, 110, 0.5);
-      if (e.text) floaters.push({ x: e.x, y: e.y - 46, text: e.text, life: 0.9, color: "#ffb3e0", size: 30 });
+      if (e.text) floaters.push({ x: e.x, y: e.y - 46, text: e.text, life: 0.9, color: "#aaffe3", size: 30 });
     } else if (e.type === "sealHit") { // กล่องผนึกถึงเป้า (ล็อกสกิล) หรือกลับมาถึง FuNx
       if (e.absorb) {
-        spawnParticles(e.x, e.y, e.color || "#ff8fd0", 10, 160);
+        spawnParticles(e.x, e.y, e.color || "#7dffd0", 10, 160);
       } else {
         addRing(e.x, e.y, 90, 0.4);
         spawnParticles(e.x, e.y, "#ffffff", 8, 260);
-        spawnParticles(e.x, e.y, e.color || "#ff8fd0", 16, 320);
-        floaters.push({ x: e.x, y: e.y - 44, text: "🔒 ผนึกสกิล!", life: 0.9, color: "#ffb3e0", size: 26 });
+        spawnParticles(e.x, e.y, e.color || "#7dffd0", 16, 320);
+        floaters.push({ x: e.x, y: e.y - 44, text: "🔒 ผนึกสกิล!", life: 0.9, color: "#aaffe3", size: 26 });
         shake = Math.max(shake, 5);
         if (e.tx !== undefined) for (let i = 1; i <= 6; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 7, e.y + ((e.ty - e.y) * i) / 7, "#6bff9e", 1, 40); // สายใยฟื้นเลือดกลับไปหา FuNx
       }
     } else if (e.type === "yaminFade") { // Yamin ถูกลบหายไปอีกครั้ง
-      for (let i = 0; i < 22; i++) spawnParticles(e.x, e.y, i % 3 ? "#ffd9ee" : "#9b6bff", 1, 140);
-      if (e.text) floaters.push({ x: e.x, y: e.y - 54, text: e.text, life: 1.4, color: "#d8c8ff", size: 20 });
+      for (let i = 0; i < 22; i++) spawnParticles(e.x, e.y, i % 3 ? "#c8ffec" : "#3fe0b0", 1, 140);
+      if (e.text) floaters.push({ x: e.x, y: e.y - 54, text: e.text, life: 1.4, color: "#bff5e2", size: 20 });
     } else if (e.type === "summon") {
       screenFlash = 0.1;
       floaters.push({ x: e.x, y: e.y - 62, text: "เรียก " + e.name + "!", life: 1.0, color: e.color || "#ffd65a", size: 28 });
@@ -3393,7 +3388,7 @@ function drawYamin(s) {
   ctx.save();
   ctx.translate(s.x, s.y);
   ctx.globalAlpha = 0.78 * k * (0.85 + 0.15 * Math.sin(t * 17)); // กะพริบ
-  ctx.shadowColor = s.sk.color || "#ff8fd0"; ctx.shadowBlur = 24;
+  ctx.shadowColor = s.sk.color || "#7dffd0"; ctx.shadowBlur = 24;
   // แถบที่ถูก "ลบ" (clip ตัดออกเป็นช่วงๆ ขยับขึ้นลงตามเวลา)
   const gaps = [];
   for (let i = 0; i < 3; i++) {
@@ -3414,8 +3409,8 @@ function drawYamin(s) {
     const sway = Math.sin(t * 2.4) * 4;
     // ชายกระโปรง/หางวิญญาณ ค่อยๆ จางลงเป็นเส้นด้านล่าง
     const g = ctx.createLinearGradient(0, -R * 0.2, 0, R * 1.7);
-    g.addColorStop(0, "rgba(255,214,238,0.95)");
-    g.addColorStop(1, "rgba(255,143,208,0)");
+    g.addColorStop(0, "rgba(200,255,236,0.95)");
+    g.addColorStop(1, "rgba(125,255,208,0)");
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(-R * 0.42, -R * 0.1);
@@ -3424,7 +3419,7 @@ function drawYamin(s) {
     ctx.quadraticCurveTo(R * 0.75 + sway, R * 0.9, R * 0.42, -R * 0.1);
     ctx.closePath(); ctx.fill();
     // ผมยาวปลิว
-    ctx.fillStyle = "rgba(120,70,170,0.9)";
+    ctx.fillStyle = "rgba(38,150,128,0.92)";
     ctx.beginPath();
     ctx.moveTo(-R * 0.4, -R * 0.78);
     ctx.quadraticCurveTo(-R * 0.62, -R * 1.2, 0, -R * 1.18);
@@ -3434,15 +3429,16 @@ function drawYamin(s) {
     ctx.quadraticCurveTo(-R * 0.55 + sway, R * 0.2, -R * 0.4, -R * 0.78);
     ctx.closePath(); ctx.fill();
     // หัว + หน้า (ตาเศร้าหลับครึ่งหนึ่ง น้ำตาหยด)
-    ctx.fillStyle = "#ffe8f4";
+    ctx.fillStyle = "#e6fff6";
     ctx.beginPath(); ctx.arc(0, -R * 0.62, R * 0.34, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#7a4a9a"; ctx.lineWidth = 2; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.arc(-R * 0.13, -R * 0.62, R * 0.07, 0.2, Math.PI - 0.2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(R * 0.13, -R * 0.62, R * 0.07, 0.2, Math.PI - 0.2); ctx.stroke();
+    ctx.fillStyle = "#ff5fb8"; ctx.shadowColor = "#ff5fb8"; ctx.shadowBlur = 8; // ตาสีชมพู
+    ctx.beginPath(); ctx.ellipse(-R * 0.13, -R * 0.62, R * 0.07, R * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(R * 0.13, -R * 0.62, R * 0.07, R * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowColor = s.sk.color || "#7dffd0"; ctx.shadowBlur = 24;
     ctx.fillStyle = "#8fd8ff";
     ctx.beginPath(); ctx.ellipse(R * 0.15, -R * 0.45 + ((t * 0.9) % 1) * R * 0.5, 2.2, 3.4, 0, 0, Math.PI * 2); ctx.fill();
     // แขนยื่นออกไปทางศัตรู (เสกกล่อง)
-    ctx.strokeStyle = "rgba(255,232,244,0.95)"; ctx.lineWidth = R * 0.14;
+    ctx.strokeStyle = "rgba(220,255,242,0.95)"; ctx.lineWidth = R * 0.14;
     ctx.beginPath(); ctx.moveTo(R * 0.12, -R * 0.1); ctx.quadraticCurveTo(R * 0.5, -R * 0.35, R * 0.78, -R * 0.2 + Math.sin(t * 5) * 3); ctx.stroke();
     // หัวใจที่ร้าวกลางอก
     ctx.fillStyle = "#ff5aa8";
@@ -3459,7 +3455,7 @@ function drawYamin(s) {
     const ph = (t * 0.7 + i * 0.113) % 1;
     const px = Math.sin(i * 12.9 + 1.7) * R * 0.7, py = R * 0.9 - ph * R * 2.4;
     ctx.globalAlpha = 0.7 * k * (1 - ph);
-    ctx.fillStyle = i % 2 ? "#ffd9ee" : "#9b6bff";
+    ctx.fillStyle = i % 2 ? "#c8ffec" : "#3fe0b0";
     ctx.fillRect(px, py, 4, 4);
   }
   ctx.restore();
@@ -3474,7 +3470,7 @@ function drawSealBox(b) {
   if (fly) { // หางแสงตามหลัง
     for (let j = 1; j <= 5; j++) {
       ctx.globalAlpha = 0.35 * (1 - j / 6);
-      ctx.fillStyle = j % 2 ? "#ff8fd0" : "#d9c7ff";
+      ctx.fillStyle = j % 2 ? "#7dffd0" : "#c8ffec";
       ctx.beginPath(); ctx.arc(b.x - Math.cos(b.ang) * j * 14, b.y - Math.sin(b.ang) * j * 14, r * (1 - j * 0.12), 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -3483,24 +3479,25 @@ function drawSealBox(b) {
   ctx.rotate(b.phase === "conjure" ? b.a : Math.sin(t * 8 + b.x * 0.01) * 0.25 + b.ang * 0.2);
   const sc = b.phase === "conjure" ? Math.min(1, 0.4 + b.t * 2.4) : 1;
   ctx.scale(sc, sc);
-  ctx.shadowColor = "#ff8fd0"; ctx.shadowBlur = 16;
-  ctx.fillStyle = "#2c1745";
-  ctx.strokeStyle = "#ff8fd0"; ctx.lineWidth = 2.5;
+  ctx.shadowColor = "#7dffd0"; ctx.shadowBlur = 16;
+  ctx.fillStyle = "#0f3a33";
+  ctx.strokeStyle = "#7dffd0"; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.roundRect(-r, -r, r * 2, r * 2, r * 0.22); ctx.fill(); ctx.stroke();
   ctx.shadowBlur = 0;
   // โซ่ไขว้
-  ctx.strokeStyle = "#e9ddff"; ctx.lineWidth = 2.2;
+  ctx.strokeStyle = "#dffff3"; ctx.lineWidth = 2.2;
   ctx.beginPath(); ctx.moveTo(-r, -r); ctx.lineTo(r, r); ctx.moveTo(r, -r); ctx.lineTo(-r, r); ctx.stroke();
-  ctx.setLineDash([3, 3]); ctx.strokeStyle = "#9b6bff";
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = "#3fe0b0";
   ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke();
   ctx.setLineDash([]);
   // แม่กุญแจ
-  ctx.fillStyle = "#ff8fd0";
+  ctx.fillStyle = "#7dffd0";
   ctx.beginPath(); ctx.roundRect(-r * 0.32, -r * 0.1, r * 0.64, r * 0.5, 3); ctx.fill();
-  ctx.strokeStyle = "#ff8fd0"; ctx.lineWidth = 2.4;
+  ctx.strokeStyle = "#7dffd0"; ctx.lineWidth = 2.4;
   ctx.beginPath(); ctx.arc(0, -r * 0.1, r * 0.22, Math.PI, 0); ctx.stroke();
-  ctx.fillStyle = "#2c1745";
+  ctx.fillStyle = "#0f3a33";
   ctx.beginPath(); ctx.arc(0, r * 0.12, r * 0.07, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ff5fb8"; ctx.beginPath(); ctx.arc(0, r * 0.12, r * 0.04, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -3510,12 +3507,12 @@ function drawLockedMark(f) {
   ctx.save();
   ctx.translate(f.x, f.y - f.r - 62 + Math.sin(t * 4) * 3);
   ctx.globalAlpha = 0.95;
-  ctx.fillStyle = "#2c1745"; ctx.strokeStyle = "#ff8fd0"; ctx.lineWidth = 2;
+  ctx.fillStyle = "#0f3a33"; ctx.strokeStyle = "#7dffd0"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(-11, -11, 22, 22, 4); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = "#e9ddff"; ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "#dffff3"; ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(11, 11); ctx.moveTo(11, -11); ctx.lineTo(-11, 11); ctx.stroke();
-  ctx.fillStyle = "#ff8fd0"; ctx.fillRect(-4, -1, 8, 7);
-  ctx.strokeStyle = "#ff8fd0"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(0, -1, 3.2, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = "#7dffd0"; ctx.fillRect(-4, -1, 8, 7);
+  ctx.strokeStyle = "#7dffd0"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(0, -1, 3.2, Math.PI, 0); ctx.stroke();
   ctx.restore();
 }
 
