@@ -1802,6 +1802,25 @@ function handleEvents(events) {
       addRing(e.x, e.y, 60, 0.35);
       for (let i = 0; i < 10; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 180);
       shake = Math.max(shake, 4);
+    } else if (e.type === "riftSpin") { // หมุนตรีศูลรอบตัวก่อนแทงปาดมิติ
+      addRing(e.x, e.y, 130, 0.55);
+      for (let i = 0; i < 12; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 220);
+    } else if (e.type === "riftSlash") { // แทงปาดมิติ: รอยแยกเรียงเป็นแนวยาวตามทิศแทง
+      const ca = Math.cos(e.ang), sa = Math.sin(e.ang);
+      for (let i = 1; i <= 5; i++) {
+        const d = (e.reach * i) / 5, w = e.reach * 0.22 * Math.sin((i / 5) * Math.PI * 0.9 + 0.3);
+        addTear(e.x + ca * d, e.y + sa * d, e.ang + Math.PI / 2 + (Math.random() - 0.5) * 0.3, 90 + w * 2, 0.6);
+        spawnParticles(e.x + ca * d, e.y + sa * d, i % 2 ? "#9b6bff" : "#e9ddff", 5, 240);
+      }
+      addRing(e.x + ca * e.reach * 0.5, e.y + sa * e.reach * 0.5, 100, 0.4);
+      shake = Math.max(shake, 10);
+      screenFlash = Math.max(screenFlash || 0, 0.14);
+      sfx.slash();
+    } else if (e.type === "timeBreak") { // เวลาที่ถูกเร่ง/ชะลอ/ตัด ถูกฉีกทิ้ง
+      addRing(e.x, e.y, 150, 0.5);
+      for (let i = 0; i < 14; i++) spawnParticles(e.x, e.y, i % 2 ? "#e9ddff" : "#9b6bff", 1, 260);
+      floaters.push({ x: e.x, y: e.y - 70, text: "เวลาแตกสลาย!", life: 1.0, color: "#d9c7ff", size: 28 });
+      shake = Math.max(shake, 6);
     } else if (e.type === "yaminAppear") { // Yamin ปรากฏจากรอยแยก
       screenFlash = Math.max(screenFlash || 0, 0.08);
       floaters.push({ x: e.x, y: e.y - 92, text: "Yamin — อดีตคนรักที่ไม่มีวันสมหวัง", life: 1.5, color: e.color || "#7dffd0", size: 22 });
@@ -4921,7 +4940,7 @@ function panelSide(i) {
 // ไอคอนสกิล: ใส่ icon: "🔥" ในสกิลใน characters.js เพื่อกำหนดเอง ไม่ใส่ = เลือกตามชนิดสกิล
 const SKILL_ICONS = {
   projectile: "🎯", dash: "💨", shockwave: "🌊", timeerase: "⏳", rewind: "⏪",
-  timeaccel: "⚡", timeslow: "🐌", ballkick: "⚽", squeeze: "🐹", yamin: "👻",
+  timeaccel: "⚡", timeslow: "🐌", ballkick: "⚽", squeeze: "🐹", yamin: "👻", riftslash: "🌀",
 };
 function skillIcon(sk) {
   if (sk.icon) return sk.icon;

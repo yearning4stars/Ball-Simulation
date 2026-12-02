@@ -407,7 +407,7 @@ class Battle {
     }
     for (const f of this.fighters) this._checkPhase2(f); // เลือดถึงเกณฑ์ -> เปลี่ยนร่าง (Plungerman -> Glitchmobile)
     for (const f of this.fighters) {
-      if (f.hp > 0 && f.weapon && !f.disarmed && !(f.tridentAway > 0) && !(f.freezeT > 0)) this._updateWeapon(f, this._target(f), f.tdt);
+      if (f.hp > 0 && f.weapon && !f.disarmed && !(f.tridentAway > 0) && (!(f.freezeT > 0) || f.weapon.timeless)) this._updateWeapon(f, this._target(f), f.weapon.timeless ? dt : f.tdt); // อาวุธ timeless หมุนด้วยเวลาจริงเสมอ
     }
     this._updateProjectiles(dt);
     this._updateLooseBalls(dt);
@@ -591,6 +591,8 @@ class Battle {
         this._plungerStabRun(f, enemy, sk, c, dt);
       } else if (sk.type === "yamin") {
         this._yaminRun(f, enemy, sk, c);
+      } else if (sk.type === "riftslash") {
+        this._riftSlashRun(f, enemy, sk, c, dt);
       } else if (sk.type === "summon") {
         if (!c.fired && c.t >= (sk.fireDelay || 0)) {
           c.fired = true;
@@ -674,7 +676,8 @@ class Battle {
       if (s2.requires === "lunge" && (!f.lunge || this.flowers.some((fl) => fl.owner === f) || this._stabReady(f, enemy))) continue;
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
-      if (s2.type === "yamin" && !this._foes(f).length) continue; // ไม่มีศัตรูให้ผนึก
+      if (s2.type === "yamin" && (!this._foes(f).length || this.spirits.some((sp) => sp.owner === f))) continue; // ไม่มีศัตรูให้ผนึก / Yamin ยังอยู่
+      if (s2.type === "riftslash" && (f.tridentAway > 0 || f.disarmed || !f.weapon)) continue; // ตรีศูลไม่อยู่ในมือ = หมุน/แทงไม่ได้
       if (s2.type === "summon" && !this._summonChoices(f, s2).length) continue; // ไม่มีเพื่อนให้เรียก (ต้องสู้กับคนนั้นอยู่)
       if (s2.requires === "ego" && !f.ego) continue; // ท่าของ E.G.O. ใช้ได้หลังปรากฏเท่านั้น
       if (s2.energyCost && f.energy < s2.energyCost) continue; // พลังงานไม่พอ
@@ -2309,7 +2312,7 @@ class Battle {
       if ((bl.k === 0 ? f.weaponCd : f.bladeCd[bl.k]) > 0) continue;
       if (bl.k === 0 && this._stabbing(f)) continue; // อันช้ากำลังแทง: ใช้ดาเมจของท่าแทงแทน
       for (const foe of this._foes(f)) {
-        if (foe === this.eraser) continue; // ฟันคนที่อยู่นอกความจริงไม่โดน
+        if (foe === this.eraser && !wp.timeless) continue; // ฟันคนที่อยู่นอกความจริงไม่โดน (ยกเว้นอาวุธ timeless)
         if (this._weaponHit(f, foe, wp, s0, bl.s1, bl.ca, bl.sa, head, bl.hcx, bl.hcy, reachW, bl.k, rage)) break; // ใบเดียวฟันโดนได้ทีละคนต่อครั้ง
       }
     }
@@ -2342,6 +2345,7 @@ class Battle {
       this.events.push({ type: "backstab", x: hx, y: hy });
     }
     this._damage(enemy, dmg, hx, hy, true);
+    if (wp.timeless) this._breakTime(enemy, f);
     this._knock(enemy, px, py, kb);
     this._flipBlade(f, k); // ฟันโดนแล้วหมุนกลับอีกทิศ (เฉพาะอันที่ฟันโดน)
     const cd = (wp.hitCooldown || 0.4) / rage;
@@ -2431,6 +2435,7 @@ class Battle {
       indestructible: !!sk.indestructible || !!sk.unblockable, // ปัดทิ้ง/ชนแล้วไม่แตก
       warpDone: [], // ตัวที่ถูกหอกวาร์ปเรียกมาแล้วในการปาครั้งนี้
       warp: sk.warp || null, // ตรีศูลที่ปา: โดนใครแล้วเรียกหอกวาร์ปมาแทงคนนั้น พอสิ้นสุดแล้ววาร์ปกลับมาหาเจ้าของ
+      timeless: !!sk.timeless, // ไม่ได้รับผลของเวลา: ไม่ช้าลงในวงชะลอเวลา และทะลุมิติไปโดนคนที่ตัดเวลาได้ (ตรีศูล FuNx Prime)
       rip: !!sk.rip, // แหวกมิติ: หลบ (Meta Vision) ไม่ได้ และไม่โดนเกราะลดดาเมจ (Dimensional Trident ของ FuNx Prime)
       wrap: sk.wrap || 0, // หลุดขอบสนามแล้วทะลุมิติโผล่อีกฝั่ง (กี่ครั้ง) โดนซ้ำตัวเดิมได้อีก
       pierce: !!sk.pierce, // ทะลุเป้า: โดนแล้วบินต่อ โดนศัตรูแต่ละตัวได้ครั้งเดียวต่อลูก (โน้ต/คำพูดของ Luka)
@@ -2795,7 +2800,7 @@ class Battle {
       if (o.hp <= 0) { s.phase = "gone"; continue; }
       if (s.phase === "tele" || s.phase === "strike" || s.phase === "stuck") {
         const t = s.target;
-        if (t.hp <= 0 || t === this.eraser) { s.phase = "exit"; s.t = 0; } // เป้าตายก่อนถึง: พุ่งต่อไปหายเข้ากำแพง
+        if (t.hp <= 0) { s.phase = "exit"; s.t = 0; } // เป้าตายก่อนถึง (หอกวาร์ปทะลุมิติไปโดนคนที่ตัดเวลาได้): พุ่งต่อไปหายเข้ากำแพง
         else if (s.phase === "tele") {
           s.ang = Math.atan2(t.y - s.y, t.x - s.x);
           if (s.t >= s.warp.tele) { s.phase = "strike"; s.t = 0; }
@@ -2805,6 +2810,7 @@ class Battle {
           const step = s.warp.speed * dt;
           if (dist <= t.r + 12 || dist <= step) {
             this._damage(t, this._out(o, s.warp.damage), t.x - (dx / dist) * t.r, t.y - (dy / dist) * t.r, true);
+            this._breakTime(t, o);
             this._knock(t, dx, dy, s.warp.knockback || 0);
             this.events.push({ type: "slash", x: t.x, y: t.y, ang: s.ang });
             s.phase = "stuck"; s.t = 0;
@@ -2839,41 +2845,101 @@ class Battle {
     this.spears = this.spears.filter((s) => s.phase !== "gone");
   }
 
+  // ตรีศูลมิติฉีกเวลา: ตัวที่กำลังเร่งเวลา/ชะลอเวลา/ตัดเวลาอยู่ ถูกทำลายสกิลเวลานั้นทันที (และเลิกถูกเร่ง)
+  _breakTime(t, by) {
+    if (!t || t.hp <= 0 || !t.cast) { if (t) t.hasteT = 0; return; }
+    const ty = t.cast.sk.type;
+    t.hasteT = 0;
+    if (ty === "timeerase") { this._endTimeErase(t, by, true); }
+    else if (ty === "timeaccel" || ty === "timeslow") {
+      t.cast = null; t.frame = "idle"; t.dashTimer = 0; t.gcd = 0.5;
+      if (this.slower === t) this.slower = null;
+    } else return;
+    this.events.push({ type: "timeBreak", x: t.x, y: t.y });
+  }
+
+  // ---------- หมุนตรีศูลแล้วแทงปาดมิติ (FuNx Prime ระยะใกล้) ----------
+  // ช่วงแรกหมุนตรีศูลรอบตัวเร็วมากพร้อมก้าวเข้าหาศัตรู แล้วแทง/ปาดมิติออกเป็นแนวยาวตรงหน้า
+  // รอยปาดแหวกมิติ: หลบไม่ได้ ไม่โดนเกราะ ทะลุคนที่ตัดเวลา ฉีกกระสุนศัตรูในแนว และทำลายเวลาที่ถูกเร่ง/ชะลอ
+  _riftSlashRun(f, enemy, sk, c, dt) {
+    if (c.fired) return;
+    const dx = enemy.x - f.x, dy = enemy.y - f.y, d = Math.hypot(dx, dy) || 1;
+    c.ang = Math.atan2(dy, dx);
+    f.weaponAng += f.weaponDir * (sk.spinSpeed || 22) * dt; // หมุนตรีศูลเร็วขึ้นมาก
+    const stand = f.r + enemy.r + (sk.reach || 240) * 0.35;
+    if (sk.step && d > stand) {
+      const mv = Math.min(sk.step * dt, d - stand);
+      f.x = Math.max(f.r, Math.min(this.w - f.r, f.x + (dx / d) * mv));
+      f.y = Math.max(f.r, Math.min(this.h - f.r, f.y + (dy / d) * mv));
+    }
+    if (!c.warned && c.t >= (sk.fireDelay || 0.6) * 0.4) { c.warned = true; this.events.push({ type: "riftSpin", x: f.x, y: f.y, color: f.def.color }); }
+    if (c.t >= (sk.fireDelay || 0.6)) {
+      c.fired = true;
+      f.weaponAng = c.ang; // แทงออกไปทางศัตรู
+      const reach = sk.reach || 240, half = ((sk.arcDeg || 60) * Math.PI) / 360;
+      this.events.push({ type: "riftSlash", x: f.x, y: f.y, ang: c.ang, reach, arc: sk.arcDeg || 60, color: f.def.color });
+      for (const t of this._foes(f)) {
+        const tx = t.x - f.x, ty = t.y - f.y, dist = Math.hypot(tx, ty) || 0.0001;
+        if (dist - t.r > reach) continue;
+        let da = Math.atan2(ty, tx) - c.ang;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        if (Math.abs(da) > half + Math.asin(Math.min(1, t.r / dist))) continue;
+        this._damage(t, this._out(f, sk.damage), t.x - (tx / dist) * t.r, t.y - (ty / dist) * t.r, true);
+        this._breakTime(t, f);
+        this._knock(t, tx, ty, sk.knockback || 0);
+        this.events.push({ type: "slash", x: t.x, y: t.y, ang: Math.atan2(ty, tx) });
+        f.combatT = 0;
+        if (t.hp <= 0) this._noteKill(f);
+      }
+      for (const p of this.projectiles) { // ฉีกกระสุนศัตรูที่อยู่ในแนวปาด
+        if (p.owner.team === f.team || p.dead || p.hoop || p.rip) continue;
+        const qx = p.x - f.x, qy = p.y - f.y;
+        if (Math.hypot(qx, qy) > reach + p.r) continue;
+        let da = Math.atan2(qy, qx) - c.ang;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        if (Math.abs(da) <= half + 0.15) p.dead = true;
+      }
+    }
+  }
+
   // ---------- Yamin: วิญญาณอดีตคนรักของ FuNx Prime เสกกล่องผนึกสกิล ----------
   // Yamin ปรากฏออกจากรอยแยกมิติข้างตัว FuNx เสกกล่องหลายใบลอยวนรอบตัวเธอ แล้วกล่องพุ่งตามศัตรู
   // กล่องถึงเป้า = ดาเมจ + ผนึกสกิล (ใบ้ + คูลดาวน์เพิ่ม) + ฟื้นเลือด FuNx / ไม่ถึงเป้า = บินกลับมาหา FuNx ฟื้นเลือดน้อยลง
   _yaminRun(f, enemy, sk, c) {
-    if (!c.yamin) {
-      const side = f.x > this.w / 2 ? -1 : 1; // โผล่ข้างตัวที่อยู่ฝั่งกลางสนาม
-      const lines = sk.lines || [];
-      const text = lines.length ? lines[Math.floor(this.rng() * lines.length)] : "";
-      c.yamin = { boxes: 0, spirit: { owner: f, sk, x: f.x + side * (f.r + 64), y: f.y - f.r * 0.6, t: 0, life: sk.duration + 0.5, side, said: false, fadeSaid: false } };
-      this.spirits.push(c.yamin.spirit);
-      this.events.push({ type: "rift", x: c.yamin.spirit.x, y: c.yamin.spirit.y, color: sk.color });
-      this.events.push({ type: "yaminAppear", x: c.yamin.spirit.x, y: c.yamin.spirit.y, color: sk.color, text });
-    }
-    const y = c.yamin;
-    const n = sk.count || 3;
-    while (y.boxes < n && c.t >= (sk.fireDelay || 0) + y.boxes * (sk.interval || 0.3)) {
-      const a = (y.boxes / n) * Math.PI * 2 + this.rng() * 0.6;
-      this.seals.push({ owner: f, sk, spirit: y.spirit, x: y.spirit.x, y: y.spirit.y, phase: "conjure", t: 0, a, ang: a, target: null, spd: 0, r: sk.boxRadius || 17 });
-      if (y.boxes === 0) this.events.push({ type: "sealCast", x: y.spirit.x, y: y.spirit.y, color: sk.color, text: sk.sealLine });
-      y.boxes++;
-    }
+    // ท่าเรียกใช้แค่แวบเดียว (ปล่อยให้ FuNx ใช้สกิลอื่นต่อได้) ส่วนการเสกกล่องทั้งหมดให้ตัววิญญาณจัดการเองใน _updateSpirits
+    if (c.yamin) return;
+    const side = f.x > this.w / 2 ? -1 : 1; // โผล่ข้างตัวที่อยู่ฝั่งกลางสนาม
+    const lines = sk.lines || [];
+    const text = lines.length ? lines[Math.floor(this.rng() * lines.length)] : "";
+    const spirit = { owner: f, sk, x: f.x + side * (f.r + 64), y: f.y - f.r * 0.6, t: 0, life: (sk.stay || 2.6) + 0.5, side, boxes: 0, fadeSaid: false };
+    c.yamin = spirit;
+    this.spirits.push(spirit);
+    this.events.push({ type: "rift", x: spirit.x, y: spirit.y, color: sk.color });
+    this.events.push({ type: "yaminAppear", x: spirit.x, y: spirit.y, color: sk.color, text });
   }
 
   _updateSpirits(dt) {
     for (const s of this.spirits) {
       s.t += dt;
-      const o = s.owner;
+      const o = s.owner, sk = s.sk;
       if (o.hp <= 0) { s.t = s.life; continue; }
       // ลอยตามเจ้าของ (ส่ายขึ้นลงเบาๆ)
       const tx = o.x + s.side * (o.r + 64), ty = o.y - o.r * 0.6 + Math.sin(s.t * 3) * 8;
       s.x += (tx - s.x) * Math.min(1, dt * 8);
       s.y += (ty - s.y) * Math.min(1, dt * 8);
+      // เสกกล่องผนึกทีละใบตามจังหวะ (เจ้าของจะทำอะไรอยู่ก็เสกต่อได้)
+      const n = sk.count || 3;
+      while (s.boxes < n && s.t >= (sk.fireDelay || 0) + s.boxes * (sk.interval || 0.3) && s.t < s.life - 0.5) {
+        const a = (s.boxes / n) * Math.PI * 2 + this.rng() * 0.6;
+        this.seals.push({ owner: o, sk, spirit: s, x: s.x, y: s.y, phase: "conjure", t: 0, a, ang: a, target: null, spd: 0, r: sk.boxRadius || 17 });
+        if (s.boxes === 0) this.events.push({ type: "sealCast", x: s.x, y: s.y, color: sk.color, text: sk.sealLine });
+        s.boxes++;
+      }
       if (s.t >= s.life - 0.5 && !s.fadeSaid) {
         s.fadeSaid = true;
-        this.events.push({ type: "yaminFade", x: s.x, y: s.y, color: s.sk.color, text: s.sk.fadeLine });
+        this.events.push({ type: "yaminFade", x: s.x, y: s.y, color: sk.color, text: sk.fadeLine });
       }
     }
     this.spirits = this.spirits.filter((s) => s.t < s.life);
@@ -2966,7 +3032,7 @@ class Battle {
 
   _updateProjectiles(dt) {
     for (const p of this.projectiles) {
-      const ps = this._timeScale(p.x, p.y, p.owner); // อยู่ในวงชะลอเวลาของ Johan -> ช้าลง
+      const ps = p.timeless ? 1 : this._timeScale(p.x, p.y, p.owner); // อยู่ในวงชะลอเวลาของ Johan -> ช้าลง (ตรีศูลมิติไม่โดน)
       p.t += dt * ps;
       p.bx += p.dx * p.speed * dt * ps;
       p.by += p.dy * p.speed * dt * ps;
@@ -3004,13 +3070,14 @@ class Battle {
       }
       for (const target of p.hoop ? [] : this._foes(p.owner)) { // ลูกชู้ตเข้าแป้นลอยเหนือหัวศัตรู ไม่โดนใครระหว่างทาง
         // หลบไปแล้ว (Meta Vision) / อยู่นอกความจริง (ตัดเวลา): กระสุนบินทะลุผ่านไป
-        if ((!p.rip && this._evaded(p, target)) || target === this.eraser) continue;
+        if ((!p.rip && this._evaded(p, target)) || (target === this.eraser && !p.timeless)) continue;
         if (p.pierce && p.hits.includes(target)) continue; // ทะลุผ่านตัวที่โดนไปแล้ว
         if (Math.hypot(target.x - p.x, target.y - p.y) < target.r + p.r) {
           // เกราะ (Wither ตอนเลือดต่ำ): กระสุนโดนน้อยลง
           // เกราะ Wither กันได้เฉพาะ "กระสุน" (ดาบ พุ่งชน คลื่น ฯลฯ ไม่ลดดาเมจ)
           const armored = !p.rip && target.armor && target.def.armorProjMult !== undefined;
           this._damage(target, armored ? p.damage * target.def.armorProjMult : p.damage, p.x, p.y);
+          if (p.timeless) this._breakTime(target, p.owner); // ตรีศูลแหวกมิติ: ทำลายเวลาที่ถูกเร่ง/ชะลอ/ตัด
           if (armored) this.events.push({ type: "armorBlock", x: p.x, y: p.y });
           if (p.bleed) this._applyExtras(target, p);
           if (p.blastR) this._blast(p, target);
