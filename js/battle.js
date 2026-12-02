@@ -2923,7 +2923,7 @@ class Battle {
       const fwd = reach - half, off = fwd + ((f.r + half * 0.55) - fwd) * ease(kk);
       cx = f.x + ux * off; cy = f.y + uy * off;
     }
-    f.riftPose = { cx, cy, ang, len, half, tail, k: phase === "thrust" ? 1 : phase === "wind" ? k : 0, phase };
+    f.riftPose = { cx, cy, ang, len, half, tail, dir: R.dir, k: phase === "thrust" ? 1 : phase === "wind" ? k : 0, phase };
     f.weaponAng = ang;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const ax = cx - ca * half, ay = cy - sa * half, bx = cx + ca * half, by = cy + sa * half; // ปลายหาง - ปลายหัวตรีศูล

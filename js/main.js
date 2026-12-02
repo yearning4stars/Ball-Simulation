@@ -1802,24 +1802,29 @@ function handleEvents(events) {
       addRing(e.x, e.y, 60, 0.35);
       for (let i = 0; i < 10; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 180);
       shake = Math.max(shake, 4);
-    } else if (e.type === "riftThrust") { // พุ่งแทง
+    } else if (e.type === "riftThrust") { // พุ่งแทง: เส้นแสงพุ่งตามหลัง + แฟลช
       const ca = Math.cos(e.ang), sa = Math.sin(e.ang);
-      for (let i = 0; i < 8; i++) spawnParticles(e.x - ca * 20, e.y - sa * 20, i % 2 ? "#e9ddff" : "#9b6bff", 1, 300);
-      addRing(e.x, e.y, 90, 0.3);
-      shake = Math.max(shake, 5);
-    } else if (e.type === "riftSpin") { // หมุนตรีศูลรอบตัวก่อนแทงปาดมิติ
-      addRing(e.x, e.y, 130, 0.55);
-      for (let i = 0; i < 12; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 220);
-    } else if (e.type === "riftSlash") { // แทงปาดมิติ: รอยแยกเรียงเป็นแนวยาวตามทิศแทง
+      tears.push({ streak: true, x: e.x, y: e.y, ang: e.ang, len: 200, seed: Math.random() * 1000, t0: performance.now(), life: 380 });
+      for (let i = 0; i < 10; i++) spawnParticles(e.x - ca * 20, e.y - sa * 20, i % 3 ? "#e9ddff" : "#7fe9ff", 1, 320);
+      addRing(e.x, e.y, 100, 0.3);
+      shake = Math.max(shake, 6);
+    } else if (e.type === "riftSpin") { // หมุนตรีศูล: วงเวทมิติหมุนรอบตัว
+      tears.push({ circle: true, x: e.x, y: e.y, len: 120, t0: performance.now(), life: 650 });
+      addRing(e.x, e.y, 140, 0.55);
+      for (let i = 0; i < 14; i++) spawnParticles(e.x, e.y, i % 3 ? "#9b6bff" : "#7fe9ff", 1, 240);
+    } else if (e.type === "riftSlash") { // ปาดมิติ: รอยฉีกยาวต่อเนื่องตามทิศแทง + เสี้ยวคลื่นกระแทก + เศษแสงตลอดแนว
       const ca = Math.cos(e.ang), sa = Math.sin(e.ang);
-      for (let i = 1; i <= 5; i++) {
-        const d = (e.reach * i) / 5, w = e.reach * 0.22 * Math.sin((i / 5) * Math.PI * 0.9 + 0.3);
-        addTear(e.x + ca * d, e.y + sa * d, e.ang + Math.PI / 2 + (Math.random() - 0.5) * 0.3, 90 + w * 2, 0.6);
-        spawnParticles(e.x + ca * d, e.y + sa * d, i % 2 ? "#9b6bff" : "#e9ddff", 5, 240);
+      tears.push({ slash: true, x: e.x, y: e.y, ang: e.ang, reach: e.reach, arc: e.arc, seed: Math.random() * 1000, t0: performance.now(), life: 950 });
+      addTear(e.x + ca * e.reach, e.y + sa * e.reach, e.ang + Math.PI / 2, 130, 0.7); // รอยแยกใหญ่ที่ปลายแนว
+      addTear(e.x + ca * 30, e.y + sa * 30, e.ang + Math.PI / 2, 90, 0.5);
+      for (let i = 1; i <= 14; i++) {
+        const d = (e.reach * i) / 14;
+        spawnParticles(e.x + ca * d, e.y + sa * d, i % 3 === 0 ? "#7fe9ff" : i % 3 === 1 ? "#e9ddff" : "#9b6bff", 3, 300);
       }
-      addRing(e.x + ca * e.reach * 0.5, e.y + sa * e.reach * 0.5, 100, 0.4);
-      shake = Math.max(shake, 10);
-      screenFlash = Math.max(screenFlash || 0, 0.14);
+      addRing(e.x + ca * e.reach * 0.5, e.y + sa * e.reach * 0.5, 120, 0.5);
+      addRing(e.x + ca * e.reach, e.y + sa * e.reach, 90, 0.4);
+      shake = Math.max(shake, 12);
+      screenFlash = Math.max(screenFlash || 0, 0.2);
       sfx.slash();
     } else if (e.type === "timeBreak") { // เวลาที่ถูกเร่ง/ชะลอ/ตัด ถูกฉีกทิ้ง
       addRing(e.x, e.y, 150, 0.5);
@@ -3216,15 +3221,18 @@ function addRing(x, y, r, life) { tears.push({ ring: true, x, y, len: r, t0: per
 const tearRnd = (seed, i) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 // วาดรอยแยกหนึ่งอัน: open 0..1 = เปิดกว้างแค่ไหน (แกนรอยแยกคือแนวตั้งในพิกัดที่หมุนด้วย rot)
+// หน้าตา: รอยฉีกขอบหยัก-แหลมปลาย ข้างในเป็นห้วงอวกาศมืดมีเนบิวลาม่วง-ฟ้ากับดาวกะพริบ ขอบขาวร้อนเรืองแสง มีเศษกระจกมิติแตกกระเด็น
 function drawTearShape(x, y, rot, len, open, seed, alpha) {
   if (open <= 0.01) return;
-  const n = 11, half = len / 2, maxW = len * 0.13 * open;
+  const n = 15, half = len / 2, maxW = len * 0.15 * open;
   const L = [], R = [];
   for (let i = 0; i < n; i++) {
     const u = i / (n - 1), y0 = -half + u * len;
-    const bulge = Math.pow(Math.sin(Math.PI * u), 0.75) * maxW;
-    L.push([-bulge * (0.6 + 0.8 * tearRnd(seed, i)), y0 + (tearRnd(seed, i + 40) - 0.5) * len * 0.05]);
-    R.push([bulge * (0.6 + 0.8 * tearRnd(seed, i + 20)), y0 + (tearRnd(seed, i + 60) - 0.5) * len * 0.05]);
+    const env = Math.pow(Math.sin(Math.PI * u), 0.9) * maxW; // ปลายแหลม กลางกว้าง
+    const zig = i % 2 ? 1 : 0.55; // ขอบหยักสลับ
+    const jitter = (tearRnd(seed, i + 40) - 0.5) * len * 0.03;
+    L.push([-env * (0.55 + 0.7 * tearRnd(seed, i)) * zig, y0 + jitter]);
+    R.push([env * (0.55 + 0.7 * tearRnd(seed, i + 20)) * (1.55 - zig), y0 - jitter]);
   }
   ctx.save();
   ctx.translate(x, y);
@@ -3238,25 +3246,180 @@ function drawTearShape(x, y, rot, len, open, seed, alpha) {
     for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
     ctx.closePath();
   };
-  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, Math.max(8, maxW * 2.2));
-  g.addColorStop(0, "#f2e6ff"); g.addColorStop(0.25, "#7a4dff"); g.addColorStop(0.6, "#1c0745"); g.addColorStop(1, "#05000f");
-  ctx.fillStyle = g;
-  path(); ctx.fill();
-  ctx.lineJoin = "round";
-  ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 22;
-  ctx.lineWidth = 4; ctx.strokeStyle = "rgba(150,100,255,0.45)"; path(); ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.save(); ctx.translate(-2, 0); ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(80,230,255,0.85)"; path(); ctx.stroke(); ctx.restore(); // ขอบเหลื่อมสีฟ้า
-  ctx.save(); ctx.translate(2, 0); ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(255,80,200,0.8)"; path(); ctx.stroke(); ctx.restore(); // ขอบเหลื่อมสีชมพู
-  ctx.lineWidth = 1.2; ctx.strokeStyle = "#fff"; path(); ctx.stroke();
-  // รอยร้าวแตกออกจากปลายทั้งสองข้าง
-  ctx.lineWidth = 1.4; ctx.strokeStyle = "rgba(235,220,255,0.9)";
+  // รัศมีแสงรอบรอยแยก (บวกสี)
+  ctx.globalCompositeOperation = "lighter";
+  const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, Math.max(14, len * 0.5));
+  halo.addColorStop(0, "rgba(160,110,255," + (0.35 * open).toFixed(3) + ")"); halo.addColorStop(1, "rgba(60,20,160,0)");
+  ctx.fillStyle = halo; ctx.fillRect(-len * 0.5, -len * 0.5, len, len);
+  ctx.globalCompositeOperation = "source-over";
+  // ภายใน = ห้วงอวกาศ
+  ctx.save();
+  path(); ctx.clip();
+  ctx.fillStyle = "#04010f"; ctx.fillRect(-len, -len, len * 2, len * 2);
+  const neb = ctx.createRadialGradient(maxW * 0.2, -len * 0.08, 1, 0, 0, Math.max(10, maxW * 2.6));
+  neb.addColorStop(0, "rgba(120,235,255,0.75)"); neb.addColorStop(0.35, "rgba(150,90,255,0.65)"); neb.addColorStop(0.75, "rgba(70,20,150,0.35)"); neb.addColorStop(1, "rgba(5,0,15,0)");
+  ctx.fillStyle = neb; ctx.fillRect(-len, -len, len * 2, len * 2);
+  const tw = performance.now() / 260;
+  ctx.fillStyle = "#fff";
+  for (let k = 0; k < 14; k++) { // ดาวในห้วงมิติ
+    const sx = (tearRnd(seed, 100 + k) - 0.5) * maxW * 1.8, sy = (tearRnd(seed, 130 + k) - 0.5) * len * 0.8;
+    ctx.globalAlpha = alpha * (0.45 + 0.55 * Math.sin(tw + k * 1.7));
+    ctx.fillRect(sx, sy, 1.6, 1.6);
+  }
+  ctx.globalAlpha = alpha;
+  const core = ctx.createLinearGradient(-maxW * 0.5, 0, maxW * 0.5, 0); // แกนสว่างตรงกลางรอย
+  core.addColorStop(0, "rgba(255,255,255,0)"); core.addColorStop(0.5, "rgba(235,225,255," + (0.55 * open).toFixed(3) + ")"); core.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = core; ctx.fillRect(-maxW * 0.5, -half, maxW, len);
+  ctx.restore();
+  // ขอบเรืองแสง
+  ctx.lineJoin = "miter"; ctx.miterLimit = 3;
+  ctx.globalCompositeOperation = "lighter";
+  ctx.shadowColor = "#8a5cff"; ctx.shadowBlur = 26;
+  ctx.lineWidth = 6; ctx.strokeStyle = "rgba(140,90,255,0.5)"; path(); ctx.stroke();
+  ctx.shadowBlur = 12; ctx.shadowColor = "#6fe8ff";
+  ctx.lineWidth = 2.2; ctx.strokeStyle = "rgba(120,230,255,0.75)"; path(); ctx.stroke();
+  ctx.globalCompositeOperation = "source-over"; ctx.shadowBlur = 0;
+  ctx.lineWidth = 1.3; ctx.strokeStyle = "#fff"; path(); ctx.stroke();
+  // รอยร้าวแตกจากปลาย + เศษกระจกมิติกระเด็น
+  ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(240,230,255,0.85)";
   for (const dir of [-1, 1]) {
     ctx.beginPath(); ctx.moveTo(0, dir * half);
     let cx = 0, cy = dir * half;
-    for (let k = 1; k <= 3; k++) { cx += (tearRnd(seed, 80 + k * dir) - 0.5) * len * 0.16; cy += dir * len * 0.07 * open; ctx.lineTo(cx, cy); }
+    for (let k = 1; k <= 4; k++) { cx += (tearRnd(seed, 80 + k * dir) - 0.5) * len * 0.15; cy += dir * len * 0.06 * open; ctx.lineTo(cx, cy); }
     ctx.stroke();
   }
+  ctx.fillStyle = "rgba(225,205,255,0.9)";
+  for (let k = 0; k < 6; k++) {
+    const side = k % 2 ? 1 : -1, sy = (tearRnd(seed, 160 + k) - 0.5) * len * 0.7;
+    const sx = side * (maxW * 0.9 + (1 - open + 0.2) * len * 0.12 * (0.5 + tearRnd(seed, 190 + k)));
+    ctx.beginPath(); ctx.moveTo(sx, sy - 3); ctx.lineTo(sx + side * 7, sy); ctx.lineTo(sx, sy + 3); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// รอยปาดมิติแนวยาว (สกิลหมุนตรีศูลปาดมิติ): รอยฉีกยาวต่อเนื่องจากตัวถึงปลายระยะ เปิดพุ่งออกไปก่อนแล้วค่อยหุบ มีคลื่นกระแทกรูปพระจันทร์เสี้ยว
+function drawRiftSlash(t, k) {
+  const N = 26, ca = Math.cos(t.ang), sa = Math.sin(t.ang), nx = -sa, ny = ca;
+  const grow = Math.min(1, k / 0.14); // ปลายรอยพุ่งออกไป
+  const open = k < 0.2 ? k / 0.2 : 1 - Math.pow((k - 0.2) / 0.8, 1.5);
+  if (open <= 0.01) return;
+  const maxW = 30 * open, alpha = Math.min(1, 1.5 * (1 - k * k));
+  const C = [], Lp = [], Rp = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N; if (u > grow) break;
+    const d = u * t.reach;
+    const off = (tearRnd(t.seed, i) - 0.5) * 16 * Math.sin(Math.PI * u) + Math.sin(u * 9 + t.seed) * 5; // เส้นกลางสั่นเป็นฟ้าผ่า
+    const cx = t.x + ca * d + nx * off, cy = t.y + sa * d + ny * off;
+    const env = Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.96 + 0.02)), 0.55) * maxW * (u < 0.1 ? u / 0.1 : 1);
+    const zl = 0.5 + 0.9 * tearRnd(t.seed, i + 50), zr = 0.5 + 0.9 * tearRnd(t.seed, i + 90);
+    C.push([cx, cy]); Lp.push([cx + nx * env * zl, cy + ny * env * zl]); Rp.push([cx - nx * env * zr, cy - ny * env * zr]);
+  }
+  if (C.length < 2) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(C[0][0], C[0][1]);
+    for (const q of Lp) ctx.lineTo(q[0], q[1]);
+    ctx.lineTo(C[C.length - 1][0], C[C.length - 1][1]);
+    for (let i = Rp.length - 1; i >= 0; i--) ctx.lineTo(Rp[i][0], Rp[i][1]);
+    ctx.closePath();
+  };
+  // คลื่นกระแทกเสี้ยวพระจันทร์ + รัศมีแสงตลอดแนว
+  ctx.globalCompositeOperation = "lighter";
+  const halfArc = (t.arc * Math.PI) / 360;
+  ctx.lineCap = "round";
+  for (let j = 0; j < 3; j++) {
+    const rr = t.reach * (0.35 + 0.65 * Math.min(1, k * 2.2)) - j * 14;
+    if (rr <= 0) continue;
+    ctx.globalAlpha = alpha * (0.5 - j * 0.14) * (1 - k);
+    ctx.strokeStyle = j ? "#8a5cff" : "#eafcff"; ctx.lineWidth = 5 - j * 1.4; ctx.shadowColor = "#8a5cff"; ctx.shadowBlur = 18;
+    ctx.beginPath(); ctx.arc(t.x, t.y, rr, t.ang - halfArc, t.ang + halfArc); ctx.stroke();
+  }
+  ctx.shadowBlur = 0; ctx.globalAlpha = alpha;
+  const beam = ctx.createLinearGradient(t.x, t.y, t.x + ca * t.reach, t.y + sa * t.reach);
+  beam.addColorStop(0, "rgba(255,255,255,0.0)"); beam.addColorStop(0.2, "rgba(170,120,255,0.45)"); beam.addColorStop(1, "rgba(100,230,255,0)");
+  ctx.strokeStyle = beam; ctx.lineWidth = maxW * 2.6; ctx.beginPath(); ctx.moveTo(C[0][0], C[0][1]); ctx.lineTo(C[C.length - 1][0], C[C.length - 1][1]); ctx.stroke();
+  ctx.globalCompositeOperation = "source-over";
+  // ภายใน = ห้วงอวกาศ มีเนบิวลาไหลตามแนวรอย
+  ctx.save();
+  path(); ctx.clip();
+  ctx.fillStyle = "#04010f"; ctx.fillRect(t.x - t.reach, t.y - t.reach, t.reach * 2 + 60, t.reach * 2 + 60);
+  const tx = t.x + ca * t.reach * 0.5, ty = t.y + sa * t.reach * 0.5;
+  const g = ctx.createLinearGradient(tx - nx * maxW, ty - ny * maxW, tx + nx * maxW, ty + ny * maxW);
+  g.addColorStop(0, "rgba(90,40,200,0.9)"); g.addColorStop(0.5, "rgba(130,235,255,0.95)"); g.addColorStop(1, "rgba(150,70,255,0.9)");
+  ctx.globalAlpha = alpha * 0.85; ctx.fillStyle = g; ctx.fillRect(t.x - t.reach, t.y - t.reach, t.reach * 2 + 60, t.reach * 2 + 60);
+  ctx.globalAlpha = alpha; ctx.fillStyle = "#fff";
+  const tw = performance.now() / 200;
+  for (let q = 0; q < 34; q++) {
+    const u = tearRnd(t.seed, 200 + q) * grow, v = (tearRnd(t.seed, 240 + q) - 0.5) * maxW * 1.6;
+    ctx.globalAlpha = alpha * (0.4 + 0.6 * Math.sin(tw + q));
+    ctx.fillRect(t.x + ca * u * t.reach + nx * v, t.y + sa * u * t.reach + ny * v, 2, 2);
+  }
+  ctx.restore();
+  // เส้นแกนขาวร้อน + ขอบเรืองแสงสองชั้น
+  ctx.globalAlpha = alpha;
+  ctx.lineJoin = "miter"; ctx.miterLimit = 3;
+  ctx.globalCompositeOperation = "lighter";
+  ctx.shadowColor = "#8a5cff"; ctx.shadowBlur = 30; ctx.lineWidth = 8; ctx.strokeStyle = "rgba(140,90,255,0.55)"; path(); ctx.stroke();
+  ctx.shadowColor = "#6fe8ff"; ctx.shadowBlur = 14; ctx.lineWidth = 2.6; ctx.strokeStyle = "rgba(130,235,255,0.85)"; path(); ctx.stroke();
+  ctx.globalCompositeOperation = "source-over"; ctx.shadowBlur = 0;
+  ctx.lineWidth = 1.4; ctx.strokeStyle = "#fff"; path(); ctx.stroke();
+  ctx.lineWidth = 2.4 * open + 0.6; ctx.strokeStyle = "rgba(255,255,255,0.95)"; // เส้นกลางสว่างจ้า
+  ctx.beginPath(); ctx.moveTo(C[0][0], C[0][1]); for (const q of C) ctx.lineTo(q[0], q[1]); ctx.stroke();
+  // รอยร้าวแตกแขนงออกด้านข้าง
+  ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(240,230,255,0.8)";
+  for (let q = 0; q < 7; q++) {
+    const idx = 2 + Math.floor(tearRnd(t.seed, 300 + q) * (C.length - 3)); if (!C[idx]) continue;
+    const side = q % 2 ? 1 : -1, ln = (22 + 34 * tearRnd(t.seed, 330 + q)) * open;
+    const a = t.ang + side * (0.9 + tearRnd(t.seed, 360 + q) * 0.5);
+    ctx.beginPath(); ctx.moveTo(C[idx][0], C[idx][1]);
+    ctx.lineTo(C[idx][0] + Math.cos(a) * ln * 0.55, C[idx][1] + Math.sin(a) * ln * 0.55);
+    ctx.lineTo(C[idx][0] + Math.cos(a + side * 0.4) * ln, C[idx][1] + Math.sin(a + side * 0.4) * ln); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// วงเวทมิติหมุน (ตอนหมุนตรีศูล): วงซ้อนสองชั้น มีขีด/สามเหลี่ยมรูนหมุนสวนทางกัน
+function drawRiftCircle(t, k) {
+  const env = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8;
+  const R = t.len * (0.8 + 0.2 * Math.min(1, k * 4)), now = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(t.x, t.y);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.85 * env;
+  ctx.shadowColor = "#8a5cff"; ctx.shadowBlur = 16;
+  ctx.strokeStyle = "#b9a0ff"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "#7fe9ff"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.72, 0, Math.PI * 2); ctx.stroke();
+  ctx.save(); ctx.rotate(now * 2.2);
+  ctx.strokeStyle = "#eafcff"; ctx.lineWidth = 2;
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, l = i % 3 === 0 ? 12 : 6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R, Math.sin(a) * R); ctx.lineTo(Math.cos(a) * (R - l), Math.sin(a) * (R - l)); ctx.stroke(); }
+  ctx.restore();
+  ctx.save(); ctx.rotate(-now * 3.1);
+  ctx.fillStyle = "#c9b3ff";
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, r0 = R * 0.72; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (r0 + 9), Math.sin(a) * (r0 + 9)); ctx.lineTo(Math.cos(a + 0.12) * (r0 - 2), Math.sin(a + 0.12) * (r0 - 2)); ctx.lineTo(Math.cos(a - 0.12) * (r0 - 2), Math.sin(a - 0.12) * (r0 - 2)); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  ctx.restore();
+}
+
+// เส้นพุ่ง (ตอนพุ่งแทง): เส้นแสงยาวตามหลังตัว + แฟลชที่จุดเริ่ม
+function drawRiftStreak(t, k) {
+  const ca = Math.cos(t.ang), sa = Math.sin(t.ang), a = 1 - k;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  for (let i = -3; i <= 3; i++) {
+    const off = i * 7, ln = t.len * (0.55 + 0.45 * tearRnd(t.seed, i + 5)) * (0.6 + 0.4 * k);
+    const x0 = t.x - sa * off - ca * 10, y0 = t.y + ca * off - sa * 10;
+    const g = ctx.createLinearGradient(x0, y0, x0 - ca * ln, y0 - sa * ln);
+    g.addColorStop(0, "rgba(235,250,255," + (0.8 * a).toFixed(3) + ")"); g.addColorStop(1, "rgba(130,90,255,0)");
+    ctx.strokeStyle = g; ctx.lineWidth = i === 0 ? 3.5 : 1.8;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 - ca * ln, y0 - sa * ln); ctx.stroke();
+  }
+  const fl = ctx.createRadialGradient(t.x, t.y, 1, t.x, t.y, 60 * (1 - k * 0.5));
+  fl.addColorStop(0, "rgba(255,255,255," + (0.8 * a).toFixed(3) + ")"); fl.addColorStop(1, "rgba(120,80,255,0)");
+  ctx.fillStyle = fl; ctx.fillRect(t.x - 70, t.y - 70, 140, 140);
   ctx.restore();
 }
 
@@ -3265,6 +3428,9 @@ function drawTears() {
   for (let i = tears.length - 1; i >= 0; i--) {
     const t = tears[i], k = (now - t.t0) / t.life;
     if (k >= 1) { tears.splice(i, 1); continue; }
+    if (t.slash) { drawRiftSlash(t, k); continue; }
+    if (t.circle) { drawRiftCircle(t, k); continue; }
+    if (t.streak) { drawRiftStreak(t, k); continue; }
     if (t.ring) { // คลื่นกระแทกวงกลม
       ctx.save();
       ctx.globalAlpha = 0.7 * (1 - k);
@@ -3305,14 +3471,29 @@ function drawTrident(f) {
     ctx.translate(rp.cx, rp.cy);
     ctx.rotate(rp.ang);
     ctx.translate(-(rp.tail + rp.len / 2), 0); // จุดกึ่งกลางตรีศูลอยู่ที่ (cx, cy)
-    if (rp.phase === "spin") { // รอยหมุนเป็นวงรอบจุดกึ่งกลาง
+    if (rp.phase === "spin") { // รอยหมุน: หางแสงโค้งไล่จางตามหลังปลายหัว/ปลายหางตรีศูล + วงจาง
       ctx.save(); ctx.translate(rp.tail + rp.len / 2, 0); ctx.rotate(-rp.ang);
-      ctx.strokeStyle = "rgba(190,150,255,0.35)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, rp.len / 2, 0, Math.PI * 2); ctx.stroke();
+      const dr = rp.dir || 1, Rr = rp.len / 2;
+      ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+      for (let j = 0; j < 14; j++) {
+        const a1 = rp.ang - dr * j * 0.13, a2 = rp.ang - dr * (j + 1) * 0.13, al = 0.65 * (1 - j / 14);
+        for (const off of [0, Math.PI]) {
+          ctx.strokeStyle = (j < 3 ? "rgba(235,250,255," : "rgba(150,100,255,") + al.toFixed(3) + ")";
+          ctx.lineWidth = 7 * (1 - j / 16); ctx.shadowColor = "#8a5cff"; ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.arc(0, 0, Rr * (off ? 0.55 : 0.92), a1 + off, a2 + off, dr > 0); ctx.stroke();
+        }
+      }
+      ctx.globalCompositeOperation = "source-over"; ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(190,150,255,0.25)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, Rr, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
-    if (rp.phase === "thrust") { // เส้นความเร็วตามหลังตอนแทง
-      ctx.strokeStyle = "rgba(233,221,255,0.55)"; ctx.lineWidth = 3;
-      for (const yy of [-10, 0, 10]) { ctx.beginPath(); ctx.moveTo(rp.tail - 10 - 70, yy); ctx.lineTo(rp.tail - 10, yy); ctx.stroke(); }
+    if (rp.phase === "thrust") { // เส้นความเร็ว + ลำแสงรอยฉีกที่ปลายหัวตอนแทง
+      ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+      for (const yy of [-14, -7, 0, 7, 14]) { const g = ctx.createLinearGradient(rp.tail - 150, 0, rp.tail - 10, 0); g.addColorStop(0, "rgba(130,90,255,0)"); g.addColorStop(1, "rgba(235,250,255,0.75)"); ctx.strokeStyle = g; ctx.lineWidth = yy ? 1.6 : 3.4; ctx.beginPath(); ctx.moveTo(rp.tail - 150, yy); ctx.lineTo(rp.tail - 10, yy); ctx.stroke(); }
+      const hg = ctx.createRadialGradient(rp.tail + rp.len, 0, 2, rp.tail + rp.len, 0, 46);
+      hg.addColorStop(0, "rgba(255,255,255,0.95)"); hg.addColorStop(0.4, "rgba(140,230,255,0.5)"); hg.addColorStop(1, "rgba(120,80,255,0)");
+      ctx.fillStyle = hg; ctx.fillRect(rp.tail + rp.len - 50, -50, 100, 100);
+      ctx.globalCompositeOperation = "source-over";
     }
   } else {
     ctx.translate(f.x, f.y);
