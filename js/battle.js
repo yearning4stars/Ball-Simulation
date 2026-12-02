@@ -2903,7 +2903,7 @@ class Battle {
   }
 
   _riftDashRun(f, enemy, sk, c, dt) {
-    if (!c.rd) c.rd = { n: 0, mode: "wait", t: 0, wait: sk.openT || 0.22, opened: false, struckLast: false, log: [] };
+    if (!c.rd) c.rd = { sp: Math.hypot(f.vx, f.vy) || f.def.speed, n: 0, mode: "wait", t: 0, wait: sk.openT || 0.22, opened: false, struckLast: false, log: [] };
     const R = c.rd, max = sk.dashes || 3;
     if (!R.opened) { R.opened = true; this.events.push({ type: "riftOpen", x: f.x, y: f.y, ang: Math.atan2(enemy.y - f.y, enemy.x - f.x), color: f.def.color }); } // ปาดมิติเปิดทาง
     f.weaponAng = Math.atan2(enemy.y - f.y, enemy.x - f.x);
@@ -2917,7 +2917,7 @@ class Battle {
       R.t += dt;
       const k = Math.min(1, R.t / R.dur), e = k * k * (3 - 2 * k);
       const x = R.x0 + (R.x1 - R.x0) * e, y = R.y0 + (R.y1 - R.y0) * e;
-      f.x = x; f.y = y; f.vx = 0; f.vy = 0;
+      f.x = x; f.y = y; // ไม่แตะความเร็ว: ถ้าท่าโดนตัดกลางทางตัวก็ยังเคลื่อนที่ต่อ (เคยตั้ง 0 แล้วยืนนิ่งหลังวาร์ป)
       f.phaseT = Math.max(f.phaseT || 0, 0.08);
       if (R.t % 0.04 < dt) this.events.push({ type: "riftAfter", x, y, color: f.def.color });
       if (k >= 1) this._riftDashLand(f, enemy, sk, R);
@@ -2972,6 +2972,13 @@ class Battle {
   _riftDashLand(f, enemy, sk, R) {
     R.mode = "wait"; R.n++; R.wait = sk.gap || 0.16; R.warp = false;
     R.struckLast = false;
+    { // คืนความเร็ว: ลูกบอลเคลื่อนที่ด้วยความเร็วค้าง ถ้าไม่คืนจะยืนนิ่งหลังวาร์ป
+      let dx = enemy.x - f.x, dy = enemy.y - f.y;
+      if (R.kind === "retreat") { dx = -dx; dy = -dy; }
+      else if (R.kind === "dodge") { dx = R.x1 - R.x0; dy = R.y1 - R.y0; }
+      const l = Math.hypot(dx, dy) || 1;
+      f.vx = (dx / l) * R.sp; f.vy = (dy / l) * R.sp;
+    }
     if (R.kind === "warp" || R.kind === "approach") { // ประชิดแล้วฟัน/แทงทันที
       const dx = enemy.x - f.x, dy = enemy.y - f.y, d = Math.hypot(dx, dy) || 1;
       f.weaponAng = Math.atan2(dy, dx);
