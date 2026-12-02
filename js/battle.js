@@ -310,6 +310,7 @@ class Battle {
       }
       f.facing = enemy.x >= f.x ? 1 : -1;
       f.hitFlash = Math.max(0, f.hitFlash - dt);
+      if (f.phaseT > 0) f.phaseT = Math.max(0, f.phaseT - dt);
       // เวลาที่ตัวนี้ "รู้สึก": ถูกชะลอ (ts) และ/หรือเร่งเอง (rate)
       // cdt = นาฬิกาของสกิลที่กำลังร่าย (ไม่คูณ rate เพราะ duration ของเร่งเวลาเป็นวินาทีจริง)
       const ts = this._timeScale(f.x, f.y, f);
@@ -594,6 +595,8 @@ class Battle {
         this._yaminRun(f, enemy, sk, c);
       } else if (sk.type === "riftslash") {
         this._riftSlashRun(f, enemy, sk, c, dt);
+      } else if (sk.type === "riftdash") {
+        this._riftDashRun(f, enemy, sk, c, dt);
       } else if (sk.type === "summon") {
         if (!c.fired && c.t >= (sk.fireDelay || 0)) {
           c.fired = true;
@@ -679,6 +682,13 @@ class Battle {
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
       if (s2.type === "yamin" && (!this._foes(f).length || this.spirits.some((sp) => sp.owner === f))) continue; // ไม่มีศัตรูให้ผนึก / Yamin ยังอยู่
       if (s2.type === "riftslash" && (f.tridentAway > 0 || f.disarmed || !f.weapon)) continue; // ตรีศูลไม่อยู่ในมือ = หมุน/แทงไม่ได้
+      if (s2.type === "riftdash") { // ปาดมิติวาร์ป/แดช: ใช้เมื่อมีเหตุผล = มีของพุ่งมาให้หลบ / ศัตรูอยู่ไกลให้วาร์ปเข้าหา / เลือดน้อยแล้วศัตรูอยู่ใกล้ให้ถอย
+        if (f.tridentAway > 0 || f.disarmed || !f.weapon) continue;
+        const near = this._target(f);
+        const dd = near ? Math.hypot(near.x - f.x, near.y - f.y) : 0;
+        const lowHp = f.hp < f.maxHp * 0.4;
+        if (!(this._incomingThreat(f, s2) || dd > (s2.useFar || 190) || (lowHp && dd < 220))) continue;
+      }
       if (s2.type === "summon" && !this._summonChoices(f, s2).length) continue; // ไม่มีเพื่อนให้เรียก (ต้องสู้กับคนนั้นอยู่)
       if (s2.requires === "ego" && !f.ego) continue; // ท่าของ E.G.O. ใช้ได้หลังปรากฏเท่านั้น
       if (s2.energyCost && f.energy < s2.energyCost) continue; // พลังงานไม่พอ
@@ -2859,6 +2869,127 @@ class Battle {
     this.events.push({ type: "timeBreak", x: t.x, y: t.y });
   }
 
+  // ---------- ปาดมิติวาร์ป/แดช 3 รอบ (FuNx Prime) ----------
+  // ปาดมิติออกแล้วเข้าไปในรอยแยก: แดชได้สูงสุด dashes รอบ แต่ละรอบเลือกตามสถานการณ์
+  //   dodge = มีกระสุน/คลื่น/การพุ่งของศัตรูกำลังมาถึง -> แดชหลบไปด้านข้าง
+  //   retreat = ศัตรูอยู่ใกล้และเลือดน้อย (หรือเพิ่งโจมตีไปแล้ว) -> แดชถอยสร้างระยะห่าง
+  //   warp = ปาดมิติแล้ววาร์ปไปประชิดด้านหลังศัตรู ฟันทันที (รอบแรกที่ไม่มีอะไรต้องหลบ)
+  //   approach = ศัตรูไกล -> แดชเข้าหาแล้วแทงตอนถึง
+  // ระหว่างแดช/วาร์ปเข้าเฟส (phaseT) ไม่โดนดาเมจ
+  _incomingThreat(f, sk) {
+    const horizon = (sk && sk.threatRange) || 300;
+    let best = null, bt = Infinity;
+    const consider = (px, py, vx, vy, rr) => { // ของที่กำลังพุ่งมาหา f: หาเวลาเข้าใกล้สุด + ระยะที่พลาด
+      const sp = Math.hypot(vx, vy); if (sp < 40) return;
+      const ux = vx / sp, uy = vy / sp, rx = f.x - px, ry = f.y - py;
+      const along = rx * ux + ry * uy; if (along < 0 || along > horizon) return;
+      const miss = Math.abs(rx * uy - ry * ux);
+      if (miss > f.r + rr + 22) return;
+      const tt = along / sp;
+      if (tt < bt) { bt = tt; best = { ux, uy, side: Math.sign(rx * uy - ry * ux) || 1, t: tt }; }
+    };
+    for (const p of this.projectiles) {
+      if (p.owner.team === f.team || p.dead || p.hoop) continue;
+      consider(p.x, p.y, (p.dx || 0) * (p.speed || 0), (p.dy || 0) * (p.speed || 0), p.r || 10);
+    }
+    for (const g of this._foes(f)) { // ศัตรูกำลังพุ่งเข้าหา
+      if (g.dashTimer > 0 && g !== this.eraser) consider(g.x, g.y, g.vx, g.vy, g.r);
+    }
+    return best;
+  }
+
+  _clampArena(f, x, y) {
+    return [Math.max(f.r + 4, Math.min(this.w - f.r - 4, x)), Math.max(f.r + 4, Math.min(this.h - f.r - 4, y))];
+  }
+
+  _riftDashRun(f, enemy, sk, c, dt) {
+    if (!c.rd) c.rd = { n: 0, mode: "wait", t: 0, wait: sk.openT || 0.22, opened: false, struckLast: false, log: [] };
+    const R = c.rd, max = sk.dashes || 3;
+    if (!R.opened) { R.opened = true; this.events.push({ type: "riftOpen", x: f.x, y: f.y, ang: Math.atan2(enemy.y - f.y, enemy.x - f.x), color: f.def.color }); } // ปาดมิติเปิดทาง
+    f.weaponAng = Math.atan2(enemy.y - f.y, enemy.x - f.x);
+    if (R.mode === "wait") {
+      R.wait -= dt;
+      if (R.wait > 0) return;
+      if (R.n >= max || enemy.hp <= 0) { c.t = sk.duration; return; }
+      this._riftDashPlan(f, enemy, sk, R);
+    }
+    if (R.mode === "dash") {
+      R.t += dt;
+      const k = Math.min(1, R.t / R.dur), e = k * k * (3 - 2 * k);
+      const x = R.x0 + (R.x1 - R.x0) * e, y = R.y0 + (R.y1 - R.y0) * e;
+      f.x = x; f.y = y; f.vx = 0; f.vy = 0;
+      f.phaseT = Math.max(f.phaseT || 0, 0.08);
+      if (R.t % 0.04 < dt) this.events.push({ type: "riftAfter", x, y, color: f.def.color });
+      if (k >= 1) this._riftDashLand(f, enemy, sk, R);
+    }
+  }
+
+  _riftDashPlan(f, enemy, sk, R) {
+    const dx = enemy.x - f.x, dy = enemy.y - f.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const th = this._incomingThreat(f, sk);
+    const lowHp = f.hp < f.maxHp * 0.4;
+    let kind;
+    if (th) kind = "dodge";
+    else if (R.n === 0 || (!R.struckLast && d <= (sk.farRange || 200))) kind = d > 90 || R.n === 0 ? "warp" : "approach";
+    else if (d <= (sk.closeRange || 150) && (lowHp || R.struckLast)) kind = "retreat";
+    else if (d > (sk.farRange || 200)) kind = "approach";
+    else kind = "warp";
+    R.kind = kind; R.t = 0; R.struck = false;
+    R.x0 = f.x; R.y0 = f.y;
+    let tx = f.x, ty = f.y;
+    if (kind === "dodge") { // หลบไปด้านข้างของทิศที่ของพุ่งมา (ด้านที่มีที่ว่างมากกว่า)
+      const nx = -th.uy, ny = th.ux, dist = sk.dodgeDist || 190;
+      const a = this._clampArena(f, f.x + nx * dist * th.side, f.y + ny * dist * th.side);
+      const b = this._clampArena(f, f.x - nx * dist * th.side, f.y - ny * dist * th.side);
+      const da = Math.hypot(a[0] - f.x, a[1] - f.y), db = Math.hypot(b[0] - f.x, b[1] - f.y);
+      [tx, ty] = da >= db * 0.8 ? a : b;
+      R.dur = sk.dashT || 0.14;
+    } else if (kind === "retreat") { // ถอยไปไกลจากศัตรู (ถ้าติดมุมให้ไถลไปด้านข้าง)
+      const dist = sk.retreatDist || 260;
+      let a = this._clampArena(f, f.x - ux * dist, f.y - uy * dist);
+      if (Math.hypot(a[0] - f.x, a[1] - f.y) < dist * 0.5) a = this._clampArena(f, f.x - uy * dist, f.y + ux * dist);
+      if (Math.hypot(a[0] - f.x, a[1] - f.y) < dist * 0.5) a = this._clampArena(f, f.x + uy * dist, f.y - ux * dist);
+      [tx, ty] = a;
+      R.dur = sk.dashT || 0.14;
+    } else if (kind === "approach") { // แดชเข้าหาจนประชิด
+      const stop = f.r + enemy.r + 22, go = Math.max(0, Math.min(d - stop, sk.approachDist || 300));
+      [tx, ty] = this._clampArena(f, f.x + ux * go, f.y + uy * go);
+      R.dur = sk.dashT || 0.14;
+    } else { // warp: ปาดมิติ -> โผล่ด้านหลังศัตรู
+      const off = f.r + enemy.r + 26;
+      [tx, ty] = this._clampArena(f, enemy.x + ux * off, enemy.y + uy * off);
+      if (Math.hypot(tx - enemy.x, ty - enemy.y) < off * 0.7) [tx, ty] = this._clampArena(f, enemy.x - uy * off, enemy.y + ux * off); // ติดกำแพง: โผล่ด้านข้างแทน
+      R.dur = 0.06;
+      R.warp = true;
+      this.events.push({ type: "riftWarp", x1: f.x, y1: f.y, x2: tx, y2: ty, color: f.def.color });
+    }
+    R.x1 = tx; R.y1 = ty;
+    R.mode = "dash";
+    f.phaseT = Math.max(f.phaseT || 0, R.dur + 0.1);
+    this.events.push({ type: "riftDash", x1: f.x, y1: f.y, x2: tx, y2: ty, kind, color: f.def.color, n: R.n + 1 });
+  }
+
+  _riftDashLand(f, enemy, sk, R) {
+    R.mode = "wait"; R.n++; R.wait = sk.gap || 0.16; R.warp = false;
+    R.struckLast = false;
+    if (R.kind === "warp" || R.kind === "approach") { // ประชิดแล้วฟัน/แทงทันที
+      const dx = enemy.x - f.x, dy = enemy.y - f.y, d = Math.hypot(dx, dy) || 1;
+      f.weaponAng = Math.atan2(dy, dx);
+      const reach = f.r + enemy.r + (sk.strikeReach || 70);
+      if (d <= reach && enemy.hp > 0 && enemy !== this.eraser) {
+        const dmg = R.kind === "warp" ? sk.warpDamage || 14 : sk.dashDamage || 9;
+        this._damage(enemy, this._out(f, dmg), enemy.x - (dx / d) * enemy.r, enemy.y - (dy / d) * enemy.r, true);
+        this._breakTime(enemy, f);
+        this._knock(enemy, dx, dy, sk.knockback || 200);
+        f.combatT = 0;
+        R.struckLast = true;
+        this.events.push({ type: "slash", x: enemy.x, y: enemy.y, ang: Math.atan2(dy, dx) });
+        this.events.push({ type: "riftSlash", x: f.x, y: f.y, ang: Math.atan2(dy, dx), reach: Math.min(160, d + enemy.r + 50), arc: 70, color: f.def.color });
+        if (enemy.hp <= 0) this._noteKill(f);
+      }
+    }
+  }
+
   // ---------- หมุนตรีศูลแล้วแทงปาดมิติ (FuNx Prime ระยะใกล้) ----------
   // 1) spin: ถือตรีศูลไว้ตรงหน้าแล้วหมุน "รอบจุดกึ่งกลางของตรีศูล" เร็วมาก (ฟันคนที่โดนใบหมุน) พร้อมก้าวเข้าหาศัตรู
   // 2) wind: ง้างตรีศูลกลับไปด้านหลังตัว ปลายชี้ไปทางศัตรู   3) thrust: พุ่งแทงไปข้างหน้าเต็มแรง (ตัวพุ่งตามนิดหน่อย)
@@ -3610,6 +3741,11 @@ class Battle {
     // โล่ของ FuNx (Prime): ตรีศูล/หอกวาร์ปยังอยู่นอกมือ = iframe ไม่โดนอะไรเลย
     if (f.tridentAway > 0 && f.def.tridentShield) {
       if (!noEvent) this.events.push({ type: "shieldBlock", x: f.x, y: f.y });
+      return;
+    }
+    // แดชมิติ (riftdash): ช่วงเฟส/วาร์ปไม่โดนอะไรเลย
+    if (f.phaseT > 0) {
+      if (!noEvent) this.events.push({ type: "phaseDodge", x: f.x, y: f.y });
       return;
     }
     // Gentleman's Duel: ระหว่างดวล ดาเมจระยะใกล้ (แทง/ฟัน/พุ่งชน) ที่โดน Florentino ลดลง 50%

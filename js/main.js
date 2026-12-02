@@ -1826,6 +1826,32 @@ function handleEvents(events) {
       shake = Math.max(shake, 12);
       screenFlash = Math.max(screenFlash || 0, 0.2);
       sfx.slash();
+    } else if (e.type === "riftOpen") { // ปาดมิติเปิดทางก่อนแดช: รอยฉีกสั้นตรงหน้า + วงแหวน
+      tears.push({ slash: true, x: e.x, y: e.y, ang: e.ang, reach: 120, arc: 40, seed: Math.random() * 1000, t0: performance.now(), life: 600 });
+      addRing(e.x, e.y, 100, 0.4);
+      for (let i = 0; i < 8; i++) spawnParticles(e.x, e.y, i % 2 ? "#7fe9ff" : "#e9ddff", 1, 220);
+      sfx.dash();
+    } else if (e.type === "riftWarp") { // วาร์ป: ปาดรอยฉีกตามแนวทางที่ผ่าน + รอยแยกที่จุดออกและจุดเข้า
+      const dx = e.x2 - e.x1, dy = e.y2 - e.y1, dist = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
+      tears.push({ slash: true, x: e.x1, y: e.y1, ang, reach: dist, arc: 0, seed: Math.random() * 1000, t0: performance.now(), life: 700 });
+      addTear(e.x1, e.y1, Math.random() * Math.PI, 120, 0.55);
+      addTear(e.x2, e.y2, Math.random() * Math.PI, 140, 0.65);
+      addRing(e.x1, e.y1, 80, 0.35); addRing(e.x2, e.y2, 110, 0.45);
+      for (let i = 0; i < 12; i++) { spawnParticles(e.x1, e.y1, i % 2 ? "#9b6bff" : "#e9ddff", 1, 260); spawnParticles(e.x2, e.y2, i % 2 ? "#7fe9ff" : "#e9ddff", 1, 320); }
+      shake = Math.max(shake, 6);
+      screenFlash = Math.max(screenFlash || 0, 0.1);
+    } else if (e.type === "riftDash") { // แดชแต่ละรอบ: เส้นพุ่ง + ป้ายบอกเหตุผล (หลบ/ถอย/พุ่งเข้าหา/วาร์ป) + นับรอบ
+      const dx = e.x2 - e.x1, dy = e.y2 - e.y1, ang = Math.atan2(dy, dx), dist = Math.hypot(dx, dy);
+      tears.push({ streak: true, x: e.x2, y: e.y2, ang, len: Math.max(120, dist), seed: Math.random() * 1000, t0: performance.now(), life: 320 });
+      const label = { dodge: "หลบ!", retreat: "ถอย!", approach: "พุ่งเข้า!", warp: "วาร์ป!" }[e.kind] || "";
+      floaters.push({ x: e.x1, y: e.y1 - 56, text: label + " " + e.n + "/3", life: 0.7, color: e.kind === "warp" ? "#d9c7ff" : e.kind === "dodge" ? "#7fe9ff" : e.kind === "retreat" ? "#aaffe3" : "#ffd9a8", size: 24 });
+      sfx.dash();
+    } else if (e.type === "riftAfter") { // ภาพติดตาระหว่างแดช
+      spawnParticles(e.x, e.y, "#b99cff", 2, 40);
+      addRing(e.x, e.y, 36, 0.22);
+    } else if (e.type === "phaseDodge") { // ไม่โดนดาเมจตอนอยู่ในเฟสมิติ
+      floaters.push({ x: e.x, y: e.y - 50, text: "ทะลุมิติ", life: 0.6, color: "#7fe9ff", size: 20 });
+      spawnParticles(e.x, e.y, "#7fe9ff", 6, 200);
     } else if (e.type === "timeBreak") { // เวลาที่ถูกเร่ง/ชะลอ/ตัด ถูกฉีกทิ้ง
       addRing(e.x, e.y, 150, 0.5);
       for (let i = 0; i < 14; i++) spawnParticles(e.x, e.y, i % 2 ? "#e9ddff" : "#9b6bff", 1, 260);
@@ -5143,7 +5169,7 @@ function panelSide(i) {
 // ไอคอนสกิล: ใส่ icon: "🔥" ในสกิลใน characters.js เพื่อกำหนดเอง ไม่ใส่ = เลือกตามชนิดสกิล
 const SKILL_ICONS = {
   projectile: "🎯", dash: "💨", shockwave: "🌊", timeerase: "⏳", rewind: "⏪",
-  timeaccel: "⚡", timeslow: "🐌", ballkick: "⚽", squeeze: "🐹", yamin: "👻", riftslash: "🌀",
+  timeaccel: "⚡", timeslow: "🐌", ballkick: "⚽", squeeze: "🐹", yamin: "👻", riftslash: "🌀", riftdash: "🌌",
 };
 function skillIcon(sk) {
   if (sk.icon) return sk.icon;
