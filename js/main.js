@@ -1802,6 +1802,11 @@ function handleEvents(events) {
       addRing(e.x, e.y, 60, 0.35);
       for (let i = 0; i < 10; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 180);
       shake = Math.max(shake, 4);
+    } else if (e.type === "riftThrust") { // พุ่งแทง
+      const ca = Math.cos(e.ang), sa = Math.sin(e.ang);
+      for (let i = 0; i < 8; i++) spawnParticles(e.x - ca * 20, e.y - sa * 20, i % 2 ? "#e9ddff" : "#9b6bff", 1, 300);
+      addRing(e.x, e.y, 90, 0.3);
+      shake = Math.max(shake, 5);
     } else if (e.type === "riftSpin") { // หมุนตรีศูลรอบตัวก่อนแทงปาดมิติ
       addRing(e.x, e.y, 130, 0.55);
       for (let i = 0; i < 12; i++) spawnParticles(e.x, e.y, i % 2 ? "#9b6bff" : "#e9ddff", 1, 220);
@@ -3284,6 +3289,7 @@ function drawTrident(f) {
   const t = performance.now() / 1000;
   const c = f.cast && f.cast.sk && f.cast.sk.warp ? f.cast : null;
   let ang = f.weaponAng, pull = 0, k = 0;
+  const rp = f.riftPose || null; // สกิลหมุนตรีศูลปาดมิติ: ตรีศูลลอยอิสระ หมุนรอบจุดกึ่งกลางของตัวมันเอง / ง้างหลัง / พุ่งแทง
   if (c) { // ง้างหอก: หันไปทางเป้า ถอยหลังเข้าหาตัว ยกปลายขึ้นเล็กน้อย
     const foe = battle && battle._target ? battle._target(f) : null;
     const aim = foe ? Math.atan2(foe.y - f.y, foe.x - f.x) : ang;
@@ -3294,10 +3300,26 @@ function drawTrident(f) {
     pull = e * 46;
   }
   ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.rotate(ang);
-  ctx.translate(-pull, 0);
-  ctx.shadowColor = hot || c ? "#ffffff" : "#9b6bff";
+  if (rp) {
+    k = rp.k;
+    ctx.translate(rp.cx, rp.cy);
+    ctx.rotate(rp.ang);
+    ctx.translate(-(rp.tail + rp.len / 2), 0); // จุดกึ่งกลางตรีศูลอยู่ที่ (cx, cy)
+    if (rp.phase === "spin") { // รอยหมุนเป็นวงรอบจุดกึ่งกลาง
+      ctx.save(); ctx.translate(rp.tail + rp.len / 2, 0); ctx.rotate(-rp.ang);
+      ctx.strokeStyle = "rgba(190,150,255,0.35)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, rp.len / 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    if (rp.phase === "thrust") { // เส้นความเร็วตามหลังตอนแทง
+      ctx.strokeStyle = "rgba(233,221,255,0.55)"; ctx.lineWidth = 3;
+      for (const yy of [-10, 0, 10]) { ctx.beginPath(); ctx.moveTo(rp.tail - 10 - 70, yy); ctx.lineTo(rp.tail - 10, yy); ctx.stroke(); }
+    }
+  } else {
+    ctx.translate(f.x, f.y);
+    ctx.rotate(ang);
+    ctx.translate(-pull, 0);
+  }
+  ctx.shadowColor = hot || c || rp ? "#ffffff" : "#9b6bff";
   ctx.shadowBlur = hot ? 20 : 10 + 16 * k;
   ctx.strokeStyle = "#2b1b4d"; ctx.lineWidth = 6; ctx.lineCap = "round"; // ด้าม
   ctx.beginPath(); ctx.moveTo(s0 - 6, 0); ctx.lineTo(reach - 18, 0); ctx.stroke();
@@ -3312,7 +3334,7 @@ function drawTrident(f) {
   ctx.shadowBlur = 0;
   ctx.fillStyle = "rgba(190,150,255," + (0.35 + 0.25 * Math.sin(t * 8)).toFixed(2) + ")"; // รอยแยกมิติที่ปลาย
   ctx.beginPath(); ctx.arc(reach + 10, 0, 5 + 10 * k, 0, Math.PI * 2); ctx.fill();
-  if (c) { // พลังรวมที่ปลายหอก: วงแสงหมุน + ประกายถูกดูดเข้า
+  if (c || (rp && rp.phase === "wind")) { // พลังรวมที่ปลายหอก: วงแสงหมุน + ประกายถูกดูดเข้า
     ctx.globalAlpha = 0.4 + 0.6 * k;
     ctx.strokeStyle = "#e9ddff"; ctx.lineWidth = 2.5; ctx.shadowColor = "#9b6bff"; ctx.shadowBlur = 18;
     for (let j = 0; j < 3; j++) { const a = t * 9 + (j * Math.PI * 2) / 3; ctx.beginPath(); ctx.arc(reach + 10, 0, 16 + 10 * (1 - k), a, a + 1.2); ctx.stroke(); }

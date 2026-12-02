@@ -407,7 +407,7 @@ class Battle {
     }
     for (const f of this.fighters) this._checkPhase2(f); // เลือดถึงเกณฑ์ -> เปลี่ยนร่าง (Plungerman -> Glitchmobile)
     for (const f of this.fighters) {
-      if (f.hp > 0 && f.weapon && !f.disarmed && !(f.tridentAway > 0) && (!(f.freezeT > 0) || f.weapon.timeless)) this._updateWeapon(f, this._target(f), f.weapon.timeless ? dt : f.tdt); // อาวุธ timeless หมุนด้วยเวลาจริงเสมอ
+      if (f.hp > 0 && f.weapon && !f.disarmed && !(f.tridentAway > 0) && (!(f.freezeT > 0) || f.weapon.timeless) && !f.riftPose) this._updateWeapon(f, this._target(f), f.weapon.timeless ? dt : f.tdt); // อาวุธ timeless หมุนด้วยเวลาจริงเสมอ
     }
     this._updateProjectiles(dt);
     this._updateLooseBalls(dt);
@@ -549,6 +549,7 @@ class Battle {
   // ---------- สกิล ----------
   _updateSkill(f, enemy, dt) {
     if (!f.skills.length) return;
+    if (f.riftPose && !(f.cast && f.cast.sk.type === "riftslash")) f.riftPose = null; // จบ/ถูกตัดท่า: ตรีศูลกลับมาหมุนรอบตัวตามเดิม
 
     if (f.cast) {
       const c = f.cast;
@@ -2859,47 +2860,119 @@ class Battle {
   }
 
   // ---------- หมุนตรีศูลแล้วแทงปาดมิติ (FuNx Prime ระยะใกล้) ----------
-  // ช่วงแรกหมุนตรีศูลรอบตัวเร็วมากพร้อมก้าวเข้าหาศัตรู แล้วแทง/ปาดมิติออกเป็นแนวยาวตรงหน้า
-  // รอยปาดแหวกมิติ: หลบไม่ได้ ไม่โดนเกราะ ทะลุคนที่ตัดเวลา ฉีกกระสุนศัตรูในแนว และทำลายเวลาที่ถูกเร่ง/ชะลอ
+  // 1) spin: ถือตรีศูลไว้ตรงหน้าแล้วหมุน "รอบจุดกึ่งกลางของตรีศูล" เร็วมาก (ฟันคนที่โดนใบหมุน) พร้อมก้าวเข้าหาศัตรู
+  // 2) wind: ง้างตรีศูลกลับไปด้านหลังตัว ปลายชี้ไปทางศัตรู   3) thrust: พุ่งแทงไปข้างหน้าเต็มแรง (ตัวพุ่งตามนิดหน่อย)
+  // จบแทงแล้วปาดมิติออกเป็นแนวยาว: หลบไม่ได้ ไม่โดนเกราะ ฉีกกระสุนศัตรูในแนว และทำลายเวลาที่ถูกเร่ง/ชะลอ/ตัด
+  _segDist(px, py, ax, ay, bx, by) { // ระยะจากจุด p ถึงเส้นตรง a-b
+    const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1;
+    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+    return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+  }
+
   _riftSlashRun(f, enemy, sk, c, dt) {
-    if (c.fired) return;
+    const wp = f.weapon;
+    const spinT = sk.spinT || 0.55, windT = sk.windT || 0.25, thrustT = sk.thrustT || 0.12;
+    const tail = f.r * (wp.startRatio || 0.5) - 6, tip = f.r + wp.length + 16;
+    const len = tip - tail, half = len / 2; // ความยาวตรีศูล + ครึ่งหนึ่ง (จุดหมุนอยู่ตรงกลาง)
+    if (c.rs === undefined) { c.rs = { aim: Math.atan2(enemy.y - f.y, enemy.x - f.x), spin: f.weaponAng, hit: new Map(), thrustHit: [], done: false, dir: this.rng() < 0.5 ? -1 : 1 }; }
+    const R = c.rs;
     const dx = enemy.x - f.x, dy = enemy.y - f.y, d = Math.hypot(dx, dy) || 1;
-    c.ang = Math.atan2(dy, dx);
-    f.weaponAng += f.weaponDir * (sk.spinSpeed || 22) * dt; // หมุนตรีศูลเร็วขึ้นมาก
-    const stand = f.r + enemy.r + (sk.reach || 240) * 0.35;
-    if (sk.step && d > stand) {
-      const mv = Math.min(sk.step * dt, d - stand);
-      f.x = Math.max(f.r, Math.min(this.w - f.r, f.x + (dx / d) * mv));
-      f.y = Math.max(f.r, Math.min(this.h - f.r, f.y + (dy / d) * mv));
+    const reach = sk.reach || 250;
+    let phase = "spin", k = 0;
+    if (c.t >= spinT + windT + thrustT) phase = "recover";
+    else if (c.t >= spinT + windT) { phase = "thrust"; k = (c.t - spinT - windT) / thrustT; }
+    else if (c.t >= spinT) { phase = "wind"; k = (c.t - spinT) / windT; }
+    else k = c.t / spinT;
+    if (phase === "spin" || phase === "wind") R.aim = Math.atan2(dy, dx); // เล็งตามศัตรูจนถึงจังหวะแทง
+    const ux = Math.cos(R.aim), uy = Math.sin(R.aim);
+    const ease = (x) => x * x * (3 - 2 * x);
+    let cx, cy, ang;
+    if (phase === "spin") {
+      R.spin += R.dir * (sk.spinSpeed || 24) * dt; // หมุนรอบจุดกึ่งกลางของตรีศูล
+      ang = R.spin;
+      const front = f.r + half * 0.55;
+      cx = f.x + ux * front; cy = f.y + uy * front;
+      const stand = f.r + enemy.r + reach * 0.35; // ก้าวเข้าหาศัตรู
+      if (sk.step && d > stand) {
+        const mv = Math.min(sk.step * dt, d - stand);
+        f.x = Math.max(f.r, Math.min(this.w - f.r, f.x + ux * mv));
+        f.y = Math.max(f.r, Math.min(this.h - f.r, f.y + uy * mv));
+      }
+      if (!c.warned && k > 0.3) { c.warned = true; this.events.push({ type: "riftSpin", x: f.x, y: f.y, color: f.def.color }); }
+    } else if (phase === "wind") {
+      const e = ease(k);
+      let da = R.aim - R.spin; // หมุนปลายเข้ามาชี้ทางศัตรูทางที่สั้นที่สุด
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      ang = R.spin + da * Math.min(1, e * 1.6);
+      const front = f.r + half * 0.55, back = -(sk.windBack || 46); // จุดกึ่งกลางถอยไปด้านหลังตัว
+      const off = front + (back - front) * e;
+      cx = f.x + ux * off; cy = f.y + uy * off;
+    } else if (phase === "thrust") {
+      ang = R.aim;
+      const e = k * k; // เร่งเข้า
+      const back = -(sk.windBack || 46), fwd = reach - half; // ปลายตรีศูลสุดทางที่ระยะ reach
+      const off = back + (fwd - back) * e;
+      cx = f.x + ux * off; cy = f.y + uy * off;
+      const mv = (sk.lunge || 520) * dt; // ตัวพุ่งตาม
+      f.x = Math.max(f.r, Math.min(this.w - f.r, f.x + ux * mv));
+      f.y = Math.max(f.r, Math.min(this.h - f.r, f.y + uy * mv));
+      if (!R.thrustStarted) { R.thrustStarted = true; this.events.push({ type: "riftThrust", x: f.x, y: f.y, ang: R.aim, color: f.def.color }); }
+    } else { // recover: ดึงตรีศูลกลับ (ยังชี้ไปข้างหน้า) แล้วคืนท่าเดิม
+      ang = R.aim;
+      const kk = Math.min(1, (c.t - spinT - windT - thrustT) / 0.15);
+      const fwd = reach - half, off = fwd + ((f.r + half * 0.55) - fwd) * ease(kk);
+      cx = f.x + ux * off; cy = f.y + uy * off;
     }
-    if (!c.warned && c.t >= (sk.fireDelay || 0.6) * 0.4) { c.warned = true; this.events.push({ type: "riftSpin", x: f.x, y: f.y, color: f.def.color }); }
-    if (c.t >= (sk.fireDelay || 0.6)) {
-      c.fired = true;
-      f.weaponAng = c.ang; // แทงออกไปทางศัตรู
-      const reach = sk.reach || 240, half = ((sk.arcDeg || 60) * Math.PI) / 360;
-      this.events.push({ type: "riftSlash", x: f.x, y: f.y, ang: c.ang, reach, arc: sk.arcDeg || 60, color: f.def.color });
+    f.riftPose = { cx, cy, ang, len, half, tail, k: phase === "thrust" ? 1 : phase === "wind" ? k : 0, phase };
+    f.weaponAng = ang;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const ax = cx - ca * half, ay = cy - sa * half, bx = cx + ca * half, by = cy + sa * half; // ปลายหาง - ปลายหัวตรีศูล
+    // ใบหมุนฟันคนที่โดน (ครั้งละคนต่อ 0.3 วิ) / ตอนแทง: ฟันครั้งเดียวต่อคน
+    if (phase === "spin" || phase === "thrust") {
+      for (const t of this._foes(f)) {
+        if (t.hp <= 0) continue;
+        if (this._segDist(t.x, t.y, ax, ay, bx, by) > t.r + 14) continue;
+        if (phase === "spin") {
+          if ((R.hit.get(t) || 0) > c.t) continue;
+          R.hit.set(t, c.t + 0.3);
+          this._damage(t, this._out(f, sk.spinDamage || 3), t.x, t.y, true);
+          this._knock(t, t.x - cx, t.y - cy, 90);
+        } else {
+          if (R.thrustHit.includes(t)) continue;
+          R.thrustHit.push(t);
+          this._damage(t, this._out(f, sk.thrustDamage || 12), t.x, t.y, true);
+          this._knock(t, ux, uy, sk.knockback || 220);
+          this.events.push({ type: "slash", x: t.x, y: t.y, ang: R.aim });
+        }
+        this._breakTime(t, f);
+        f.combatT = 0;
+        if (t.hp <= 0) this._noteKill(f);
+      }
+    }
+    // แทงเสร็จ: ปาดมิติออกเป็นแนวยาวตรงหน้า
+    if (!R.done && phase === "recover") {
+      R.done = true;
+      const arc = ((sk.arcDeg || 60) * Math.PI) / 360;
+      this.events.push({ type: "riftSlash", x: f.x, y: f.y, ang: R.aim, reach, arc: sk.arcDeg || 60, color: f.def.color });
       for (const t of this._foes(f)) {
         const tx = t.x - f.x, ty = t.y - f.y, dist = Math.hypot(tx, ty) || 0.0001;
         if (dist - t.r > reach) continue;
-        let da = Math.atan2(ty, tx) - c.ang;
-        while (da > Math.PI) da -= Math.PI * 2;
-        while (da < -Math.PI) da += Math.PI * 2;
-        if (Math.abs(da) > half + Math.asin(Math.min(1, t.r / dist))) continue;
+        let da = Math.atan2(ty, tx) - R.aim;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) > arc + Math.asin(Math.min(1, t.r / dist))) continue;
         this._damage(t, this._out(f, sk.damage), t.x - (tx / dist) * t.r, t.y - (ty / dist) * t.r, true);
         this._breakTime(t, f);
         this._knock(t, tx, ty, sk.knockback || 0);
         this.events.push({ type: "slash", x: t.x, y: t.y, ang: Math.atan2(ty, tx) });
-        f.combatT = 0;
         if (t.hp <= 0) this._noteKill(f);
       }
       for (const p of this.projectiles) { // ฉีกกระสุนศัตรูที่อยู่ในแนวปาด
         if (p.owner.team === f.team || p.dead || p.hoop || p.rip) continue;
         const qx = p.x - f.x, qy = p.y - f.y;
         if (Math.hypot(qx, qy) > reach + p.r) continue;
-        let da = Math.atan2(qy, qx) - c.ang;
-        while (da > Math.PI) da -= Math.PI * 2;
-        while (da < -Math.PI) da += Math.PI * 2;
-        if (Math.abs(da) <= half + 0.15) p.dead = true;
+        let da = Math.atan2(qy, qx) - R.aim;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) <= arc + 0.15) p.dead = true;
       }
     }
   }
