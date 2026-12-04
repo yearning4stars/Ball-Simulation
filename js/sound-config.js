@@ -8,6 +8,7 @@
 //  ชื่อเสียงเอฟเฟกต์ที่ใส่ได้:
 //    click start shoot kick meta dodge hit dash note wave singerWave deflect
 //    slash erase rewind accel slow word breakdown ko win draw
+//    riftSlash (ปาดมิติ) riftWarp (วาร์ปมิติ) sealLock (กล่องผนึกล็อก) yamin (Yamin ปรากฏ)  ← ของ FuNx Prime
 // ============================================================
 const SOUND_CONFIG = {
   sfx: {
@@ -21,6 +22,10 @@ const SOUND_CONFIG = {
     // shoot: "assets/sfx/shoot.mp3",
     // hit: ["assets/sfx/hit1.mp3", "assets/sfx/hit2.mp3"],
     // slash: "assets/sfx/slash.ogg",
+    // riftSlash: "assets/sfx/rift-slash.mp3",  // ปาดมิติ (หมุนตรีศูลปาดมิติ / วาร์ปฟัน)
+    // riftWarp: "assets/sfx/rift-warp.mp3",    // วาร์ปมิติ / เปิดรอยแยกก่อนแดช
+    // sealLock: "assets/sfx/seal-lock.mp3",    // กล่องผนึกของ Yamin ล็อกเป้า
+    // yamin: "assets/sfx/yamin.mp3",           // Yamin ปรากฏ
   },
 
   music: {

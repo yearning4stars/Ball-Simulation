@@ -680,14 +680,15 @@ class Battle {
       if (s2.requires === "lunge" && (!f.lunge || this.flowers.some((fl) => fl.owner === f) || this._stabReady(f, enemy))) continue;
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
-      if (s2.type === "yamin" && (!this._foes(f).length || this.spirits.some((sp) => sp.owner === f))) continue; // ไม่มีศัตรูให้ผนึก / Yamin ยังอยู่
+      if (s2.type === "yamin" && (f.yaminGone || !this._foes(f).length || this.spirits.some((sp) => sp.owner === f))) continue; // ไม่มีศัตรูให้ผนึก / Yamin ยังอยู่
       if (s2.type === "riftslash" && (f.tridentAway > 0 || f.disarmed || !f.weapon)) continue; // ตรีศูลไม่อยู่ในมือ = หมุน/แทงไม่ได้
       if (s2.type === "riftdash") { // ปาดมิติวาร์ป/แดช: ใช้เมื่อมีเหตุผล = มีของพุ่งมาให้หลบ / ศัตรูอยู่ไกลให้วาร์ปเข้าหา / เลือดน้อยแล้วศัตรูอยู่ใกล้ให้ถอย
         if (f.tridentAway > 0 || f.disarmed || !f.weapon) continue;
         const near = this._target(f);
         const dd = near ? Math.hypot(near.x - f.x, near.y - f.y) : 0;
         const lowHp = f.hp < f.maxHp * 0.4;
-        if (!(this._incomingThreat(f, s2) || dd > (s2.useFar || 190) || (lowHp && dd < 220))) continue;
+        const sealedFoe = near && (near.silence > 0 || near.sealedT > 0) && dd > 100; // ศัตรูถูกกล่องผนึกอยู่ = สวนไม่ได้ วาร์ปเข้าไปฟัน
+        if (!(this._incomingThreat(f, s2) || dd > (s2.useFar || 190) || (lowHp && dd < 220) || sealedFoe)) continue;
       }
       if (s2.type === "summon" && !this._summonChoices(f, s2).length) continue; // ไม่มีเพื่อนให้เรียก (ต้องสู้กับคนนั้นอยู่)
       if (s2.requires === "ego" && !f.ego) continue; // ท่าของ E.G.O. ใช้ได้หลังปรากฏเท่านั้น
@@ -2929,7 +2930,9 @@ class Battle {
     const th = this._incomingThreat(f, sk);
     const lowHp = f.hp < f.maxHp * 0.4;
     let kind;
+    const sealed = enemy.silence > 0 || enemy.sealedT > 0;
     if (th) kind = "dodge";
+    else if (sealed) kind = "warp"; // คอมโบกับ Yamin: ศัตรูถูกผนึกสกิล = วาร์ปเข้าฟันต่อเนื่อง ไม่ต้องถอย
     else if (R.n === 0 || (!R.struckLast && d <= (sk.farRange || 200))) kind = d > 90 || R.n === 0 ? "warp" : "approach";
     else if (d <= (sk.closeRange || 150) && (lowHp || R.struckLast)) kind = "retreat";
     else if (d > (sk.farRange || 200)) kind = "approach";
@@ -2984,7 +2987,9 @@ class Battle {
       f.weaponAng = Math.atan2(dy, dx);
       const reach = f.r + enemy.r + (sk.strikeReach || 70);
       if (d <= reach && enemy.hp > 0 && enemy !== this.eraser) {
-        const dmg = R.kind === "warp" ? sk.warpDamage || 14 : sk.dashDamage || 9;
+        const sealedHit = enemy.silence > 0 || enemy.sealedT > 0;
+        const dmg = (R.kind === "warp" ? sk.warpDamage || 14 : sk.dashDamage || 9) * (sealedHit ? sk.sealedMult || 1.5 : 1);
+        if (sealedHit) this.events.push({ type: "sealedStrike", x: enemy.x, y: enemy.y });
         this._damage(enemy, this._out(f, dmg), enemy.x - (dx / d) * enemy.r, enemy.y - (dy / d) * enemy.r, true);
         this._breakTime(enemy, f);
         this._knock(enemy, dx, dy, sk.knockback || 200);
@@ -3122,13 +3127,40 @@ class Battle {
     // ท่าเรียกใช้แค่แวบเดียว (ปล่อยให้ FuNx ใช้สกิลอื่นต่อได้) ส่วนการเสกกล่องทั้งหมดให้ตัววิญญาณจัดการเองใน _updateSpirits
     if (c.yamin) return;
     const side = f.x > this.w / 2 ? -1 : 1; // โผล่ข้างตัวที่อยู่ฝั่งกลางสนาม
-    const lines = sk.lines || [];
+    const vs = sk.linesVs && sk.linesVs[this._keyOf(enemy.def)];
+    const lines = vs && vs.length && this.rng() < 0.8 ? vs : sk.lines || []; // บทพูดเฉพาะคู่ต่อสู้ (ถ้ามี) เป็นหลัก
     const text = lines.length ? lines[Math.floor(this.rng() * lines.length)] : "";
     const spirit = { owner: f, sk, x: f.x + side * (f.r + 64), y: f.y - f.r * 0.6, t: 0, life: (sk.stay || 2.6) + 0.5, side, boxes: 0, fadeSaid: false };
     c.yamin = spirit;
     this.spirits.push(spirit);
     this.events.push({ type: "rift", x: spirit.x, y: spirit.y, color: sk.color });
     this.events.push({ type: "yaminAppear", x: spirit.x, y: spirit.y, color: sk.color, text });
+  }
+
+  _yaminGuard(f, yg, x, y) {
+    f.yaminGone = true; // Yamin ถูกลบไปจริงๆ: สกิล Yamin ใช้ไม่ได้อีก
+    f.hp = Math.max(f.hp, f.maxHp * (yg.heal || 0.12));
+    f.phaseT = Math.max(f.phaseT || 0, yg.iframe || 1.2);
+    f.hitFlash = 0.3; f.hurtT = 0.3; f.combatT = 0;
+    const sk = f.skills.find((k) => k.type === "yamin") || {};
+    const side = f.x > this.w / 2 ? -1 : 1;
+    // ถ้า Yamin ออกมาจากสกิลอยู่แล้ว ให้ใช้ตัวเดิม ไม่งั้นสร้างตัวใหม่ (ไม่เสกกล่อง)
+    this.spirits = this.spirits.filter((s) => s.owner !== f || s.guard);
+    this.seals = this.seals.filter((b) => b.owner !== f);
+    const sp = { owner: f, sk, x: f.x + side * (f.r + 64), y: f.y - f.r * 0.6, t: 0, life: 2.1, side, boxes: 999, fadeSaid: false, guard: true };
+    this.spirits.push(sp);
+    this.events.push({ type: "yaminGuard", x: f.x, y: f.y, sx: sp.x, sy: sp.y, color: sk.color, text: sk.guardLine, fadeText: sk.guardFadeLine });
+    for (const t of this._foes(f)) { // คลื่นมิติผลักศัตรูออกไป
+      const d = Math.hypot(t.x - f.x, t.y - f.y) || 1;
+      if (d < 320 + t.r && t !== this.eraser) this._knock(t, (t.x - f.x) / d, (t.y - f.y) / d, yg.push || 420);
+    }
+  }
+
+  _keyOf(def) {
+    if (!def || typeof CHARACTERS === "undefined") return null;
+    if (def.__key) return def.__key;
+    if (def.__base) return this._keyOf(def.__base);
+    return Object.keys(CHARACTERS).find((k) => CHARACTERS[k] === def) || null;
   }
 
   _updateSpirits(dt) {
@@ -3150,7 +3182,7 @@ class Battle {
       }
       if (s.t >= s.life - 0.5 && !s.fadeSaid) {
         s.fadeSaid = true;
-        this.events.push({ type: "yaminFade", x: s.x, y: s.y, color: sk.color, text: sk.fadeLine });
+        this.events.push({ type: "yaminFade", x: s.x, y: s.y, color: sk.color, text: s.guard ? sk.guardFadeLine : sk.fadeLine, last: !!s.guard });
       }
     }
     this.spirits = this.spirits.filter((s) => s.t < s.life);
@@ -3779,6 +3811,12 @@ class Battle {
     if (!noEvent && f.guardT > 0) amount *= 1 - f.guardReduce; // ตั้งการ์ดจากสกิล (Focus Spirit)
     // อึด (toughMax): ยิ่งเลือดน้อยยิ่งลดดาเมจที่โดน เลือดเต็ม = ไม่ลด -> เลือดหมด = ลด toughMax (เช่น 0.6 = ลด 60%) FuNx (Prime)
     if (f.def.toughMax) amount *= 1 - f.def.toughMax * (1 - Math.max(0, f.hp) / f.maxHp);
+    // Yamin ปกป้อง: ดาเมจที่จะทำให้ตาย (ครั้งเดียวต่อแมตช์) Yamin โผล่มารับแทน ฟื้นเลือดบางส่วน ไม่โดนอะไรชั่วครู่ ผลักศัตรูออก แล้วเธอถูกลบไปจริงๆ
+    const yg = f.def.yaminGuard;
+    if (yg && !f.yaminGone && !noEvent && amount > 0 && f.hp > 0 && f.hp - amount <= 0) {
+      this._yaminGuard(f, yg, x, y);
+      return;
+    }
     if (!noEvent) f.hurtT = 0.3;
     // Kali (passive egoFloor): ก่อน E.G.O. ปรากฏ เลือดไม่ลดต่ำกว่าเส้น egoAt (ตายไม่ได้ ต้องเข้า E.G.O. ก่อน)
     const hpFloor = f.def.egoFloor && f.def.egoAt && !f.egoUsed ? Math.min(f.hp, f.maxHp * f.def.egoAt) : 0;

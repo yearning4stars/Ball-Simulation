@@ -199,6 +199,37 @@ class SoundFX {
     this._tone(1800, 700, 0.12, "triangle", 0.07);
   }
 
+  riftSlash() { // ปาดมิติ: เสียงฉีกผ้าแหลมยาว + ก้องต่ำของรอยแยกเปิด
+    if (!this._throttle("riftSlash", 120)) return;
+    this._noise(0.35, 0.26, "highpass", 2500, 9000);
+    this._tone(2400, 300, 0.3, "sawtooth", 0.08);
+    this._tone(110, 45, 0.55, "sine", 0.22, 0.04);
+    this._tone(660, 990, 0.4, "triangle", 0.05, 0.1);
+  }
+
+  riftWarp() { // วาร์ปมิติ: ดูดเข้าแล้วโผล่ (ไล่เสียงขึ้นแล้ววูบลง)
+    if (!this._throttle("riftWarp", 100)) return;
+    this._tone(200, 1600, 0.12, "sine", 0.12);
+    this._noise(0.14, 0.18, "bandpass", 3000, 800);
+    this._tone(1400, 260, 0.2, "triangle", 0.1, 0.1);
+    this._noise(0.18, 0.12, "highpass", 4000, 4000);
+  }
+
+  sealLock() { // กล่องผนึกล็อก: แกร๊ก + ก้องใสแบบโซ่รัด
+    if (!this._throttle("sealLock", 80)) return;
+    this._tone(1200, 900, 0.05, "square", 0.12);
+    this._tone(300, 160, 0.14, "square", 0.14, 0.04);
+    this._noise(0.1, 0.14, "highpass", 5000, 5000);
+    this._tone(1760, 1760, 0.35, "sine", 0.07, 0.08);
+  }
+
+  yamin() { // Yamin ปรากฏ: เสียงใสโปร่งแบบวิญญาณ ไล่โน้ตลงเศร้าๆ
+    if (!this._throttle("yamin", 300)) return;
+    [1318.5, 1046.5, 880, 659.25].forEach((f, i) => this._tone(f, f * 0.99, 0.5, "sine", 0.09, i * 0.13));
+    this._tone(2637, 2637, 0.6, "triangle", 0.03, 0.1);
+    this._noise(0.5, 0.06, "bandpass", 5000, 2000);
+  }
+
   erase() { // ตัดเวลา: ตึงๆ แล้วเงียบสนิท
     this._tone(90, 30, 0.9, "sawtooth", 0.22);
     this._noise(0.7, 0.2, "lowpass", 3000, 100);
@@ -430,7 +461,7 @@ class SoundFX {
 const SFX_LABELS = {
   click: "กดปุ่ม", start: "เริ่มสู้", shoot: "ยิงปืน", kick: "เตะบอล", meta: "Meta Vision", dodge: "หลบ",
   hit: "โดนตี", dash: "พุ่ง", note: "โน้ตดนตรี", wave: "คลื่นเสียง", singerWave: "คลื่นเสียง Singer", deflect: "ปัดกระสุน/ผลักกระสุน",
-  slash: "ฟันดาบ", erase: "ตัดเวลา", rewind: "ย้อนเวลา", accel: "เร่งเวลา", slow: "ชะลอเวลา",
+  slash: "ฟันดาบ", riftSlash: "ปาดมิติ (FuNx Prime)", riftWarp: "วาร์ปมิติ (FuNx Prime)", sealLock: "กล่องผนึกล็อก (Yamin)", yamin: "Yamin ปรากฏ", erase: "ตัดเวลา", rewind: "ย้อนเวลา", accel: "เร่งเวลา", slow: "ชะลอเวลา",
   word: "คำพูดบั่นทอนใจ", breakdown: "สติแตก", ko: "น็อก", win: "ชนะ", draw: "เสมอ",
 };
 // ครอบทุกเสียง: ถ้ามีไฟล์ของผู้เล่นให้เล่นไฟล์นั้น ไม่มีก็ใช้เสียงสังเคราะห์เดิม

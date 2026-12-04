@@ -1825,12 +1825,12 @@ function handleEvents(events) {
       addRing(e.x + ca * e.reach, e.y + sa * e.reach, 90, 0.4);
       shake = Math.max(shake, 12);
       screenFlash = Math.max(screenFlash || 0, 0.2);
-      sfx.slash();
+      sfx.riftSlash();
     } else if (e.type === "riftOpen") { // ปาดมิติเปิดทางก่อนแดช: รอยฉีกสั้นตรงหน้า + วงแหวน
       tears.push({ slash: true, x: e.x, y: e.y, ang: e.ang, reach: 120, arc: 40, seed: Math.random() * 1000, t0: performance.now(), life: 600 });
       addRing(e.x, e.y, 100, 0.4);
       for (let i = 0; i < 8; i++) spawnParticles(e.x, e.y, i % 2 ? "#7fe9ff" : "#e9ddff", 1, 220);
-      sfx.dash();
+      sfx.riftWarp();
     } else if (e.type === "riftWarp") { // วาร์ป: ปาดรอยฉีกตามแนวทางที่ผ่าน + รอยแยกที่จุดออกและจุดเข้า
       const dx = e.x2 - e.x1, dy = e.y2 - e.y1, dist = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
       tears.push({ slash: true, x: e.x1, y: e.y1, ang, reach: dist, arc: 0, seed: Math.random() * 1000, t0: performance.now(), life: 700 });
@@ -1840,6 +1840,7 @@ function handleEvents(events) {
       for (let i = 0; i < 12; i++) { spawnParticles(e.x1, e.y1, i % 2 ? "#9b6bff" : "#e9ddff", 1, 260); spawnParticles(e.x2, e.y2, i % 2 ? "#7fe9ff" : "#e9ddff", 1, 320); }
       shake = Math.max(shake, 6);
       screenFlash = Math.max(screenFlash || 0, 0.1);
+      sfx.riftWarp();
     } else if (e.type === "riftDash") { // แดชแต่ละรอบ: เส้นพุ่ง + ป้ายบอกเหตุผล (หลบ/ถอย/พุ่งเข้าหา/วาร์ป) + นับรอบ
       const dx = e.x2 - e.x1, dy = e.y2 - e.y1, ang = Math.atan2(dy, dx), dist = Math.hypot(dx, dy);
       tears.push({ streak: true, x: e.x2, y: e.y2, ang, len: Math.max(120, dist), seed: Math.random() * 1000, t0: performance.now(), life: 320 });
@@ -1862,7 +1863,7 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 92, text: "Yamin — อดีตคนรักที่ไม่มีวันสมหวัง", life: 1.5, color: e.color || "#7dffd0", size: 22 });
       if (e.text) floaters.push({ x: e.x, y: e.y - 62, text: "“" + e.text + "”", life: 2.0, color: "#c8ffec", size: 24 });
       for (let i = 0; i < 16; i++) spawnParticles(e.x, e.y, i % 2 ? "#7dffd0" : "#ffffff", 1, 160);
-      sfx.dash();
+      sfx.yamin();
     } else if (e.type === "sealCast") {
       addRing(e.x, e.y, 110, 0.5);
       if (e.text) floaters.push({ x: e.x, y: e.y - 46, text: e.text, life: 0.9, color: "#aaffe3", size: 30 });
@@ -1874,11 +1875,25 @@ function handleEvents(events) {
         spawnParticles(e.x, e.y, "#ffffff", 8, 260);
         spawnParticles(e.x, e.y, e.color || "#7dffd0", 16, 320);
         floaters.push({ x: e.x, y: e.y - 44, text: "🔒 ผนึกสกิล!", life: 0.9, color: "#aaffe3", size: 26 });
+        sfx.sealLock();
         shake = Math.max(shake, 5);
         if (e.tx !== undefined) for (let i = 1; i <= 6; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 7, e.y + ((e.ty - e.y) * i) / 7, "#6bff9e", 1, 40); // สายใยฟื้นเลือดกลับไปหา FuNx
       }
+    } else if (e.type === "yaminGuard") { // Yamin โผล่มารับดาเมจแทน FuNx ครั้งสุดท้าย แล้วถูกลบไปจริงๆ
+      screenFlash = Math.max(screenFlash || 0, 0.35);
+      shake = Math.max(shake, 14);
+      addRing(e.x, e.y, 260, 0.7); addRing(e.x, e.y, 180, 0.5);
+      tears.push({ circle: true, x: e.x, y: e.y, len: 150, t0: performance.now(), life: 900 });
+      addTear(e.sx, e.sy, Math.random() * Math.PI, 160, 0.9);
+      for (let i = 0; i < 30; i++) spawnParticles(e.x, e.y, i % 3 ? "#7dffd0" : "#ffffff", 1, 380);
+      floaters.push({ x: e.x, y: e.y - 96, text: "Yamin ปกป้อง!", life: 1.6, color: e.color || "#7dffd0", size: 30 });
+      if (e.text) floaters.push({ x: e.sx, y: e.sy - 64, text: "“" + e.text + "”", life: 2.0, color: "#c8ffec", size: 24 });
+      sfx.yamin(); sfx.riftSlash();
+    } else if (e.type === "sealedStrike") { // วาร์ปฟันศัตรูที่ถูกผนึกสกิลอยู่ (คอมโบกับ Yamin)
+      floaters.push({ x: e.x, y: e.y - 60, text: "คอมโบผนึก ×1.5!", life: 0.9, color: "#aaffe3", size: 26 });
+      spawnParticles(e.x, e.y, "#7dffd0", 12, 320);
     } else if (e.type === "yaminFade") { // Yamin ถูกลบหายไปอีกครั้ง
-      for (let i = 0; i < 22; i++) spawnParticles(e.x, e.y, i % 3 ? "#c8ffec" : "#3fe0b0", 1, 140);
+      for (let i = 0; i < (e.last ? 40 : 22); i++) spawnParticles(e.x, e.y, i % 3 ? "#c8ffec" : "#3fe0b0", 1, e.last ? 240 : 140);
       if (e.text) floaters.push({ x: e.x, y: e.y - 54, text: e.text, life: 1.4, color: "#bff5e2", size: 20 });
     } else if (e.type === "summon") {
       screenFlash = 0.1;
@@ -3622,10 +3637,23 @@ function drawWarpSpear(s) {
 // ---------- Yamin: วิญญาณอดีตคนรักของ FuNx Prime ----------
 // ภาพ: ใส่ assets/characters/funxprime/yamin.png ทับได้ (หันขวา) ถ้าไม่มีไฟล์ วาดเงาวิญญาณสีชมพูด้วยโค้ด
 // ตัวเธอ "ถูกลบ" จากทุกจักรวาล: ร่างกะพริบ ถูกตัดเป็นแถบหายไปทีละช่วง และสลายเป็นเม็ดพิกเซลลอยขึ้น
-const yaminImg = new Image();
-let yaminImgOk = false;
-yaminImg.onload = () => { yaminImgOk = true; };
-yaminImg.src = "assets/characters/funxprime/yamin.png";
+// ภาพหลายท่า (ไม่บังคับ ไม่มีไฟล์ท่าไหนก็ใช้ท่า idle แทน ไม่มี idle ก็วาดด้วยโค้ด):
+//   yamin.png = ท่าปกติ / yamin_cast.png = ท่ากำลังเสกกล่อง (ยื่นมือ) / yamin_fade.png = ท่ากำลังเลือนหาย (ครึ่งวินาทีสุดท้าย และตอนปกป้อง FuNx)
+const yaminFrames = {};
+for (const [k, file] of [["idle", "yamin.png"], ["cast", "yamin_cast.png"], ["fade", "yamin_fade.png"]]) {
+  const o = { img: new Image(), ok: false };
+  o.img.onload = () => { o.ok = true; };
+  o.img.src = "assets/characters/funxprime/" + file;
+  yaminFrames[k] = o;
+}
+function yaminFrameFor(s) {
+  const sk = s.sk || {};
+  let want = "idle";
+  if (s.t >= s.life - 0.5) want = "fade";
+  else if (!s.guard && s.boxes < (sk.count || 3) + 1 && s.t >= (sk.fireDelay || 0) - 0.2 && s.t < (sk.fireDelay || 0) + (sk.count || 3) * (sk.interval || 0.3) + 0.25) want = "cast";
+  const f = yaminFrames[want];
+  return f && f.ok ? f.img : yaminFrames.idle.ok ? yaminFrames.idle.img : null;
+}
 
 function drawYamin(s) {
   const t = performance.now() / 1000;
@@ -3648,10 +3676,11 @@ function drawYamin(s) {
   ctx.rect(-R * 2, -R * 1.8, R * 4, R * 4.2);
   for (const [gy, gh] of gaps) ctx.rect(-R * 2, gy, R * 4, gh);
   ctx.clip("evenodd");
-  if (yaminImgOk) {
+  const yimg = yaminFrameFor(s);
+  if (yimg) {
     ctx.scale(face, 1);
-    const h = R * 2.6, w = h * (yaminImg.width / yaminImg.height || 0.6);
-    ctx.drawImage(yaminImg, -w / 2, -h * 0.55, w, h);
+    const h = R * 2.6, w = h * (yimg.width / yimg.height || 0.6);
+    ctx.drawImage(yimg, -w / 2, -h * 0.55, w, h);
   } else {
     ctx.scale(face, 1);
     const sway = Math.sin(t * 2.4) * 4;
