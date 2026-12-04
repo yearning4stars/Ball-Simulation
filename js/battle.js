@@ -2986,7 +2986,7 @@ class Battle {
       const dx = enemy.x - f.x, dy = enemy.y - f.y, d = Math.hypot(dx, dy) || 1;
       f.weaponAng = Math.atan2(dy, dx);
       const reach = f.r + enemy.r + (sk.strikeReach || 70);
-      if (d <= reach && enemy.hp > 0 && enemy !== this.eraser) {
+      if (d <= reach && enemy.hp > 0 && enemy !== this.eraser && enemy !== this.phantom && enemy.def) { // ตอนศัตรูตัดเวลา เป้าอาจเป็นร่างลวง (phantom) ที่ไม่มี def: ห้ามฟัน (เคยทำให้เกมค้าง)
         const sealedHit = enemy.silence > 0 || enemy.sealedT > 0;
         const dmg = (R.kind === "warp" ? sk.warpDamage || 14 : sk.dashDamage || 9) * (sealedHit ? sk.sealedMult || 1.5 : 1);
         if (sealedHit) this.events.push({ type: "sealedStrike", x: enemy.x, y: enemy.y });
