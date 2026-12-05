@@ -85,12 +85,25 @@ const ENEMY_CATEGORIES = {
 ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
   icon: "🏹",
-  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา (คลื่น 3+) · Evoker เรียกเขี้ยว+Vex (คลื่น 4+) · Illusioner ภาพลวง+ธนูมืดบอด (คลื่น 5+) · Pillager ขี่ Ravager (คลื่น 6+) · ใส่รูปที่ assets/enemies/mc_pillager/",
+  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ภาพลวง+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : ขี่ Ravager 1 : Illusioner 1) · ใส่รูปที่ assets/enemies/mc_pillager/",
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.4, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย (Vex 1 รายการ = 3 ตัว เลยลดจำนวนรายการลง)
   // role พิเศษที่เพิ่มเข้าคลื่น: from = เริ่มโผล่ตั้งแต่คลื่นที่เท่าไร, per = จำนวนต่อคลื่นที่เพิ่มขึ้นหลังจากนั้น (อย่างน้อย 1 ตัวเมื่อถึงคลื่นนั้น)
-  extras: { witch: { from: 3, per: 0.45 }, evoker: { from: 4, per: 0.4 }, illusioner: { from: 5, per: 0.35 }, ravrider: { from: 6, per: 0.5 } },
+  // ตารางศัตรูรายคลื่นของหมวดนี้ (ใช้แทนสูตรทั่วไป) รวม 10 คลื่น: Pillager 28 · Vindicator 17 · Ravager 3 · Witch 7 · Evoker 2 · Pillager ขี่ Ravager 1 · Illusioner 1 (บอส ท้ายคลื่น 10)
+  // คีย์ = role: spitter = Pillager, walker = Vindicator, brute = Ravager (Vex ไม่อยู่ในตาราง มาจาก Evoker เรียกเท่านั้น) boss = ตัวที่เป็นบอสของคลื่นนั้น (ออกเป็นตัวสุดท้าย)
+  schedule: [
+    { spitter: 3, walker: 2 },
+    { spitter: 3, walker: 2 },
+    { spitter: 3, walker: 2, witch: 1 },
+    { spitter: 3, walker: 2, witch: 1 },
+    { spitter: 3, walker: 2, witch: 1, brute: 1, boss: "brute" }, // คลื่น 5: Ravager ตัวแรกเปิดตัวเป็นมินิบอส
+    { spitter: 3, walker: 2, witch: 1, evoker: 1 },
+    { spitter: 3, walker: 2, witch: 1, brute: 1 },
+    { spitter: 3, walker: 1, witch: 1, evoker: 1, ravrider: 1 },
+    { spitter: 2, walker: 1, witch: 1, brute: 1 },
+    { spitter: 2, walker: 1, illusioner: 1, boss: "illusioner" }, // คลื่น 10: Illusioner เป็นบอสท้ายคลื่น
+  ],
   squad: true, // Pillager (caller) เรียก Vindicator (rusher) ให้บุกคนที่กำลังเล็ง / Vindicator โดนตีแล้วร้องเรียก Pillager ให้ยิงช่วย
   roles: {
     walker: {
@@ -131,7 +144,7 @@ ENEMY_CATEGORIES.mc_pillager = {
       ],
     },
     illusioner: {
-      name: "Illusioner", color: "#4a5fa8", hp: 24,
+      name: "Illusioner", color: "#4a5fa8", hp: 24, bossHp: 120, // เป็นบอสคลื่น 10: เลือดเยอะขึ้น
       skills: [
         // ธนูทำให้มืดบอด: โดนแล้วสติเสีย = เล็งเพี้ยน/คูลดาวน์ช้าลง
         { type: "projectile", name: "ธนูมืดบอด", shape: "arrow", cooldown: 3.0, initialCooldown: 1.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 6, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
@@ -188,7 +201,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     __key: enemyKey(catId, role),
     name: ov.name,
     color: ov.color,
-    hp: ov.hp !== undefined ? ov.hp : Math.round(tpl.hp * hpM), // หมวดที่กำหนด hp เอง = ใช้ค่านั้นตลอดทุกคลื่น
+    hp: boss && ov.bossHp ? ov.bossHp : ov.hp !== undefined ? ov.hp : Math.round(tpl.hp * hpM), // หมวดที่กำหนด hp เอง = ใช้ค่านั้นตลอดทุกคลื่น
     speed: Math.round(tpl.speed * spM),
     radius: tpl.radius,
     skin: cat.skin,
@@ -211,8 +224,21 @@ function makeEnemyDef(catId, role, n, boss, minion) {
 }
 
 // รายชื่อศัตรูของคลื่นที่ n: [{role, boss}] heroes = จำนวนผู้เล่น (คนเยอะ = ศัตรูเยอะขึ้น)
-function waveRoster(n, heroes, rng, mix, extras) {
+function waveRoster(n, heroes, rng, mix, extras, schedule) {
   rng = rng || Math.random;
+  if (schedule && schedule.length) { // หมวดที่มีตารางรายคลื่น: คลื่น 1-10 ตามตาราง เกิน 10 (เล่นไม่จำกัด) วนตารางซ้ำและเพิ่มจำนวนรอบละ 25%
+    const row = schedule[(n - 1) % schedule.length];
+    const mult = 1 + 0.25 * Math.floor((n - 1) / schedule.length);
+    const lst = [];
+    for (const [role, k] of Object.entries(row)) {
+      if (role === "boss") continue;
+      const c = role === row.boss ? k : Math.round(k * mult);
+      for (let i = 0; i < c; i++) lst.push({ role, boss: role === row.boss && i === 0 });
+    }
+    const boss = lst.filter((e) => e.boss), rest = lst.filter((e) => !e.boss);
+    for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+    return rest.concat(boss).slice(0, 48); // บอสออกเป็นตัวสุดท้าย
+  }
   mix = mix || {};
   const scale = 1; // จำนวนศัตรูไม่เพิ่มตามจำนวนผู้เล่น (heroes ไม่ใช้แล้ว)
   const cnt = (v) => Math.round(v * scale);
@@ -242,7 +268,7 @@ function surviveConfig(catId, total, heroes) {
     breakT: 3.2, // พักระหว่างคลื่น (วินาที)
     firstT: 2.5, // รอก่อนคลื่นแรก
     healFrac: 0.3, // จบคลื่นฟื้นเลือดผู้เล่นที่ยังรอด 30%
-    spawn: (n, rng) => waveRoster(n, heroes, rng, (ENEMY_CATEGORIES[catId] || {}).mix, (ENEMY_CATEGORIES[catId] || {}).extras).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
+    spawn: (n, rng) => waveRoster(n, heroes, rng, (ENEMY_CATEGORIES[catId] || {}).mix, (ENEMY_CATEGORIES[catId] || {}).extras, (ENEMY_CATEGORIES[catId] || {}).schedule).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
   };
 }
 
