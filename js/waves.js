@@ -73,6 +73,37 @@ const ENEMY_CATEGORIES = {
   },
 };
 
+// Minecraft แบ่งเป็น 2 กลุ่ม (2 หมวดในหน้าเลือก) ตัวละครมีลิขสิทธิ์ ผมไม่ได้วาดให้ ใส่ PNG ของคุณเองที่ imageDir/<role>.png
+// ยังไม่มีไฟล์ = เห็นเป็นบอลสีประจำตัวไปก่อน  mix = ตัวคูณจำนวนศัตรูแต่ละ role (ไม่ใส่ = 1) ทำให้สองกลุ่มสู้ไม่เหมือนกัน
+ENEMY_CATEGORIES.mc_pillager = {
+  name: "Minecraft · Pillager",
+  icon: "🏹",
+  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · ใส่รูปที่ assets/enemies/mc_pillager/",
+  skin: "sprite",
+  imageDir: "assets/enemies/mc_pillager/",
+  mix: { walker: 0.7, runner: 0.6, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย
+  roles: {
+    walker: { name: "Vindicator", color: "#7f8f96" },
+    runner: { name: "Vex", color: "#8fb8e0" },
+    spitter: { name: "Pillager", color: "#6f7478" },
+    brute: { name: "Ravager", color: "#5f4b45" },
+  },
+};
+ENEMY_CATEGORIES.mc_monster = {
+  name: "Minecraft · Monster",
+  icon: "🕷️",
+  desc: "มอนสเตอร์กลางคืน: Zombie เดินเป็นฝูง · Spider วิ่งไว · Skeleton ยิงธนู · Enderman เป็นมินิบอส · ใส่รูปที่ assets/enemies/mc_monster/",
+  skin: "sprite",
+  imageDir: "assets/enemies/mc_monster/",
+  mix: { walker: 1.2, runner: 1.4, spitter: 0.9 }, // ฝูงเดิน+วิ่งเยอะ
+  roles: {
+    walker: { name: "Zombie", color: "#5f9a58" },
+    runner: { name: "Spider", color: "#4a3d44" },
+    spitter: { name: "Skeleton", color: "#cfd2c8" },
+    brute: { name: "Enderman", color: "#3b2a50" },
+  },
+};
+
 const DEFAULT_ENEMY_CATEGORY = "zombie";
 const WAVE_TOTAL_CHOICES = [5, 10, 0]; // 0 = ไม่จำกัด (เล่นจนตาย)
 const BRUTE_DEBUT_WAVE = 5; // คลื่นที่ brute โผล่ครั้งแรกเป็นมินิบอส (บอสจริงเพิ่มภายหลัง)
@@ -104,15 +135,16 @@ function makeEnemyDef(catId, role, n, boss) {
 }
 
 // รายชื่อศัตรูของคลื่นที่ n: [{role, boss}] heroes = จำนวนผู้เล่น (คนเยอะ = ศัตรูเยอะขึ้น)
-function waveRoster(n, heroes, rng) {
+function waveRoster(n, heroes, rng, mix) {
   rng = rng || Math.random;
+  mix = mix || {};
   const scale = 1; // จำนวนศัตรูไม่เพิ่มตามจำนวนผู้เล่น (heroes ไม่ใช้แล้ว)
   const cnt = (v) => Math.round(v * scale);
   const list = [];
   const add = (role, k, boss) => { for (let i = 0; i < k; i++) list.push({ role, boss: !!boss }); };
-  add("walker", cnt(3 + n * 1.6));
-  if (n >= 2) add("runner", cnt((n - 1) * 1.1));
-  if (n >= 3) add("spitter", cnt((n - 2) * 0.8));
+  add("walker", cnt((3 + n * 1.6) * (mix.walker || 1)));
+  if (n >= 2) add("runner", cnt((n - 1) * 1.1 * (mix.runner || 1)));
+  if (n >= 3) add("spitter", cnt((n - 2) * 0.8 * (mix.spitter || 1)));
   if (n === BRUTE_DEBUT_WAVE) add("brute", 1, true); // เปิดตัว: มินิบอส 1 ตัว
   else if (n > BRUTE_DEBUT_WAVE) add("brute", Math.max(1, Math.round((n - BRUTE_DEBUT_WAVE) / 3))); // หลังจากนั้น: ตัวอึดธรรมดา
   for (let i = list.length - 1; i > 0; i--) { // สลับลำดับ ให้ตัวหลากชนิดทยอยออกมาปนกัน
@@ -131,7 +163,7 @@ function surviveConfig(catId, total, heroes) {
     breakT: 3.2, // พักระหว่างคลื่น (วินาที)
     firstT: 2.5, // รอก่อนคลื่นแรก
     healFrac: 0.3, // จบคลื่นฟื้นเลือดผู้เล่นที่ยังรอด 30%
-    spawn: (n, rng) => waveRoster(n, heroes, rng).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
+    spawn: (n, rng) => waveRoster(n, heroes, rng, (ENEMY_CATEGORIES[catId] || {}).mix).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
   };
 }
 
