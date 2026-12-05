@@ -3616,6 +3616,7 @@ class Battle {
       if (p.slowSplash && t.ccT <= 0) {
         t.slowT = Math.max(t.slowT, p.slowSplash.dur);
         t.slowMult = Math.min(t.slowT > p.slowSplash.dur ? t.slowMult : 1, p.slowSplash.mult);
+        t.slowDark = true; // ติดยาชะลอ: วาดควันดำเทารอบตัว
       }
       if (p.mindDamage) this._hurtMind(t, p.mindDamage, p.x, p.y);
     }

@@ -117,20 +117,20 @@ ENEMY_CATEGORIES.mc_pillager = {
       skills: [{ type: "projectile", name: "ยิงหน้าไม้", shape: "arrow", cooldown: 2.6, initialCooldown: 1.2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 80 }],
     },
     brute: {
-      name: "Ravager", color: "#5f4b45", hp: 50,
+      name: "Ravager", color: "#5f4b45", hp: 50, speed: 105, // วิ่งไวขึ้นมาก (เดิม 60)
       skills: [
-        ENEMY_ROLES.brute.skills[0],
+        Object.assign({}, ENEMY_ROLES.brute.skills[0], { step: 420 }),
         // พุ่งชนของ Ravager: ถ้าคนที่โดนกำลังตั้งการ์ดอยู่ จะทำลายการ์ด (ดาเมจเต็มไม่ถูกลด) และสตั้นต่อ guardBreakStun วินาที
-        Object.assign({}, ENEMY_ROLES.brute.skills[1], { name: "พุ่งชน (ทำลายการ์ด)", maxRange: 400, breakGuard: true, guardBreakStun: 1.6 }),
+        Object.assign({}, ENEMY_ROLES.brute.skills[1], { name: "พุ่งชน (ทำลายการ์ด)", maxRange: 460, breakGuard: true, guardBreakStun: 1.6, cooldown: 3.6, initialCooldown: 1.8, speedMult: 4.2, homing: 2.4 }), // พุ่งเร็วขึ้น (ความเร็ว = speed x speedMult) ถี่ขึ้น เลี้ยวตามเป้าดีขึ้น
       ],
     },
     // ---- ตัวพิเศษ (ภาพ: witch.png / evoker.png / illusioner.png / ravrider.png ในโฟลเดอร์ imageDir ยังไม่มี = เห็นเป็นบอลสี) ----
     witch: {
       name: "Witch", color: "#6b3f8f", hp: 24,
       skills: [
-        // ปาขวดยาเป็นวิถีโค้ง ตกแตกสาดเป็นวง: พิษ = เสียเลือดต่อเนื่องแต่ไม่ตาย / ชะลอ = วิ่งช้าลง  ดื่มยาฟื้นเลือดเมื่อเหลือไม่ถึง 60%
-        { type: "projectile", name: "ยาพิษ", shape: "potion", potion: "poison", lob: true, splashR: 80, cooldown: 3.2, initialCooldown: 1.2, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 2, projectileSpeed: 340, projectileRadius: 10, poison: 6, poisonDps: 2 },
-        { type: "projectile", name: "ยาชะลอ", shape: "potion", potion: "slow", lob: true, splashR: 80, cooldown: 4.2, initialCooldown: 2.4, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 2, projectileSpeed: 320, projectileRadius: 10, slowOnHit: { dur: 3, mult: 0.5 } },
+        // ปาขวดยาเป็นวิถีโค้ง ปัด/ตีทิ้งไม่ได้ ตกแตกสาดเป็นวง: พิษ = เสียเลือดต่อเนื่องแต่ไม่ตาย / ชะลอ = วิ่งช้าลง  ดื่มยาฟื้นเลือดเมื่อเหลือไม่ถึง 60%
+        { type: "projectile", name: "ยาพิษ", shape: "potion", potion: "poison", lob: true, unblockable: true, splashR: 80, cooldown: 3.2, initialCooldown: 1.2, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 2, projectileSpeed: 340, projectileRadius: 10, poison: 6, poisonDps: 2 },
+        { type: "projectile", name: "ยาชะลอ", shape: "potion", potion: "slow", lob: true, unblockable: true, splashR: 80, cooldown: 4.2, initialCooldown: 2.4, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 2, projectileSpeed: 320, projectileRadius: 10, slowOnHit: { dur: 3, mult: 0.5 } },
         { type: "drink", name: "ดื่มยาฟื้นฟู", cooldown: 9, initialCooldown: 4, frame: "idle", duration: 1.1, heal: 10, useBelow: 0.6 },
       ],
     },
@@ -166,11 +166,11 @@ ENEMY_CATEGORIES.mc_pillager = {
       { type: "projectile", name: "ธนูเงา", shape: "arrow", cooldown: 3.6, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 3, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
     ] },
     ravrider: {
-      name: "Pillager ขี่ Ravager", color: "#5f4b45", hp: 70, squadRole: "caller",
+      name: "Pillager ขี่ Ravager", color: "#5f4b45", hp: 70, speed: 105, squadRole: "caller",
       dismountRole: "spitter", // Ravager ล้ม Pillager กระโดดลงมาสู้ต่อด้วยตัวเอง
       skills: [
-        Object.assign({}, ENEMY_ROLES.brute.skills[0], { name: "ทุบ (Ravager)", damage: 11 }),
-        Object.assign({}, ENEMY_ROLES.brute.skills[1], { name: "พุ่งชนทะลวง (ทำลายการ์ด)", maxRange: 380, damage: 13, breakGuard: true, guardBreakStun: 1.4 }),
+        Object.assign({}, ENEMY_ROLES.brute.skills[0], { name: "ทุบ (Ravager)", damage: 11, step: 420 }),
+        Object.assign({}, ENEMY_ROLES.brute.skills[1], { name: "พุ่งชนทะลวง (ทำลายการ์ด)", maxRange: 460, damage: 13, breakGuard: true, guardBreakStun: 1.4, cooldown: 3.8, initialCooldown: 2, speedMult: 4.2, homing: 2.4 }),
         // คนขี่บนหลังยิงหน้าไม้ใส่ระหว่างที่ Ravager ยังไม่ได้ใช้ท่า
         { type: "projectile", name: "ยิงหน้าไม้ (คนขี่)", shape: "arrow", cooldown: 3.0, initialCooldown: 1.6, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 80 },
       ],
@@ -213,7 +213,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     name: ov.name,
     color: ov.color,
     hp: boss && ov.bossHp ? ov.bossHp : ov.hp !== undefined ? ov.hp : Math.round(tpl.hp * hpM), // หมวดที่กำหนด hp เอง = ใช้ค่านั้นตลอดทุกคลื่น
-    speed: Math.round(tpl.speed * spM),
+    speed: Math.round((ov.speed || tpl.speed) * spM), // หมวดกำหนดความเร็วเองได้ (ov.speed)
     radius: tpl.radius,
     kite: ov.kite || null, // รักษาระยะ (ถอย/วนรอบเป้า) ดู battle.js _kite
     evade: ov.evade || null, // หลบเมื่อโดนตี (ใช้ระบบ def.evade เดิม)

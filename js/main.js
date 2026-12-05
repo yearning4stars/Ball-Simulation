@@ -2158,9 +2158,10 @@ function handleEvents(events) {
       spawnParticles(e.x, e.y, "#3a4290", 12, 220);
       spawnParticles(e.tx, e.ty, "#9fe8ff", 12, 220);
     } else if (e.type === "potionSplash") {
-      const c = e.potion === "slow" ? "#6ec6ff" : "#8be05a";
+      const c = e.potion === "slow" ? "#4a4d57" : "#8be05a";
       spawnParticles(e.x, e.y, c, 22, 260);
-      spawnParticles(e.x, e.y, "#ffffff", 6, 160);
+      spawnParticles(e.x, e.y, e.potion === "slow" ? "#9a9ea8" : "#ffffff", 8, 160);
+      if (e.potion === "slow") spawnParticles(e.x, e.y, "#1c1d22", 10, 200);
       splashRings.push({ x: e.x, y: e.y, r: e.r || 80, t: 0, color: c });
     } else if (e.type === "poison") {
       spawnParticles(e.x, e.y, "#7fd23c", 10, 150);
@@ -4403,7 +4404,7 @@ function drawPotion(p) {
   if (p.lob) {
     const s = Math.min(1, p.t / Math.max(0.01, p.lobT));
     lift = Math.sin(Math.PI * s) * p.lobH;
-    const colw = p.potion === "slow" ? "110,198,255" : "139,224,90";
+    const colw = p.potion === "slow" ? "90,94,106" : "139,224,90";
     ctx.save();
     ctx.setLineDash([6, 6]);
     ctx.strokeStyle = "rgba(" + colw + ",0.55)"; ctx.lineWidth = 2;
@@ -4414,7 +4415,7 @@ function drawPotion(p) {
     ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * (1 - 0.3 * Math.sin(Math.PI * s)), p.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
   }
   p = Object.assign({}, p, { x: p.x, y: p.y - lift });
-  const col = p.potion === "slow" ? "#6ec6ff" : "#8be05a";
+  const col = p.potion === "slow" ? "#4d505b" : "#8be05a";
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.t * 9);
@@ -4587,6 +4588,26 @@ function drawEgoAura(f) {
 }
 
 // ตัวที่เลือดไหล: หยดเลือดร่วงจากตัว
+// ยาชะลอ: ควันสีดำ-เทาหนืดๆ วนรอบตัว
+function drawDarkSlow(f) {
+  const t = performance.now() / 1000;
+  ctx.save();
+  const g = ctx.createRadialGradient(f.x, f.y, f.r * 0.3, f.x, f.y, f.r * 1.3);
+  g.addColorStop(0, "rgba(40,42,50,0)");
+  g.addColorStop(1, "rgba(40,42,50," + (0.4 + 0.1 * Math.sin(t * 4)).toFixed(2) + ")");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 1.3, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    const ph = (t * 0.5 + i / 5) % 1;
+    ctx.globalAlpha = 0.7 * (1 - ph);
+    ctx.fillStyle = i % 2 ? "#2b2d33" : "#6b6f7a";
+    ctx.beginPath();
+    ctx.arc(f.x + Math.cos(i * 2.4 + t * 0.8) * f.r * 0.75, f.y + f.r * 0.6 - ph * f.r * 1.3, 4 + 4 * (1 - ph), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // พิษ: หมอกเขียวจางรอบตัว + ฟองพิษลอยขึ้น (ต่างจากเลือดไหลสีแดง/Wither สีขาว)
 function drawPoison(f) {
   const t = performance.now() / 1000;
@@ -6247,6 +6268,7 @@ function render() {
       if (f.def.armorAt) drawWitherSelf(f);
       if (f.bleedT > 0) drawBleed(f);
       if (f.poisonT > 0) drawPoison(f);
+      if (f.slowT > 0 && f.slowDark) drawDarkSlow(f);
       if (f.plungerT > 0) drawStuckPlunger(f);
       if (f.mind > 4 || f.stun > 0 || battle.isDazed(f)) drawMindAura(f);
       if (f.tridentAway > 0 && f.def.tridentShield) drawTridentShield(f);
