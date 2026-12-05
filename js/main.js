@@ -2142,7 +2142,7 @@ function handleEvents(events) {
       spawnParticles(e.x, e.y, e.boss ? "#ff6a5a" : "#9fbf7a", e.boss ? 18 : 5, e.boss ? 260 : 110);
       if (e.boss) shake = Math.max(shake, 8);
     } else if (e.type === "waveStart") {
-      waveBanner = { text: "คลื่นที่ " + e.n + (e.total ? " / " + e.total : ""), sub: e.boss ? "👑 บอสมาแล้ว!" : "ศัตรู " + e.count + " ตัว", t: 2.2, boss: e.boss };
+      waveBanner = { text: "คลื่นที่ " + e.n + (e.total ? " / " + e.total : ""), sub: e.boss ? "👑 มินิบอสมาแล้ว!" : "ศัตรู " + e.count + " ตัว", t: 2.2, boss: e.boss };
       waveMusicSet({ state: "fight", n: e.n, total: e.total, boss: e.boss, category: battle.wave ? battle.wave.cfg.category : null });
     } else if (e.type === "waveClear") {
       waveBanner = { text: "เคลียร์คลื่น " + e.n + "!", sub: e.total && e.n >= e.total ? "" : "ฟื้นเลือดเล็กน้อย", t: 2.2, boss: false };
@@ -3638,7 +3638,7 @@ function drawWaveHud(b) {
   const total = w.total ? " / " + w.total : "";
   let line;
   if (w.state === "break") line = (w.n ? "พักก่อนคลื่น " + (w.n + 1) + total : "เตรียมตัว… คลื่น 1" + total) + "  ·  อีก " + Math.max(1, Math.ceil(w.t)) + " วิ";
-  else line = "คลื่น " + w.n + total + "  ·  ศัตรูเหลือ " + (b._enemiesAlive() + w.queue.length) + (w.boss ? "  ·  👑 บอส" : "") + "  ·  กำจัดแล้ว " + (w.kills + b.fighters.filter((f) => f.team === 1 && f.hp <= 0).length);
+  else line = "คลื่น " + w.n + total + "  ·  ศัตรูเหลือ " + (b._enemiesAlive() + w.queue.length) + (w.boss ? "  ·  👑 มินิบอส" : "") + "  ·  กำจัดแล้ว " + (w.kills + b.fighters.filter((f) => f.team === 1 && f.hp <= 0).length);
   ctx.save();
   ctx.font = "700 15px " + FONT;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";

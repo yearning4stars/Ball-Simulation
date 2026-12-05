@@ -2,7 +2,8 @@
 //  โหมดเอาชีวิตรอดเป็นคลื่น (Survival Waves)
 //
 //  ผู้เล่น 1-4 คน (ทีม 0) รับมือศัตรู (ความยากไม่เปลี่ยนตามจำนวนผู้เล่น)ที่ทยอยเข้ามาเป็นคลื่นๆ ผ่านครบ = ชนะ (หรือเล่นไม่จำกัดจนตาย)
-//  ทุกๆ 5 คลื่นมีบอส (role "brute") คลื่นยิ่งสูงยิ่งเยอะและอึดขึ้น
+//  role "brute" เปิดตัวเป็นมินิบอส 1 ตัวในคลื่น BRUTE_DEBUT_WAVE เท่านั้น หลังจากนั้นเป็นแค่ตัวอึดธรรมดา (ไม่ใช่บอส)
+//  บอสจริงจะเพิ่มภายหลัง  คลื่นยิ่งสูงยิ่งเยอะและอึดขึ้น
 //
 //  หมวดศัตรู = ENEMY_CATEGORIES (เพิ่มหมวดใหม่ได้โดยเพิ่มรายการ ไม่ต้องแก้ที่อื่น)
 //    skin: "ball"   = ตัววาดด้วยโค้ด (สไตล์อยู่ใน BALL_STYLES ของ main.js คีย์ "<หมวด>_<role>")
@@ -48,7 +49,7 @@ const ENEMY_CATEGORIES = {
   zombie: {
     name: "ซอมบี้",
     icon: "🧟",
-    desc: "ฝูงเดินช้า มีตัวพุ่งและตัวถ่มกรด บอสคือซอมบี้ยักษ์",
+    desc: "ฝูงเดินช้า มีตัวพุ่งและตัวถ่มกรด ซอมบี้ยักษ์เป็นมินิบอสตอนเปิดตัว แล้วเป็นตัวอึดธรรมดา",
     skin: "ball", // วาดด้วยโค้ด (ไม่ต้องมีรูป)
     roles: {
       walker: { name: "ซอมบี้", color: "#7fae5a" },
@@ -74,13 +75,13 @@ const ENEMY_CATEGORIES = {
 
 const DEFAULT_ENEMY_CATEGORY = "zombie";
 const WAVE_TOTAL_CHOICES = [5, 10, 0]; // 0 = ไม่จำกัด (เล่นจนตาย)
-const BOSS_EVERY = 5;
+const BRUTE_DEBUT_WAVE = 5; // คลื่นที่ brute โผล่ครั้งแรกเป็นมินิบอส (บอสจริงเพิ่มภายหลัง)
 
 // คีย์ของศัตรู ใช้เป็นคีย์ภาพ/สไตล์บอล เช่น "zombie_walker"
 const enemyKey = (cat, role) => cat + "_" + role;
 
 // สร้าง def ของศัตรูสำหรับคลื่นที่ n (คลื่นสูงขึ้น = อึด/แรง/เร็วขึ้นเล็กน้อย)
-function makeEnemyDef(catId, role, n) {
+function makeEnemyDef(catId, role, n, boss) {
   const cat = ENEMY_CATEGORIES[catId] || ENEMY_CATEGORIES[DEFAULT_ENEMY_CATEGORY];
   const tpl = ENEMY_ROLES[role];
   const ov = cat.roles[role];
@@ -96,23 +97,24 @@ function makeEnemyDef(catId, role, n) {
     speed: Math.round(tpl.speed * spM),
     radius: tpl.radius,
     skin: cat.skin,
-    boss: role === "brute",
+    boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
     frames: { idle: cat.skin === "sprite" ? cat.imageDir + role + ".png" : "" },
     skills: tpl.skills.map((s) => Object.assign({}, s, { damage: Math.max(1, Math.round(s.damage * dmgM)) })),
   };
 }
 
-// รายชื่อศัตรูของคลื่นที่ n (แค่ role) heroes = จำนวนผู้เล่น (คนเยอะ = ศัตรูเยอะขึ้น)
+// รายชื่อศัตรูของคลื่นที่ n: [{role, boss}] heroes = จำนวนผู้เล่น (คนเยอะ = ศัตรูเยอะขึ้น)
 function waveRoster(n, heroes, rng) {
   rng = rng || Math.random;
   const scale = 1; // จำนวนศัตรูไม่เพิ่มตามจำนวนผู้เล่น (heroes ไม่ใช้แล้ว)
   const cnt = (v) => Math.round(v * scale);
   const list = [];
-  const add = (role, k) => { for (let i = 0; i < k; i++) list.push(role); };
+  const add = (role, k, boss) => { for (let i = 0; i < k; i++) list.push({ role, boss: !!boss }); };
   add("walker", cnt(3 + n * 1.6));
   if (n >= 2) add("runner", cnt((n - 1) * 1.1));
   if (n >= 3) add("spitter", cnt((n - 2) * 0.8));
-  if (n % BOSS_EVERY === 0) add("brute", Math.max(1, Math.round((n / BOSS_EVERY) * Math.max(1, scale * 0.8))));
+  if (n === BRUTE_DEBUT_WAVE) add("brute", 1, true); // เปิดตัว: มินิบอส 1 ตัว
+  else if (n > BRUTE_DEBUT_WAVE) add("brute", Math.max(1, Math.round((n - BRUTE_DEBUT_WAVE) / 3))); // หลังจากนั้น: ตัวอึดธรรมดา
   for (let i = list.length - 1; i > 0; i--) { // สลับลำดับ ให้ตัวหลากชนิดทยอยออกมาปนกัน
     const j = Math.floor(rng() * (i + 1));
     [list[i], list[j]] = [list[j], list[i]];
@@ -129,7 +131,7 @@ function surviveConfig(catId, total, heroes) {
     breakT: 3.2, // พักระหว่างคลื่น (วินาที)
     firstT: 2.5, // รอก่อนคลื่นแรก
     healFrac: 0.3, // จบคลื่นฟื้นเลือดผู้เล่นที่ยังรอด 30%
-    spawn: (n, rng) => waveRoster(n, heroes, rng).map((role) => makeEnemyDef(catId, role, n)),
+    spawn: (n, rng) => waveRoster(n, heroes, rng).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
   };
 }
 
