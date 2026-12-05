@@ -104,10 +104,12 @@ class Battle {
   // เป้าหมายหลักของ f = ศัตรูที่อยู่ใกล้ที่สุด
   _target(f) {
     if (f.duel && f.duel.target.hp > 0) return f.duel.target; // ดวลอยู่: เล็งแต่คู่ดวล
-    if (f.focus && f.focus.t > 0 && f.focus.target.hp > 0 && f.focus.target.team !== f.team) return f.focus.target; // กองโจมตี: เพื่อนเรียก/ขอความช่วยเหลือให้โฟกัสคนนี้ (_squad)
+    if (f.focus && f.focus.t > 0 && f.focus.target.hp > 0 && f.focus.target.team !== f.team && !this._shadowed(f.focus.target, f)) return f.focus.target; // กองโจมตี: เพื่อนเรียก/ขอความช่วยเหลือให้โฟกัสคนนี้ (_squad)
     let best = null;
     let bd = Infinity;
+    let hidden = false;
     for (const g of this._foes(f)) {
+      if (this._shadowed(g, f)) { hidden = true; continue; } // อยู่ในเงา ไกลเกิน: ล็อกเป้าไม่ได้
       const d = Math.hypot(g.x - f.x, g.y - f.y);
       if (d < bd) { bd = d; best = g; }
     }
@@ -116,9 +118,10 @@ class Battle {
     if (tm && best) {
       const mx = (f.x + tm.x) / 2, my = (f.y + tm.y) / 2;
       let fb = null, fd = Infinity;
-      for (const g of this._foes(f)) { const d = Math.hypot(g.x - mx, g.y - my) + g.hp * 1.5; if (d < fd) { fd = d; fb = g; } }
+      for (const g of this._foes(f)) { if (this._shadowed(g, f)) continue; const d = Math.hypot(g.x - mx, g.y - my) + g.hp * 1.5; if (d < fd) { fd = d; fb = g; } }
       if (fb && Math.hypot(fb.x - f.x, fb.y - f.y) < bd * 1.7 + 80) best = fb;
     }
+    if (!best && hidden) return f; // ศัตรูทุกตัวซ่อนอยู่ในเงา = ไม่มีเป้าให้เล็ง (hasFoe = false)
     return best || this.fighters.find((g) => g !== f && g.hp > 0) || f;
   }
 
@@ -385,6 +388,7 @@ class Battle {
         if (!f.cast && !this._chaseHamster(f, fdt) && !this._chaseFlowers(f, enemy, fdt)) this._approach(f, enemy, fdt); // ว่างๆ: วิ่งไปเก็บดอกไม้ของตัวเอง ไม่งั้นเข้าหาศัตรูให้อยู่ในระยะสกิล
         // ไม่มีศัตรูจริง (เช่นช่วงพักระหว่างคลื่น) _target จะถอยไปเลือกเพื่อน/ตัวเอง: ห้ามเริ่มสกิลใส่เพื่อนเด็ดขาด
         const hasFoe = enemy.team !== f.team && enemy !== f;
+        if (f.def.kite && hasFoe && !f.cast) this._kite(f, fdt); // รักษาระยะ
         if (f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
       }
@@ -658,7 +662,7 @@ class Battle {
         this._metaVision(f, enemy, sk, c, dt); // มองเห็นอนาคต: หลบกระสุน/คลื่น/การพุ่งของศัตรู
       } else if (sk.type === "dash" && sk.zigzag) {
         this._zigzagRun(f, enemy, sk, c, dt); // พุ่งไปๆ มาๆ ทะลุศัตรู (Lightning Rush)
-      } else if (sk.type === "dash" && sk.homing) {
+      } else if (sk.type === "dash" && sk.homing && !sk.away) {
         this._steer(f, enemy, sk.homing * dt); // เลี้ยวเข้าหาศัตรูเล็กน้อยระหว่างพุ่ง
       } else if (sk.type === "timeerase") {
         if (sk.backstab) this._backstabRun(f, enemy, sk, c, dt); // วนไปด้านหลังศัตรูแล้วพุ่งแทง
@@ -713,6 +717,7 @@ class Battle {
       // Lunge (โจมตีปกติ) ใช้ได้เมื่อพร้อม และไม่ใช้ระหว่างวงจรรำ (ยังมีดอกไม้ให้เก็บ หรือ Triple Threat พร้อมแทง)
       if (s2.requires === "lunge" && (!f.lunge || this.flowers.some((fl) => fl.owner === f) || this._stabReady(f, enemy))) continue;
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
+      if (s2.closeRange && this._nearestFoeDist(f) > s2.closeRange) continue; // สกิลหนี: ใช้เมื่อศัตรูเข้ามาใกล้เท่านั้น
       if (s2.type === "darkness" && this.darkness) continue; // มืดอยู่แล้ว
       if (s2.type === "shadowwarp" && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปได้เฉพาะในความมืดของตัวเอง
       if (s2.type === "drink" && f.hp > f.maxHp * (s2.useBelow || 0.6)) continue; // เลือดยังพอ: ไม่ดื่มยา
@@ -764,8 +769,9 @@ class Battle {
     if (sk.type === "dash") {
       f.dashTimer = sk.duration;
       f.dashMult = sk.speedMult;
-      const dx = enemy.x - f.x;
-      const dy = enemy.y - f.y;
+      let dx = enemy.x - f.x;
+      let dy = enemy.y - f.y;
+      if (sk.away) { const v = this._awayVec(f, enemy); dx = v.x; dy = v.y; } // แดชถอยหนี: พุ่งออกจากเป้า เลี่ยงกำแพง
       const len = Math.hypot(dx, dy) || 1;
       const sp = f.def.speed * sk.speedMult;
       f.vx = (dx / len) * sp;
@@ -2544,6 +2550,57 @@ class Battle {
     this.fangs = this.fangs.filter((g) => g.t < 0.5 && g.owner.hp > 0);
   }
 
+  // ---------- รักษาระยะ (def.kite {keep, flee, strafe}) ----------
+  _nearestFoeDist(f) {
+    let d = Infinity;
+    for (const g of this._foes(f)) d = Math.min(d, Math.hypot(g.x - f.x, g.y - f.y) - g.r);
+    return d;
+  }
+
+  // ทิศหนีออกจากเป้า ผสมแรงผลักจากกำแพง/มุม (เข้าหาตรงกลางเมื่อใกล้ขอบ) กันถอยติดมุมแล้วถูกต้อน
+  _awayVec(f, from) {
+    let ax = f.x - from.x, ay = f.y - from.y;
+    const l = Math.hypot(ax, ay) || 1;
+    ax /= l; ay /= l;
+    const m = 110;
+    ax += Math.max(0, (m - f.x) / m) - Math.max(0, (f.x - (this.w - m)) / m);
+    ay += Math.max(0, (m - f.y) / m) - Math.max(0, (f.y - (this.h - m)) / m);
+    return { x: ax, y: ay };
+  }
+
+  _kite(f, dt) {
+    const k = f.def.kite;
+    let near = null, nd = Infinity;
+    for (const g of this._foes(f)) { const d = Math.hypot(g.x - f.x, g.y - f.y); if (d < nd) { nd = d; near = g; } }
+    if (!near) return;
+    const turn = (ang, rate) => {
+      const cur = Math.atan2(f.vy, f.vx);
+      let diff = ang - cur;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this._rotate(f, Math.max(-rate, Math.min(rate, diff)));
+    };
+    if (nd < k.keep) { // เข้ามาใกล้เกินไป: ถอยออก (เร็วขึ้นยิ่งใกล้)
+      const v = this._awayVec(f, near);
+      turn(Math.atan2(v.y, v.x), (k.flee || 8) * dt);
+      f.dashTimer = Math.max(f.dashTimer, 0.1);
+      f.dashMult = 1 + 0.6 * (1 - nd / k.keep);
+    } else if (nd < k.keep * 1.5) { // ระยะพอดี: วนรอบเป้า (ตั้งฉากกับแนวมองเป้า) ไม่ยืนนิ่งให้โดนเล็ง
+      const side = (f.kiteSide = f.kiteSide || (this.rng() < 0.5 ? 1 : -1));
+      const base = Math.atan2(f.y - near.y, f.x - near.x) + side * Math.PI / 2;
+      const v = this._awayVec(f, { x: f.x - Math.cos(base) * 50, y: f.y - Math.sin(base) * 50 });
+      turn(Math.atan2(v.y, v.x), (k.strafe || 1.2) * dt);
+      if (this.rng() < dt * 0.25) f.kiteSide = -side; // นานๆ ครั้งเปลี่ยนทิศวน
+    }
+  }
+
+  // อยู่ในเงา: Illusioner/ร่างเงาตอนสนามมืด ผู้เล่นล็อกเป้าไม่ได้ ยกเว้นอยู่ใกล้ (อยู่ในวงสว่าง ~150 px)
+  _shadowed(g, from) {
+    const d = this.darkness;
+    if (!d || g.team === from.team || !(g === d.owner || g.owner === d.owner)) return false;
+    return Math.hypot(g.x - from.x, g.y - from.y) - g.r > (d.reveal || 150);
+  }
+
   // ---------- ความมืด / วาร์ปเงา (Illusioner) ----------
   _updateDarkness(dt) {
     const d = this.darkness;
@@ -2552,14 +2609,22 @@ class Battle {
     if (d.t >= d.life || d.owner.hp <= 0) { this.darkness = null; this.events.push({ type: "darknessEnd" }); }
   }
 
-  // วาร์ปไปอยู่ห่างเป้า 150-210 px ทิศสุ่ม (เอนไปทางด้านหลังเป้า) ไม่โดนดาเมจชั่วครู่ แล้วยิงต่อทันที
+  // วาร์ปหนีไปจุดที่ไกลผู้เล่นที่สุด ไม่โดนดาเมจชั่วครู่ แล้วยิงต่อทันที
   _shadowWarp(f, enemy, sk) {
     const ox = f.x, oy = f.y;
-    const away = Math.atan2(enemy.y - f.y, enemy.x - f.x) + Math.PI; // ทิศหลังเป้าเมื่อมองจากตัวร่าย
-    const a = away + (this.rng() - 0.5) * 2.4;
-    const d = 150 + this.rng() * 60;
-    f.x = Math.max(f.r, Math.min(this.w - f.r, enemy.x + Math.cos(a) * d));
-    f.y = Math.max(f.r, Math.min(this.h - f.r, enemy.y + Math.sin(a) * d));
+    // เลือกจุดโผล่จาก 16 จุดสุ่ม: ไกลผู้เล่นทุกคนมากที่สุด (สร้างระยะ) แต่ไม่ไกลเกิน 520 px และไม่ชิดกำแพง
+    const foes = this._foes(f).filter((g) => g.team !== f.team);
+    let best = null, bs = -Infinity;
+    for (let i = 0; i < 16; i++) {
+      const m = f.r + 40;
+      const x = m + this.rng() * (this.w - m * 2), y = m + this.rng() * (this.h - m * 2);
+      let dmin = Infinity;
+      for (const g of foes) dmin = Math.min(dmin, Math.hypot(g.x - x, g.y - y));
+      const score = Math.min(dmin, 420) - Math.hypot(x - ox, y - oy) * 0.15;
+      if (score > bs) { bs = score; best = { x, y }; }
+    }
+    if (!best) best = { x: this.w - ox, y: this.h - oy };
+    f.x = best.x; f.y = best.y;
     f.phaseT = Math.max(f.phaseT || 0, sk.phase || 0.35);
     f.knockX = 0; f.knockY = 0;
     for (let i = 0; i < f.skills.length; i++) if (f.skills[i].shape === "arrow") f.cds[i] = Math.min(f.cds[i], 0.25);

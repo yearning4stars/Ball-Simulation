@@ -30,7 +30,7 @@ const ENEMY_ROLES = {
   },
   spitter: {
     // ตัวยิงไกล ถ่มกระสุนใส่จากระยะ
-    hp: 20, speed: 66, radius: 24,
+    hp: 20, speed: 66, radius: 26, // Pillager/Vindicator/Witch/Evoker/Illusioner ขนาดเท่ากัน (26)
     skills: [
       { type: "projectile", name: "ถ่มกรด", cooldown: 2.2, initialCooldown: 1.0, frame: "idle", duration: 0.4, fireDelay: 0.2, damage: 5, projectileSpeed: 330, projectileRadius: 8 },
     ],
@@ -145,6 +145,8 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     illusioner: {
       name: "Illusioner", color: "#4a5fa8", hp: 24, bossHp: 120, // เป็นบอสคลื่น 10: เลือดเยอะขึ้น
+      kite: { keep: 340, flee: 9, strafe: 1.4 }, // ฉลาดขึ้น: พยายามอยู่ห่างผู้เล่น ≥ 340 px ถอยเมื่อโดนเข้าใกล้ วนรอบเป้าเมื่ออยู่ระยะพอดี
+      evade: { chance: 0.35, cd: 2.2, dur: 0.25, slide: 110 }, // มีโอกาสหลบเมื่อโดนตี
       skills: [
         // ธนูทำให้มืดบอด: โดนแล้วสติเสีย = เล็งเพี้ยน/คูลดาวน์ช้าลง
         { type: "projectile", name: "ธนูมืดบอด", shape: "arrow", cooldown: 3.0, initialCooldown: 1.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 6, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
@@ -152,9 +154,10 @@ ENEMY_CATEGORIES.mc_pillager = {
         { type: "conjure", name: "ร่างเงา", conjureRole: "decoy", count: 2, max: 2, life: 9, cooldown: 10, initialCooldown: 3, frame: "idle", duration: 0.9, fireDelay: 0.4 },
         // สนามมืดลง 10 วินาที (ผู้เล่นเห็นแค่รอบตัว) ระหว่างมืด Illusioner วาร์ปเงาไปโผล่ข้างเป้าแล้วยิงทันทีได้
         { type: "darkness", name: "ความมืดมิด", cooldown: 20, initialCooldown: 5, frame: "idle", duration: 1.2, fireDelay: 0.6, life: 10 },
-        { type: "shadowwarp", name: "วาร์ปเงา", cooldown: 3.2, initialCooldown: 6, frame: "idle", duration: 0.6, fireDelay: 0.25, phase: 0.35 },
-        // แดชพุ่งชนได้ตลอด ไม่ต้องรอความมืด
-        { type: "dash", name: "แดชเงา", cooldown: 4.5, initialCooldown: 3, frame: "idle", duration: 0.5, speedMult: 3.2, homing: 2.2, damage: 9, knockback: 220 },
+        // วาร์ปหนี: ใช้เมื่อผู้เล่นเข้ามาใกล้ (ภายใน closeRange) โผล่ในจุดที่ไกลผู้เล่นที่สุด แล้วยิงต่อทันที
+        { type: "shadowwarp", name: "วาร์ปเงา", cooldown: 3.2, initialCooldown: 5, frame: "idle", duration: 0.6, fireDelay: 0.25, phase: 0.35, closeRange: 260 },
+        // แดชถอย: ใช้เมื่อผู้เล่นเข้ามาใกล้ พุ่งออกห่างเป้า (ไม่ต้องรอความมืด) เลี้ยวหลบกำแพงให้เอง
+        { type: "dash", name: "แดชถอย", away: true, cooldown: 4.0, initialCooldown: 2.5, frame: "idle", duration: 0.5, speedMult: 3.2, damage: 6, knockback: 160, closeRange: 220 },
       ],
     },
     // ภาพลวงตา (ไม่อยู่ในรายชื่อคลื่น: Illusioner เรียกขึ้นมาเอง) ใช้รูปเดียวกับ Illusioner
@@ -212,6 +215,8 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     hp: boss && ov.bossHp ? ov.bossHp : ov.hp !== undefined ? ov.hp : Math.round(tpl.hp * hpM), // หมวดที่กำหนด hp เอง = ใช้ค่านั้นตลอดทุกคลื่น
     speed: Math.round(tpl.speed * spM),
     radius: tpl.radius,
+    kite: ov.kite || null, // รักษาระยะ (ถอย/วนรอบเป้า) ดู battle.js _kite
+    evade: ov.evade || null, // หลบเมื่อโดนตี (ใช้ระบบ def.evade เดิม)
     skin: cat.skin,
     boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
     frames: { idle: cat.skin === "sprite" ? cat.imageDir + (ov.imageRole || role) + ".png" : "" },
