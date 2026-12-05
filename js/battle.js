@@ -102,6 +102,7 @@ class Battle {
   // เป้าหมายหลักของ f = ศัตรูที่อยู่ใกล้ที่สุด
   _target(f) {
     if (f.duel && f.duel.target.hp > 0) return f.duel.target; // ดวลอยู่: เล็งแต่คู่ดวล
+    if (f.focus && f.focus.t > 0 && f.focus.target.hp > 0 && f.focus.target.team !== f.team) return f.focus.target; // กองโจมตี: เพื่อนเรียก/ขอความช่วยเหลือให้โฟกัสคนนี้ (_squad)
     let best = null;
     let bd = Infinity;
     for (const g of this._foes(f)) {
@@ -414,6 +415,7 @@ class Battle {
     this._updateLooseBalls(dt);
     this._updateBalls(dt);
     this._teamwork(dt);
+    this._squad(dt);
     this._updateFlowers(dt);
     this._updateGuests(dt);
     this._updateSpears(dt);
@@ -1495,6 +1497,73 @@ class Battle {
       f.spot = best;
     }
     if (f.spot && Math.hypot(f.spot.x - f.x, f.spot.y - f.y) > 50) this._steer(f, f.spot, 3.5 * dt);
+  }
+
+  // ---------- กองโจมตี (def.squad): Pillager กับ Vindicator สื่อสารกันจริง ----------
+  // 1) Pillager เริ่มเล็งหน้าไม้ใส่ใคร -> ตะโกนเรียก Vindicator ทุกตัวให้พุ่งไปหาคนนั้น (_target ของ Vindicator ถูกบังคับ 4.5 วินาที)
+  // 2) Vindicator โดนตี -> ร้องขอความช่วยเหลือ: Pillager ทุกตัวหันไปยิงคนที่อยู่ใกล้เขาที่สุดทันที (คูลดาวน์หน้าไม้เหลือ 0.3 วินาที)
+  // def.squadRole: "caller" = ผู้เรียก (Pillager) | "rusher" = ผู้บุก (Vindicator)  ตั้งที่ roles ของหมวดใน waves.js
+  _squad(dt) {
+    if (!this.wave) return;
+    const mem = this.fighters.filter((f) => f.team === 1 && f.hp > 0 && f.def.squad);
+    if (!mem.length) { this.sqQ = []; return; }
+    this.sqSayCd = Math.max(0, (this.sqSayCd || 0) - dt);
+    const callers = mem.filter((f) => f.def.squadRole === "caller");
+    const rushers = mem.filter((f) => f.def.squadRole === "rusher");
+    for (const f of mem) {
+      if (f.focus) { f.focus.t -= dt; if (f.focus.t <= 0 || f.focus.target.hp <= 0) f.focus = null; }
+    }
+    // คำตอบรับที่รอพูด (หน่วงเล็กน้อยให้เหมือนได้ยินแล้วตอบ)
+    this.sqQ = (this.sqQ || []).filter((q) => {
+      q.t -= dt;
+      if (q.t > 0) return true;
+      if (q.f.hp > 0) this._say(q.f, q.text, "ack");
+      return false;
+    });
+    const pick = (arr) => arr[Math.floor(this.rng() * arr.length)];
+    const nearestTo = (list, o) => list.reduce((b, g) => (!b || Math.hypot(g.x - o.x, g.y - o.y) < Math.hypot(b.x - o.x, b.y - o.y) ? g : b), null);
+
+    // (1) Pillager เริ่มเล็ง -> เรียก Vindicator
+    for (const c of callers) {
+      c.callCd = Math.max(0, (c.callCd || 0) - dt);
+      if (!c.cast || c.cast.sk.shape !== "arrow" || c.cast.sqCalled) continue;
+      c.cast.sqCalled = true;
+      const tgt = this._target(c);
+      if (!tgt || tgt.team === c.team || c.callCd > 0) continue;
+      const near = rushers.filter((v) => !(v.focus && v.focus.target === tgt));
+      if (!near.length) continue;
+      c.callCd = 4;
+      for (const v of near) v.focus = { target: tgt, t: 4.5, by: c };
+      this.events.push({ type: "squadCall", x: c.x, y: c.y, tx: tgt.x, ty: tgt.y, to: near.map((v) => ({ x: v.x, y: v.y })) });
+      if (this.sqSayCd <= 0) {
+        this.sqSayCd = 1.2;
+        this._say(c, pick(["เป้านั้น! บุกเลย!", "ตัวนั้นแหละ ไปเลย!", "จัดการมัน!"]), "plan");
+        this.sqQ.push({ t: 0.45, f: nearestTo(near, tgt), text: pick(["ไปแล้ว!", "รับทราบ!", "ฮึ่ม!"]) });
+      }
+    }
+
+    // (2) Vindicator โดนตี -> ขอความช่วยเหลือ
+    for (const v of rushers) {
+      if (v.sqHp === undefined) v.sqHp = v.hp;
+      const lost = v.sqHp - v.hp;
+      v.sqHp = v.hp;
+      v.helpCd = Math.max(0, (v.helpCd || 0) - dt);
+      if (lost <= 0 || v.helpCd > 0 || !callers.length) continue;
+      const foe = nearestTo(this._foes(v), v);
+      if (!foe) continue;
+      v.helpCd = 3.5;
+      for (const c of callers) {
+        c.focus = { target: foe, t: 4, by: v };
+        const i = c.skills.findIndex((k) => k.shape === "arrow");
+        if (i >= 0) c.cds[i] = Math.min(c.cds[i], 0.3);
+      }
+      this.events.push({ type: "squadCall", x: v.x, y: v.y, tx: foe.x, ty: foe.y, to: callers.map((c) => ({ x: c.x, y: c.y })), help: true });
+      if (this.sqSayCd <= 0) {
+        this.sqSayCd = 1.2;
+        this._say(v, pick(["ช่วยด้วย!", "โดนแล้ว ยิงให้ที!", "คนนี้แหละ!"]), "warn");
+        this.sqQ.push({ t: 0.45, f: nearestTo(callers, v), text: pick(["ยิงให้!", "รับทราบ!", "เล็งแล้ว!"]) });
+      }
+    }
   }
 
   _teamwork(dt) {
@@ -3275,8 +3344,17 @@ class Battle {
     for (const f of this.fighters) if (f.sealedT > 0) f.sealedT = Math.max(0, f.sealedT - dt);
   }
 
+  // ระยะจากจุด (px,py) ถึงเส้นตรงจาก (ax,ay) ไป (bx,by)
+  _segDist(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    const k = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+    return Math.hypot(px - (ax + dx * k), py - (ay + dy * k));
+  }
+
   _updateProjectiles(dt) {
     for (const p of this.projectiles) {
+      const ox = p.x, oy = p.y; // ตำแหน่งก่อนขยับ (ใช้เช็คกระสุนเร็วแบบลากเส้น กันทะลุตัว)
       const ps = p.timeless ? 1 : this._timeScale(p.x, p.y, p.owner); // อยู่ในวงชะลอเวลาของ Johan -> ช้าลง (ตรีศูลมิติไม่โดน)
       p.t += dt * ps;
       p.bx += p.dx * p.speed * dt * ps;
@@ -3317,7 +3395,9 @@ class Battle {
         // หลบไปแล้ว (Meta Vision) / อยู่นอกความจริง (ตัดเวลา): กระสุนบินทะลุผ่านไป
         if ((!p.rip && this._evaded(p, target)) || (target === this.eraser && !p.timeless)) continue;
         if (p.pierce && p.hits.includes(target)) continue; // ทะลุผ่านตัวที่โดนไปแล้ว
-        if (Math.hypot(target.x - p.x, target.y - p.y) < target.r + p.r) {
+        const reachD = target.r + p.r;
+        const touched = p.speed > 700 ? this._segDist(target.x, target.y, ox, oy, p.x, p.y) < reachD : Math.hypot(target.x - p.x, target.y - p.y) < reachD;
+        if (touched) {
           // เกราะ (Wither ตอนเลือดต่ำ): กระสุนโดนน้อยลง
           // เกราะ Wither กันได้เฉพาะ "กระสุน" (ดาบ พุ่งชน คลื่น ฯลฯ ไม่ลดดาเมจ)
           const armored = !p.rip && target.armor && target.def.armorProjMult !== undefined;

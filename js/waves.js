@@ -82,10 +82,18 @@ ENEMY_CATEGORIES.mc_pillager = {
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.6, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย
+  squad: true, // Pillager (caller) เรียก Vindicator (rusher) ให้บุกคนที่กำลังเล็ง / Vindicator โดนตีแล้วร้องเรียก Pillager ให้ยิงช่วย
   roles: {
-    walker: { name: "Vindicator", color: "#7f8f96" },
+    walker: {
+      name: "Vindicator", color: "#7f8f96", squadRole: "rusher",
+      skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันขวาน" })],
+    },
     runner: { name: "Vex", color: "#8fb8e0" },
-    spitter: { name: "Pillager", color: "#6f7478" },
+    spitter: {
+      name: "Pillager", color: "#6f7478", squadRole: "caller",
+      // ยิงลูกธนูจริง: ความเร็วเท่าธนู Minecraft (~60 บล็อก/วิ ≈ 14 เท่าของความเร็วเดินของ Vindicator 82px/s => 1200px/s) เห็นเส้นเล็งก่อนยิง 0.55 วินาที
+      skills: [{ type: "projectile", name: "ยิงหน้าไม้", shape: "arrow", cooldown: 2.6, initialCooldown: 1.2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 80 }],
+    },
     brute: { name: "Ravager", color: "#5f4b45" },
   },
 };
@@ -130,7 +138,9 @@ function makeEnemyDef(catId, role, n, boss) {
     skin: cat.skin,
     boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
     frames: { idle: cat.skin === "sprite" ? cat.imageDir + role + ".png" : "" },
-    skills: tpl.skills.map((s) => Object.assign({}, s, { damage: Math.max(1, Math.round(s.damage * dmgM)) })),
+    squad: !!cat.squad, // กองโจมตี: สมาชิกสื่อสารกันได้ (battle.js _squad)
+    squadRole: ov.squadRole || null,
+    skills: (ov.skills || tpl.skills).map((s) => Object.assign({}, s, { damage: Math.max(1, Math.round(s.damage * dmgM)) })),
   };
 }
 

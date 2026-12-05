@@ -1994,6 +1994,11 @@ function handleEvents(events) {
     } else if (e.type === "warn") {
       for (let i = 1; i <= 7; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 8, e.y + ((e.ty - e.y) * i) / 8, "#ff8a8a", 1, 50);
       metaRing(e.tx, e.ty, 80, "255,138,138", 0.3, 3, 0);
+    } else if (e.type === "squadCall") {
+      // เรียกเพื่อน: ประกายวิ่งจากผู้เรียกไปหาเพื่อนแต่ละตัว + วงแหวนที่เป้าหมาย (เขียว = เรียกบุก / แดง = ขอความช่วยเหลือ)
+      const col = e.help ? "#ff8a8a" : "#b9e6a8";
+      for (const o of e.to || []) for (let i = 1; i <= 6; i++) spawnParticles(e.x + ((o.x - e.x) * i) / 7, e.y + ((o.y - e.y) * i) / 7, col, 1, 40);
+      metaRing(e.tx, e.ty, 70, e.help ? "255,138,138" : "185,230,168", 0.35, 3, 0);
     } else if (e.type === "metaShare") {
       for (let i = 1; i <= 8; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 9, e.y + ((e.ty - e.y) * i) / 9, "#9fe8ff", 1, 50);
       metaRing(e.tx, e.ty, 110, "159,232,255", 0.5, 4, 0);
@@ -3252,17 +3257,25 @@ function drawFighter(f, key) {
   } else if (skinKind(f.skin || skinForKey(key)) === "ball") {
     drawCodeBall(ctx, key, f.def, f.r, { flash: f.hitFlash > 0, casting: !!f.cast, hp: Math.ceil(f.hp), facing: f.facing, horn: f.hornT || 0, armor: !!f.armor });
   } else if (img) {
+    // ศัตรูโหมดคลื่นที่ใช้ภาพไม่จัตุรัส (เช่น ตัวสูง): คงสัดส่วนเดิมของภาพ ไม่ยืดให้เป็นสี่เหลี่ยมจัตุรัส เท้าแตะเงา
+    const asp = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+    let dw = size, dh = size, top = -size / 2;
+    if (f.isEnemy && Math.abs(asp - 1) > 0.08) {
+      if (asp < 1) { dh = size * 1.25; dw = dh * asp; } else { dw = size; dh = dw / asp; }
+      top = f.r * 1.05 - dh; // ขอบล่างของภาพอยู่ที่เท้า
+    }
     if (f.hitFlash > 0) {
       // วาบขาวตอนโดนตี: ทาสีขาวบนสำเนาของภาพ (canvas แยก) เพื่อให้ทาเฉพาะส่วนตัวละคร ไม่ทาทั้งกล่อง
-      flashCv.width = flashCv.height = Math.ceil(size);
+      flashCv.width = Math.ceil(dw);
+      flashCv.height = Math.ceil(dh);
       flashCtx.drawImage(img, 0, 0, flashCv.width, flashCv.height);
       flashCtx.globalCompositeOperation = "source-atop";
       flashCtx.globalAlpha = Math.min(1, f.hitFlash / 0.15) * 0.7;
       flashCtx.fillStyle = "#fff";
       flashCtx.fillRect(0, 0, flashCv.width, flashCv.height);
-      ctx.drawImage(flashCv, -size / 2, -size / 2, size, size);
+      ctx.drawImage(flashCv, -dw / 2, top, dw, dh);
     } else {
-      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.drawImage(img, -dw / 2, top, dw, dh);
     }
   } else {
     // ไม่มีภาพ -> วาดเป็นบอลสีแทน
@@ -4266,6 +4279,48 @@ function drawStuckPlunger(f) {
   ctx.beginPath(); ctx.moveTo(4, -13); ctx.quadraticCurveTo(-14, -13, -14, 0); ctx.quadraticCurveTo(-14, 13, 4, 13); ctx.closePath();
   ctx.fill(); ctx.stroke();
   ctx.restore();
+}
+
+// ลูกธนู (Pillager): ก้านไม้ ปลายเหล็ก ขนนกท้าย + เส้นความเร็วจางๆ ด้านหลัง
+function drawArrow(p) {
+  const a = Math.atan2(p.dy, p.dx);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(a);
+  ctx.strokeStyle = "rgba(235,228,205,0.30)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-86, 0); ctx.lineTo(-34, 0); ctx.stroke();
+  ctx.strokeStyle = "#8a6a3a"; // ก้านไม้
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(12, 0); ctx.stroke();
+  ctx.fillStyle = "#e8e4d6"; // ขนนก 2 ใบท้ายก้าน
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-38, -6); ctx.lineTo(-24, -6); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-38, 6); ctx.lineTo(-24, 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#aab0b6"; // ปลายเหล็ก
+  ctx.beginPath(); ctx.moveTo(10, -4.5); ctx.lineTo(22, 0); ctx.lineTo(10, 4.5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// เส้นเล็งตอน Pillager ง้างหน้าไม้ (ก่อนปล่อยลูกธนู): จางๆ แล้วเข้มขึ้นจนถึงจังหวะยิง ผู้เล่นพอมีเวลาเห็น
+function drawArrowTelegraph() {
+  for (const f of battle.fighters) {
+    const c = f.cast;
+    if (f.hp <= 0 || !c || !c.sk || c.sk.shape !== "arrow" || c.shots > 0) continue;
+    const e = battle._target(f);
+    if (!e || e === f || e.team === f.team) continue;
+    const k = Math.min(1, c.t / Math.max(0.01, c.sk.fireDelay || 0.5));
+    const a = Math.atan2(e.y - f.y, e.x - f.x);
+    ctx.save();
+    ctx.globalAlpha = 0.12 + 0.5 * k;
+    ctx.strokeStyle = "#ff6a5a";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([9, 9]);
+    ctx.beginPath();
+    ctx.moveTo(f.x + Math.cos(a) * (f.r + 4), f.y + Math.sin(a) * (f.r + 4));
+    ctx.lineTo(f.x + Math.cos(a) * 520, f.y + Math.sin(a) * 520);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawDart(p) {
@@ -5637,7 +5692,7 @@ const SKILL_ICONS = {
 };
 function skillIcon(sk) {
   if (sk.icon) return sk.icon;
-  if (sk.type === "projectile") return sk.shape === "note" ? "🎵" : sk.shape === "text" ? "💬" : "🎯";
+  if (sk.type === "projectile") return sk.shape === "note" ? "🎵" : sk.shape === "text" ? "💬" : sk.shape === "arrow" ? "🏹" : "🎯";
   return SKILL_ICONS[sk.type] || "✨";
 }
 
@@ -6079,6 +6134,7 @@ function render() {
     drawBallTrail();
     for (const b of battle.balls) drawBall(b);
     drawMetaFx();
+    drawArrowTelegraph();
     for (const p of battle.projectiles) {
       gray(battle.isDazed(p.owner));
       if (p.shape === "note") { drawNote(p); gray(false); continue; }
@@ -6087,6 +6143,7 @@ function render() {
       if (p.shape === "witherskull") { drawWitherSkull(p); gray(false); continue; }
       if (p.shape === "soccer") { drawSoccer(p); gray(false); continue; }
       if (p.shape === "dart") { drawDart(p); gray(false); continue; }
+      if (p.shape === "arrow") { drawArrow(p); gray(false); continue; }
       if (p.shape === "plunger") { drawPlunger(p); gray(false); continue; }
       if (p.shape === "trident") { drawTridentProj(p); gray(false); continue; }
       if (p.shape === "basketball") { drawBasketball(p); gray(false); continue; }
