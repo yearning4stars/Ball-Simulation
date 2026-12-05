@@ -85,17 +85,17 @@ ENEMY_CATEGORIES.mc_pillager = {
   squad: true, // Pillager (caller) เรียก Vindicator (rusher) ให้บุกคนที่กำลังเล็ง / Vindicator โดนตีแล้วร้องเรียก Pillager ให้ยิงช่วย
   roles: {
     walker: {
-      name: "Vindicator", color: "#7f8f96", squadRole: "rusher",
+      name: "Vindicator", color: "#7f8f96", hp: 12, squadRole: "rusher",
       skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันขวาน" })],
     },
-    runner: { name: "Vex", color: "#8fb8e0", pack: 3 }, // เกิดเป็นกลุ่ม 3 ตัวพร้อมกัน
+    runner: { name: "Vex", color: "#8fb8e0", hp: 7, pack: 3 }, // เกิดเป็นกลุ่ม 3 ตัวพร้อมกัน
     spitter: {
-      name: "Pillager", color: "#6f7478", squadRole: "caller",
+      name: "Pillager", color: "#6f7478", hp: 12, squadRole: "caller",
       // ยิงลูกธนูจริง: ความเร็วเท่าธนู Minecraft (~60 บล็อก/วิ ≈ 14 เท่าของความเร็วเดินของ Vindicator 82px/s => 1200px/s) เห็นเส้นเล็งก่อนยิง 0.55 วินาที
       skills: [{ type: "projectile", name: "ยิงหน้าไม้", shape: "arrow", cooldown: 2.6, initialCooldown: 1.2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 80 }],
     },
     brute: {
-      name: "Ravager", color: "#5f4b45",
+      name: "Ravager", color: "#5f4b45", hp: 50,
       skills: [
         ENEMY_ROLES.brute.skills[0],
         // พุ่งชนของ Ravager: ถ้าคนที่โดนกำลังตั้งการ์ดอยู่ จะทำลายการ์ด (ดาเมจเต็มไม่ถูกลด) และสตั้นต่อ guardBreakStun วินาที
