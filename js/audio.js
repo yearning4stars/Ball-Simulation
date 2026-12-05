@@ -35,6 +35,17 @@ class SoundFX {
     } catch (e) { /* ไม่มี localStorage ก็ข้าม */ }
   }
 
+  // สตรีมเสียงของเกม (เอฟเฟกต์ + เพลงธีม) ไว้ให้ปุ่มอัดคลิปใช้ ถ้าปิดเสียงอยู่คลิปก็จะเงียบ
+  recordStream() {
+    this.unlock();
+    if (!this.ctx || !this.master || !this.ctx.createMediaStreamDestination) return null;
+    if (!this.recDest) {
+      this.recDest = this.ctx.createMediaStreamDestination();
+      this.master.connect(this.recDest);
+    }
+    return this.recDest.stream;
+  }
+
   // เรียกจากการกดปุ่ม/คลิก เพื่อปลดล็อกเสียง
   unlock() {
     if (this.ctx) {

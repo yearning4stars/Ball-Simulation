@@ -474,3 +474,17 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 }
 .pk-tag.pk-form { top: auto; bottom: 6px; background: #5a3fa0; color: #efe6ff; }
 .pk-box.pk-box-sm { width: min(560px, 100%); }
+
+
+/* ---------- v41: อัดคลิป / สถิติ / สวิตช์ในตั้งค่า ---------- */
+#gbRec.rec-on { background: #7a1f2b; border-color: #d94a5e; color: #fff; font-weight: 700; animation: recPulse 1.2s ease-in-out infinite; }
+@keyframes recPulse { 50% { background: #5a141e; } }
+.set-row > button.on { background: #d9a441; border-color: #d9a441; color: #1c1608; font-weight: 700; }
+.st-empty { padding: 18px 6px; text-align: center; color: #b8b2a2; font-size: 0.85rem; }
+.st-line { font-size: 0.8rem; color: #d6d0c0; line-height: 1.5; }
+.st-row { display: grid; grid-template-columns: 12px 1fr auto; gap: 4px 8px; align-items: center; font-size: 0.8rem; }
+.st-dot { width: 10px; height: 10px; border-radius: 50%; }
+.st-name { font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-res { color: #c9c3b3; font-variant-numeric: tabular-nums; }
+.st-bar { grid-column: 1 / -1; height: 4px; background: #333; border-radius: 2px; overflow: hidden; }
+.st-bar > div { height: 100%; }

@@ -710,6 +710,8 @@ class Battle {
     if (sk.staminaCost) this._spendStamina(f, sk.staminaCost);
     if (sk.requires === "lunge") f.lunge = false;
     f.cast = { i: pick, sk, t: 0, shots: 0, fired: false, hit: false };
+    f.lastSkillName = sk.name || null; // ใช้บอกว่าสกิลไหนปิดเกม (kill cam / คำบรรยาย)
+    f.lastSkillAt = this.time;
     f.frame = sk.frame || "idle";
     this._announce(f, sk);
     if (sk.type === "metavision" && f.def.teamwork) this._shareMeta(f, sk);
@@ -3853,8 +3855,21 @@ class Battle {
       f.cast = null;
       f.frame = "idle";
       f.dashTimer = 0;
-      this.events.push({ type: "death", fighter: f, x: f.x, y: f.y });
+      this._lastDeath = f;
+      const kl = this._killerOf(f);
+      this.events.push({ type: "death", fighter: f, x: f.x, y: f.y, by: kl.by, skill: kl.skill });
     }
+  }
+
+  // ประมาณว่าใครเป็นคนปิดเกม: ศัตรูที่ใช้สกิลล่าสุด (ถ้าใช้ไม่เกิน 4 วินาทีก่อนหน้าถึงจะบอกชื่อสกิล)
+  _killerOf(victim) {
+    let best = null;
+    for (const g of this.fighters) {
+      if (g === victim || g.team === victim.team || g.lastSkillAt === undefined) continue;
+      if (!best || g.lastSkillAt > best.lastSkillAt) best = g;
+    }
+    if (!best) return { by: null, skill: null };
+    return { by: best, skill: this.time - best.lastSkillAt <= 4 ? best.lastSkillName : null };
   }
 
   _checkWinner() {
@@ -3869,7 +3884,9 @@ class Battle {
     } else if (!alive.length) this.winner = "draw";
     else if (teamsAlive.length === 1) this.winner = teamsAlive[0];
     if (this.winner !== null) {
-      this.events.push({ type: "ko" });
+      const koV = this._lastDeath || null;
+      const koK = koV ? this._killerOf(koV) : { by: null, skill: null };
+      this.events.push({ type: "ko", victim: koV, by: koK.by, skill: koK.skill });
       this.projectiles = []; // กระสุนและคลื่นที่ค้างอยู่หายไปพร้อมจบแมตช์
       this.balls = [];
       this.flowers = [];
