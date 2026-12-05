@@ -187,15 +187,43 @@ ENEMY_CATEGORIES.mc_monster = {
   name: "Minecraft · Monster",
   mcDeath: true,
   icon: "🕷️",
-  desc: "มอนสเตอร์กลางคืน: Zombie เดินเป็นฝูง · Spider วิ่งไว · Skeleton ยิงธนู · Enderman เป็นมินิบอส · ใส่รูปที่ assets/enemies/mc_monster/",
+  desc: "มอนสเตอร์กลางคืน: Zombie เดินเป็นฝูง · Spider วิ่งไว · Skeleton ยิงธนู · Enderman วาร์ปไปมา เป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Zombie 30 : Skeleton 13 : Spider 10 : Enderman 1) · ใส่รูปที่ assets/enemies/mc_monster/",
   skin: "sprite",
   imageDir: "assets/enemies/mc_monster/",
-  mix: { walker: 1.2, runner: 1.4, spitter: 0.9 }, // ฝูงเดิน+วิ่งเยอะ
+  // ตารางรายคลื่น รวม 10 คลื่น: Zombie (walker) 30 · Skeleton (spitter) 13 · Spider (runner) 10 · Enderman (brute) 1 = บอสท้ายคลื่น 10
+  schedule: [
+    { walker: 3, spitter: 1, runner: 1 },
+    { walker: 3, spitter: 1, runner: 1 },
+    { walker: 3, spitter: 1, runner: 1 },
+    { walker: 3, spitter: 1, runner: 1 },
+    { walker: 3, spitter: 1, runner: 1 },
+    { walker: 3, spitter: 1, runner: 1 },
+    { walker: 3, spitter: 2, runner: 1 },
+    { walker: 3, spitter: 2, runner: 1 },
+    { walker: 3, spitter: 2, runner: 1 },
+    { walker: 3, spitter: 1, runner: 1, brute: 1, boss: "brute" },
+  ],
   roles: {
     walker: { name: "Zombie", color: "#5f9a58" },
-    runner: { name: "Spider", color: "#4a3d44" },
-    spitter: { name: "Skeleton", color: "#cfd2c8" },
-    brute: { name: "Enderman", color: "#3b2a50" },
+    // Spider ขนาดเท่า Zombie/Skeleton (26) ยังวิ่งไวและกระโจนใส่เหมือนเดิม
+    runner: { name: "Spider", color: "#4a3d44", radius: 26 },
+    // Skeleton ยิงธนูจริง (กระสุนลูกธนู เล็กนำเป้า มีเส้นเล็งก่อนยิง)
+    spitter: {
+      name: "Skeleton", color: "#cfd2c8",
+      skills: [
+        { type: "projectile", name: "ยิงธนู", shape: "arrow", cooldown: 2.6, initialCooldown: 1.2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 5, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 50 },
+      ],
+    },
+    // Enderman ตัวใหญ่กว่านิดนึง (32) วาร์ปไปๆ มาๆ: วาร์ปไปหลังเป้าแล้วทุบทันที / ถูกประชิดแล้ววาร์ปหนี
+    brute: {
+      name: "Enderman", color: "#3b2a50", radius: 32, hp: 90, bossHp: 140,
+      evade: { chance: 0.25, cd: 2.4, dur: 0.2, slide: 90 },
+      skills: [
+        Object.assign({}, ENEMY_ROLES.brute.skills[0], { damage: 13, step: 360 }),
+        { type: "shadowwarp", name: "วาร์ปจู่โจม", free: true, mode: "behind", then: "slash", ender: true, farRange: 170, cooldown: 3.0, initialCooldown: 1.8, frame: "idle", duration: 0.55, fireDelay: 0.2, phase: 0.3 },
+        { type: "shadowwarp", name: "วาร์ปหนี", free: true, ender: true, closeRange: 130, cooldown: 2.6, initialCooldown: 4, frame: "idle", duration: 0.5, fireDelay: 0.15, phase: 0.35 },
+      ],
+    },
   },
 };
 
@@ -221,7 +249,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     color: ov.color,
     hp: boss && ov.bossHp ? ov.bossHp : ov.hp !== undefined ? ov.hp : Math.round(tpl.hp * hpM), // หมวดที่กำหนด hp เอง = ใช้ค่านั้นตลอดทุกคลื่น
     speed: Math.round((ov.speed || tpl.speed) * spM), // หมวดกำหนดความเร็วเองได้ (ov.speed)
-    radius: tpl.radius,
+    radius: ov.radius || tpl.radius, // หมวดกำหนดขนาดเองได้ (ov.radius)
     kite: ov.kite || null, // รักษาระยะ (ถอย/วนรอบเป้า) ดู battle.js _kite
     evade: ov.evade || null, // หลบเมื่อโดนตี (ใช้ระบบ def.evade เดิม)
     skin: cat.skin,

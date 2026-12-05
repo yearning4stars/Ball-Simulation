@@ -2156,8 +2156,8 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 70, text: "ความมืดปกคลุม!", life: 1.4, color: "#8fa0ff", size: 28 });
       spawnParticles(e.x, e.y, "#2a2f66", 18, 200);
     } else if (e.type === "shadowWarp") {
-      spawnParticles(e.x, e.y, "#3a4290", 12, 220);
-      spawnParticles(e.tx, e.ty, "#9fe8ff", 12, 220);
+      spawnParticles(e.x, e.y, e.ender ? "#7a2cc8" : "#3a4290", 12, 220);
+      spawnParticles(e.tx, e.ty, e.ender ? "#d79bff" : "#9fe8ff", 12, 220);
     } else if (e.type === "potionSplash") {
       const c = e.potion === "slow" ? "#4a4d57" : "#8be05a";
       spawnParticles(e.x, e.y, c, 22, 260);

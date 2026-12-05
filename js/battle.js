@@ -731,7 +731,8 @@ class Battle {
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
       if (s2.closeRange && this._nearestFoeDist(f) > s2.closeRange) continue; // สกิลหนี: ใช้เมื่อศัตรูเข้ามาใกล้เท่านั้น
       if (s2.type === "darkness" && this.darkness) continue; // มืดอยู่แล้ว
-      if (s2.type === "shadowwarp" && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปได้เฉพาะในความมืดของตัวเอง
+      if (s2.type === "shadowwarp" && !s2.free && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปเงาได้เฉพาะในความมืดของตัวเอง (free = วาร์ปได้ตลอด เช่น Enderman)
+      if (s2.farRange && this._nearestFoeDist(f) < s2.farRange) continue; // สกิลเข้าหา: ใช้เมื่อศัตรูอยู่ไกลพอ
       if (s2.type === "drink" && f.hp > f.maxHp * (s2.useBelow || 0.6)) continue; // เลือดยังพอ: ไม่ดื่มยา
       if (s2.type === "conjure" && this.fighters.filter((g) => g.owner === f && g.hp > 0).length + (s2.count || 1) > (s2.max || s2.count || 1)) continue; // สมุนที่เรียกไว้ยังเหลือเยอะ
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
@@ -2685,6 +2686,17 @@ class Battle {
   // วาร์ปหนีไปจุดที่ไกลผู้เล่นที่สุด ไม่โดนดาเมจชั่วครู่ แล้วยิงต่อทันที
   _shadowWarp(f, enemy, sk) {
     const ox = f.x, oy = f.y;
+    if (sk.mode === "behind") { // วาร์ปไปด้านหลังเป้า (ฝั่งตรงข้ามกับที่ยืนอยู่) ชิดพอทุบถึง
+      const a = Math.atan2(f.y - enemy.y, f.x - enemy.x) + Math.PI;
+      const d = enemy.r + f.r + 30;
+      f.x = Math.max(f.r, Math.min(this.w - f.r, enemy.x + Math.cos(a) * d));
+      f.y = Math.max(f.r, Math.min(this.h - f.r, enemy.y + Math.sin(a) * d));
+      f.phaseT = Math.max(f.phaseT || 0, sk.phase || 0.3);
+      f.knockX = 0; f.knockY = 0;
+      for (let i = 0; i < f.skills.length; i++) if (sk.then && f.skills[i].type === sk.then) f.cds[i] = Math.min(f.cds[i], 0.1); // ทุบทันทีหลังโผล่
+      this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y, ender: !!sk.ender });
+      return;
+    }
     // เลือกจุดโผล่จาก 16 จุดสุ่ม: ไกลผู้เล่นทุกคนมากที่สุด (สร้างระยะ) แต่ไม่ไกลเกิน 520 px และไม่ชิดกำแพง
     const foes = this._foes(f).filter((g) => g.team !== f.team);
     let best = null, bs = -Infinity;
@@ -2701,7 +2713,7 @@ class Battle {
     f.phaseT = Math.max(f.phaseT || 0, sk.phase || 0.35);
     f.knockX = 0; f.knockY = 0;
     for (let i = 0; i < f.skills.length; i++) if (f.skills[i].shape === "arrow") f.cds[i] = Math.min(f.cds[i], 0.25);
-    this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y });
+    this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y, ender: !!sk.ender });
   }
 
   // ---------- เรียกสมุน/ภาพลวง (type "conjure") ----------
