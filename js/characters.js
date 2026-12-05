@@ -119,6 +119,7 @@ const CHARACTERS = {
         damage: 11,
         projectileSpeed: 520,
         projectileRadius: 7,
+        aimSprite: { px: 0.37, py: -0.16, len: 0.9 }, // หมุนภาพปืนให้ลำกล้องชี้ไปทางที่ยิง และกระสุนออกจากปลายกระบอกจริง
       },
     ],
   },
@@ -1002,6 +1003,7 @@ const CHARACTERS = {
   // ตัวเลขเป็นค่าเสนอเริ่มต้น (ตึก ช้า ดาเมจหนัก) ปรับเองได้ตามใจ
   warden: {
     name: "Warden",
+    mcDeath: true, // ตายแบบ Minecraft: ล้มตะแคง 90° เรืองแดง แล้วหายไปเป็นควัน
     color: "#2de0d0", // ฟ้าเขียวเรืองแสงแบบ Sculk (ใช้กับชื่อและเอฟเฟกต์)
     hp: 170,
     speed: 135,
@@ -1147,6 +1149,7 @@ const CHARACTERS = {
   // ตัวเลขเป็นค่าเสนอเริ่มต้น ปรับเองได้ตามใจ
   wither: {
     name: "Wither",
+    mcDeath: true,
     color: "#e6e9f2", // ขาว (ใช้กับชื่อและเอฟเฟกต์)
     skins: ["sprite", "ball"], // ต้นฉบับ (ภาพกำหนดเอง) + บอลแบบ Warden
     hp: 150,

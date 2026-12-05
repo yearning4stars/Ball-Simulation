@@ -84,6 +84,7 @@ const ENEMY_CATEGORIES = {
 // ยังไม่มีไฟล์ = เห็นเป็นบอลสีประจำตัวไปก่อน  mix = ตัวคูณจำนวนศัตรูแต่ละ role (ไม่ใส่ = 1) ทำให้สองกลุ่มสู้ไม่เหมือนกัน
 ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
+  mcDeath: true,
   icon: "🏹",
   desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ร่างเงา+ความมืด+วาร์ป+แดช+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : ขี่ Ravager 1 : Illusioner 1) · ใส่รูปที่ assets/enemies/mc_pillager/",
   skin: "sprite",
@@ -179,6 +180,7 @@ ENEMY_CATEGORIES.mc_pillager = {
 };
 ENEMY_CATEGORIES.mc_monster = {
   name: "Minecraft · Monster",
+  mcDeath: true,
   icon: "🕷️",
   desc: "มอนสเตอร์กลางคืน: Zombie เดินเป็นฝูง · Spider วิ่งไว · Skeleton ยิงธนู · Enderman เป็นมินิบอส · ใส่รูปที่ assets/enemies/mc_monster/",
   skin: "sprite",
@@ -221,6 +223,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
     frames: { idle: cat.skin === "sprite" ? cat.imageDir + (ov.imageRole || role) + ".png" : "" },
     decoy: !!ov.decoy, // ภาพลวงตา: วาดโปร่งแสงกะพริบ
+    mcDeath: !!cat.mcDeath && !ov.decoy, // ตายแบบ Minecraft (ล้ม 90° เรืองแดง) ร่างเงาไม่ใช้
     squad: !!cat.squad, // กองโจมตี: สมาชิกสื่อสารกันได้ (battle.js _squad)
     squadRole: ov.squadRole || null,
     pack: minion ? 1 : ov.pack || 1, // เกิดทีละกี่ตัว (Vex = 3) นับเป็น 1 รายการในคลื่น

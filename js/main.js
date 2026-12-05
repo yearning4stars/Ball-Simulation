@@ -18,6 +18,7 @@ const sfx = new SoundFX();
 
 let battle = null;
 let particles = [];
+let deathAnims = []; // ท่าตายแบบ Minecraft: {snap, key, t}
 let splashRings = []; // วงสาดของขวดยาที่แตก {x,y,r,t,color}
 let shards = []; // เศษภาพของตัวที่แพ้
 let floaters = [];
@@ -1443,7 +1444,7 @@ function labBattle_new(def) {
   d.x = W * 0.73; d.y = H * 0.55;
   d.vx = d.vy = 0;
   labHome = { x: d.x, y: d.y };
-  clearRmFx(); particles = []; shards = []; floaters = []; witherRings = []; slashFxList = []; ghosts = []; metaFx = []; ballTrail = []; metaDim = 0; sonicBlasts = []; shake = 0;
+  clearRmFx(); particles = []; shards = []; deathAnims = []; floaters = []; witherRings = []; slashFxList = []; ghosts = []; metaFx = []; ballTrail = []; metaDim = 0; sonicBlasts = []; shake = 0;
 }
 // ทุกเฟรมในห้องทดลอง: เลือดเต็มเสมอ, หุ่นอยู่กับที่, ให้ใช้เฉพาะสกิลที่เลือก
 function labTick(dt) {
@@ -2494,10 +2495,16 @@ function handleEvents(events) {
     } else if (e.type === "death") {
       // ตายกลางแมตช์: แตกเป็นเศษภาพ (คนที่เหลือสู้ต่อ)
       const f = e.fighter;
-      spawnParticles(f.x, f.y, f.def.color, 40, 420);
-      spawnShards(f, charKey(f.def));
-      shake = Math.max(shake, 12);
-      sfx.breakdown();
+      if (f.def.mcDeath) { // ตัวละคร Minecraft: ล้มตะแคง 90° เรืองแดง ค้างแล้วหายเป็นควัน (ไม่แตกเป็นเศษ)
+        deathAnims.push({ snap: { x: f.x, y: f.y, r: f.r, vy: 0, facing: f.facing, frame: "idle", form: f.form, skin: f.skin, def: f.def, hitFlash: 0 }, key: charKey(f.def), t: 0, side: f.facing >= 0 ? 1 : -1 });
+        sfx.hit();
+        if (!f.isEnemy) shake = Math.max(shake, 8);
+      } else {
+        spawnParticles(f.x, f.y, f.def.color, 40, 420);
+        spawnShards(f, charKey(f.def));
+        shake = Math.max(shake, 12);
+        sfx.breakdown();
+      }
       onMidDeath(e);
     } else if (e.type === "ko") {
       onMatchEnd(e);
@@ -4381,6 +4388,29 @@ function drawDarkness() {
     for (const dx of [-0.28, 0.28]) { ctx.beginPath(); ctx.arc(f.x + dx * f.r * f.facing, f.y - f.r * 0.25, 3.2, 0, Math.PI * 2); ctx.fill(); }
   }
   ctx.restore();
+}
+
+// ท่าตายแบบ Minecraft: ล้มตะแคง 90° รอบเท้าใน ~0.3 วิ ตัวเรืองสีแดง ค้างไว้แล้วจางหายพร้อมควันขาวเมื่อครบ ~1.1 วิ
+function drawDeathAnims(dt) {
+  const LIFE = 1.1;
+  for (const a of deathAnims) {
+    a.t += dt;
+    const s = a.snap;
+    const k = Math.min(1, a.t / 0.3);
+    const ease = 1 - Math.pow(1 - k, 3);
+    const fy = s.y + s.r * 0.95; // จุดหมุน = เท้า
+    ctx.save();
+    ctx.globalAlpha = a.t < 0.8 ? 1 : Math.max(0, 1 - (a.t - 0.8) / (LIFE - 0.8));
+    ctx.filter = "sepia(1) hue-rotate(312deg) saturate(7) brightness(" + (1.05 + 0.15 * Math.sin(a.t * 18)).toFixed(2) + ") drop-shadow(0 0 12px rgba(255,35,35,0.95))";
+    ctx.translate(s.x, fy);
+    ctx.rotate(a.side * (Math.PI / 2) * ease);
+    ctx.translate(-s.x, -fy);
+    drawFighter(s, a.key);
+    ctx.restore();
+    if (a.t >= LIFE && !a.done) { a.done = true; spawnParticles(s.x + a.side * s.r * 0.9, s.y + s.r * 0.6, "#f2f2f2", 16, 160); }
+  }
+  ctx.filter = "none";
+  deathAnims = deathAnims.filter((a) => a.t < LIFE);
 }
 
 function drawSplashRings(dt) {
@@ -6342,6 +6372,7 @@ function render() {
     drawArrowTelegraph();
     drawFangs();
     drawSplashRings(1 / 60);
+    drawDeathAnims(1 / 60);
     for (const p of battle.projectiles) {
       gray(battle.isDazed(p.owner));
       if (p.shape === "note") { drawNote(p); gray(false); continue; }
