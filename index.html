@@ -6,8 +6,8 @@
   <title>Ball Battle</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=70" />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=72" />
 </head>
 <body>
   <main>
@@ -15,11 +15,20 @@
 
     <!-- หน้าเมนูหลัก -->
     <section id="menu" class="menu">
-      <div class="menu-title">Ball Battle</div>
-      <div class="menu-btns">
-        <button id="menuPlay" class="menu-btn">เริ่มเกม</button>
-        <button id="menuStats" class="menu-btn secondary">สถิติ</button>
-        <button id="menuSettings" class="menu-btn secondary">ตั้งค่า</button>
+      <div class="menu-main">
+        <div class="menu-title"><span>Ball</span><span>Battle</span></div>
+        <p class="menu-sub">เลือกตัวละคร แล้วปล่อยให้สู้กันเอง</p>
+        <div class="menu-btns">
+          <button id="menuPlay" class="menu-btn">เริ่มเกม</button>
+          <button id="menuStats" class="menu-btn secondary">สถิติ</button>
+          <button id="menuSettings" class="menu-btn secondary">ตั้งค่า</button>
+        </div>
+      </div>
+      <!-- ฉากตกแต่ง: ตัวละครจริงจากเกมประจันหน้ากันบนพื้นสนามซ้อม -->
+      <div class="menu-scene" aria-hidden="true">
+        <div class="ms-c ms-a"><img src="assets/characters/gunner/idle.png" alt="" /></div>
+        <div class="ms-c ms-b"><img src="assets/characters/dasher/idle.png" alt="" /></div>
+        <i class="ms-shot"></i>
       </div>
     </section>
 
@@ -109,6 +118,6 @@
   <script src="js/wave-music.js?v=1"></script>
   <script src="js/audio.js?v=47"></script>
   <script src="js/sound-config.js?v=39"></script>
-  <script src="js/main.js?v=81"></script>
+  <script src="js/main.js?v=82"></script>
 </body>
 </html>

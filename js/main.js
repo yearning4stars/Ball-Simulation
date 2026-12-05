@@ -2578,15 +2578,26 @@ function updateEffects(dt) {
 
 // ---------- วาด ----------
 function drawArena() {
+  // พื้นสนามซ้อม: สีเรียบ เส้นตาราง เส้นกลางสนาม วงกลมกลาง และมุมทอง (ตกแต่งอย่างเดียว ไม่มีผลกับการเล่น)
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#1b2030");
-  g.addColorStop(1, "#10131d");
+  g.addColorStop(0, "#1a2032");
+  g.addColorStop(1, "#121624");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(255,255,255,0.05)";
+  ctx.strokeStyle = "rgba(255,255,255,0.04)";
   ctx.lineWidth = 1;
   for (let x = 0; x <= W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   for (let y = 0; y <= H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.strokeStyle = "rgba(255,255,255,0.07)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, H * 0.17, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(242,181,58,0.38)";
+  ctx.lineWidth = 3;
+  const m = 10, L = 26;
+  for (const [cx, cy, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
+    ctx.beginPath(); ctx.moveTo(cx + dx * L, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * L); ctx.stroke();
+  }
 }
 
 // canvas เล็กๆ สำหรับทำเอฟเฟกต์วาบขาว (ใช้ซ้ำทุกเฟรม)
@@ -5809,8 +5820,11 @@ function updateHud(b) {
 
 // ป้ายผู้ชนะ วาดไว้ "หลัง" ตัวละคร เพื่อให้คนชนะที่ยังเด้งอยู่วิ่งผ่านหน้าป้ายได้
 function drawWinnerBanner(b) {
-  ctx.fillStyle = "rgba(0,0,0,0.38)";
+  ctx.fillStyle = "rgba(10,11,16,0.84)";
   ctx.fillRect(0, H / 2 - 80, W, 150);
+  ctx.fillStyle = "#f2b53a";
+  ctx.fillRect(0, H / 2 - 80, W, 3);
+  ctx.fillRect(0, H / 2 + 67, W, 3);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   let text = "เสมอ!";
@@ -6164,8 +6178,8 @@ function loadFonts() {
 // จอกว้าง: แผงผู้เล่นอยู่ซ้าย/ขวาของสนาม | จอแคบ (มือถือ): แผงอยู่เหนือสนาม สูงคงที่
 const SIDE_W = 210;   // ความกว้างแผงข้างสนาม (จอกว้าง)
 const GAP = 10;
-const PANEL_H_WIDE = 96;   // ความสูงแผงต่อผู้เล่น (จอกว้าง ไอคอนมีชื่อสกิลใต้ไอคอน)
-const PANEL_H_NARROW = 66; // ความสูงแผงต่อผู้เล่น (จอแคบ ไอคอนอย่างเดียว)
+const PANEL_H_WIDE = 100;   // ความสูงแผงต่อผู้เล่น (จอกว้าง ไอคอนมีชื่อสกิลใต้ไอคอน)
+const PANEL_H_NARROW = 84; // ความสูงแผงต่อผู้เล่น (จอแคบ ไอคอนอย่างเดียว)
 function fitCanvas() {
   if (typeof window === "undefined" || !window.innerHeight) return;
   const stage = document.getElementById("stage");
