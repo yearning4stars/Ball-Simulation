@@ -18,6 +18,7 @@ const sfx = new SoundFX();
 
 let battle = null;
 let particles = [];
+let splashRings = []; // วงสาดของขวดยาที่แตก {x,y,r,t,color}
 let shards = []; // เศษภาพของตัวที่แพ้
 let floaters = [];
 let witherRings = []; // วงระเบิดของ Wither {x,y,r,t,life,blue}
@@ -2156,6 +2157,14 @@ function handleEvents(events) {
     } else if (e.type === "shadowWarp") {
       spawnParticles(e.x, e.y, "#3a4290", 12, 220);
       spawnParticles(e.tx, e.ty, "#9fe8ff", 12, 220);
+    } else if (e.type === "potionSplash") {
+      const c = e.potion === "slow" ? "#6ec6ff" : "#8be05a";
+      spawnParticles(e.x, e.y, c, 22, 260);
+      spawnParticles(e.x, e.y, "#ffffff", 6, 160);
+      splashRings.push({ x: e.x, y: e.y, r: e.r || 80, t: 0, color: c });
+    } else if (e.type === "poison") {
+      spawnParticles(e.x, e.y, "#7fd23c", 10, 150);
+      floaters.push({ x: e.x, y: e.y - 48, text: "ติดพิษ!", life: 1.0, color: "#8be05a", size: 22 });
     } else if (e.type === "fang") {
       spawnParticles(e.x, e.y, "#e8e0b8", 4, 120);
     } else if (e.type === "fangCast") {
@@ -4373,8 +4382,38 @@ function drawDarkness() {
   ctx.restore();
 }
 
-// ขวดยาของ Witch: หมุนไปตามทาง สีตามชนิดยา (poison = เขียว / slow = ฟ้า)
+function drawSplashRings(dt) {
+  for (const g of splashRings) {
+    g.t += dt;
+    const k = Math.min(1, g.t / 0.45);
+    ctx.save();
+    ctx.globalAlpha = 0.5 * (1 - k);
+    ctx.fillStyle = g.color;
+    ctx.beginPath(); ctx.arc(g.x, g.y, g.r * (0.4 + 0.6 * k), 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9 * (1 - k);
+    ctx.strokeStyle = g.color; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+  }
+  splashRings = splashRings.filter((g) => g.t < 0.45);
+}
+
+// ขวดยาของ Witch: หมุนไปตามทาง สีตามชนิดยา (poison = เขียว / slow = ฟ้า) ถ้าปาเป็นวิถีโค้ง (p.lob) วาดเงาบนพื้น + ขวดลอยตามความสูง + วงเตือนจุดตก
 function drawPotion(p) {
+  let lift = 0;
+  if (p.lob) {
+    const s = Math.min(1, p.t / Math.max(0.01, p.lobT));
+    lift = Math.sin(Math.PI * s) * p.lobH;
+    const colw = p.potion === "slow" ? "110,198,255" : "139,224,90";
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = "rgba(" + colw + ",0.55)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.landX, p.landY, p.splashR, 0, Math.PI * 2); ctx.stroke(); // วงเตือนจุดตก
+    ctx.fillStyle = "rgba(" + colw + ",0.10)"; ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "rgba(0,0,0,0.28)"; // เงาบนพื้น
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * (1 - 0.3 * Math.sin(Math.PI * s)), p.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  p = Object.assign({}, p, { x: p.x, y: p.y - lift });
   const col = p.potion === "slow" ? "#6ec6ff" : "#8be05a";
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -4548,6 +4587,27 @@ function drawEgoAura(f) {
 }
 
 // ตัวที่เลือดไหล: หยดเลือดร่วงจากตัว
+// พิษ: หมอกเขียวจางรอบตัว + ฟองพิษลอยขึ้น (ต่างจากเลือดไหลสีแดง/Wither สีขาว)
+function drawPoison(f) {
+  const t = performance.now() / 1000;
+  ctx.save();
+  const g = ctx.createRadialGradient(f.x, f.y, f.r * 0.3, f.x, f.y, f.r * 1.3);
+  g.addColorStop(0, "rgba(120,220,60,0)");
+  g.addColorStop(1, "rgba(120,220,60," + (0.28 + 0.1 * Math.sin(t * 6)).toFixed(2) + ")");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 1.3, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 6; i++) {
+    const ph = (t * 0.8 + i / 6) % 1;
+    const sz = 2.5 + 3.5 * (1 - ph);
+    ctx.globalAlpha = 0.9 * (1 - ph);
+    ctx.fillStyle = i % 2 ? "#9fe85a" : "#5fb82a";
+    ctx.beginPath();
+    ctx.arc(f.x + Math.cos(i * 2.1 + t) * f.r * 0.7, f.y + f.r * 0.3 - ph * f.r * 1.4, sz, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawBleed(f) {
   const t = performance.now() / 1000;
   ctx.save();
@@ -6186,6 +6246,7 @@ function render() {
       if (f.ego && !f.def.fxStyle) drawEgoAura(f);
       if (f.def.armorAt) drawWitherSelf(f);
       if (f.bleedT > 0) drawBleed(f);
+      if (f.poisonT > 0) drawPoison(f);
       if (f.plungerT > 0) drawStuckPlunger(f);
       if (f.mind > 4 || f.stun > 0 || battle.isDazed(f)) drawMindAura(f);
       if (f.tridentAway > 0 && f.def.tridentShield) drawTridentShield(f);
@@ -6258,6 +6319,7 @@ function render() {
     drawMetaFx();
     drawArrowTelegraph();
     drawFangs();
+    drawSplashRings(1 / 60);
     for (const p of battle.projectiles) {
       gray(battle.isDazed(p.owner));
       if (p.shape === "note") { drawNote(p); gray(false); continue; }

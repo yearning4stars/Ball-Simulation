@@ -128,9 +128,9 @@ ENEMY_CATEGORIES.mc_pillager = {
     witch: {
       name: "Witch", color: "#6b3f8f", hp: 24,
       skills: [
-        // ขว้างยา: พิษ = เลือดไหลต่อเนื่อง / ชะลอ = วิ่งช้าลง  ดื่มยาฟื้นเลือดเมื่อเหลือไม่ถึง 60%
-        { type: "projectile", name: "ยาพิษ", shape: "potion", potion: "poison", cooldown: 3.2, initialCooldown: 1.2, frame: "idle", duration: 0.6, fireDelay: 0.3, damage: 3, projectileSpeed: 430, projectileRadius: 10, bleed: 4, bleedDps: 2 },
-        { type: "projectile", name: "ยาชะลอ", shape: "potion", potion: "slow", cooldown: 4.2, initialCooldown: 2.4, frame: "idle", duration: 0.6, fireDelay: 0.3, damage: 2, projectileSpeed: 400, projectileRadius: 10, slowOnHit: { dur: 3, mult: 0.5 } },
+        // ปาขวดยาเป็นวิถีโค้ง ตกแตกสาดเป็นวง: พิษ = เสียเลือดต่อเนื่องแต่ไม่ตาย / ชะลอ = วิ่งช้าลง  ดื่มยาฟื้นเลือดเมื่อเหลือไม่ถึง 60%
+        { type: "projectile", name: "ยาพิษ", shape: "potion", potion: "poison", lob: true, splashR: 80, cooldown: 3.2, initialCooldown: 1.2, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 2, projectileSpeed: 340, projectileRadius: 10, poison: 6, poisonDps: 2 },
+        { type: "projectile", name: "ยาชะลอ", shape: "potion", potion: "slow", lob: true, splashR: 80, cooldown: 4.2, initialCooldown: 2.4, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 2, projectileSpeed: 320, projectileRadius: 10, slowOnHit: { dur: 3, mult: 0.5 } },
         { type: "drink", name: "ดื่มยาฟื้นฟู", cooldown: 9, initialCooldown: 4, frame: "idle", duration: 1.1, heal: 10, useBelow: 0.6 },
       ],
     },

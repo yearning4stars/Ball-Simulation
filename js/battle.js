@@ -224,6 +224,9 @@ class Battle {
       freezeT: 0, // เวลาหยุด (วินาทีที่เหลือ): ขยับ/ใช้สกิล/คูลดาวน์เดินไม่ได้ (FuNx ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
       hasteT: 0, // ถูกเร่งเวลา (วินาทีที่เหลือ) เร็วขึ้น hasteRate เท่า (Johan ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
       hasteRate: 1,
+      poisonT: 0, // พิษ (วินาทีที่เหลือ): เสียเลือด poisonDps ต่อวินาที แต่ไม่ตาย (เหลือ 1) ต่างจากเลือดไหล (Witch)
+      poisonDps: 0,
+      poisonAcc: 0,
       bleedT: 0, // เลือดไหล (วินาทีที่เหลือ) เสียเลือด bleedDps ต่อวินาที (Red Mist)
       bleedDps: 0,
       bleedAcc: 0,
@@ -334,6 +337,15 @@ class Battle {
       f.combatT += fdt;
       if (f.def.energyMax) f.energy = Math.min(f.def.energyMax, f.energy + (f.def.energyRegen || 0) * fdt);
       if (f.def.staminaMax) this._updateStamina(f, fdt);
+      if (f.poisonT > 0) { // พิษ: ทุก 0.5 วินาที เสียเลือดแต่ไม่ถึงตาย (เหลือ 1 เหมือนพิษใน Minecraft)
+        f.poisonT -= fdt;
+        f.poisonAcc += fdt;
+        if (f.poisonAcc >= 0.5) {
+          const tick = Math.min(Math.max(1, Math.round(f.poisonDps * f.poisonAcc)), Math.floor(f.hp - 1));
+          f.poisonAcc = 0;
+          if (tick > 0) this._damage(f, tick, f.x, f.y, false, true);
+        }
+      } else { f.poisonAcc = 0; f.poisonDps = 0; }
       if (f.bleedT > 0) {
         f.bleedT -= fdt;
         f.bleedAcc += fdt;
@@ -2722,6 +2734,16 @@ class Battle {
       damage: this._out(f, (sk.threeRange && (hoopShot || !three) && sk.damageNear !== undefined ? sk.damageNear : sk.damage) * this._dmgMult(f, enemy)),
       stunOnHit: sk.stun || 0, // โดนแล้วสตันศัตรูกี่วินาที (Blossom)
       slowOnHit: sk.slowOnHit || null, // โดนแล้วชะลอศัตรู {dur, mult} และมีที่ปั๊มติดตัว (Plungerman)
+      poison: sk.poison || 0, // โดนแล้วติดพิษกี่วินาที (ไม่ฆ่า)
+      poisonDps: sk.poisonDps || 0,
+      lob: !!sk.lob, // ปาเป็นวิถีโค้งลอยเหนือหัว ไม่ชนระหว่างทาง ตกแตกที่จุดที่เล็งไว้ แล้วระเบิดสาด (splashR) (ขวดยาของ Witch)
+      lobT: shotDist / (sk.projectileSpeed || 400),
+      splashR: sk.splashR || 0,
+      lobH: Math.min(120, 40 + shotDist * 0.3), // ความสูงสุดของวิถี (ไว้วาด)
+      landX: Math.max(0, Math.min(this.w, tx)), // จุดตก
+      landY: Math.max(0, Math.min(this.h, ty)),
+      potion: sk.potion || null,
+      slowSplash: sk.slowOnHit || null,
       bleed: sk.bleed || 0, // โดนแล้วติดเลือดไหล/Wither กี่วินาที
       bleedDps: sk.bleedDps || 0,
       wither: !!sk.wither,
@@ -3584,6 +3606,21 @@ class Battle {
     return Math.hypot(px - (ax + dx * k), py - (ay + dy * k));
   }
 
+  // ขวดยาแตก: ทุกคนฝั่งตรงข้ามในรัศมีสาดโดนดาเมจ + พิษ/ชะลอ ตามชนิดยา
+  _potionSplash(p) {
+    this.events.push({ type: "potionSplash", x: p.x, y: p.y, r: p.splashR, potion: p.potion });
+    for (const t of this._foes(p.owner)) {
+      if (t === this.eraser || Math.hypot(t.x - p.x, t.y - p.y) > p.splashR + t.r * 0.6) continue;
+      this._damage(t, p.damage, p.x, p.y);
+      this._applyExtras(t, p);
+      if (p.slowSplash && t.ccT <= 0) {
+        t.slowT = Math.max(t.slowT, p.slowSplash.dur);
+        t.slowMult = Math.min(t.slowT > p.slowSplash.dur ? t.slowMult : 1, p.slowSplash.mult);
+      }
+      if (p.mindDamage) this._hurtMind(t, p.mindDamage, p.x, p.y);
+    }
+  }
+
   _updateProjectiles(dt) {
     for (const p of this.projectiles) {
       const ox = p.x, oy = p.y; // ตำแหน่งก่อนขยับ (ใช้เช็คกระสุนเร็วแบบลากเส้น กันทะลุตัว)
@@ -3611,6 +3648,10 @@ class Battle {
         }
       }
       let hit = false;
+      if (p.lob && !p.dead) { // ขวดลอยเหนือหัว: ถึงเวลาแล้วตกแตก สาดยา
+        if (p.t >= p.lobT) { p.x = p.landX; p.y = p.landY; this._potionSplash(p); p.dead = true; }
+        continue;
+      }
       if (p.hoop && !p.dead && Math.hypot(p.hoop.x - p.x, p.hoop.y - p.y) < p.hoop.r + p.r * 0.6) {
         // ถึงแป้นแล้ว: ลงหรือไม่ (ไกลกว่า = ลงยากกว่า สติเสียก็ยิ่งพลาด) ลง = ข่มขวัญศัตรูทุกคน
         p.dead = true;
@@ -3684,7 +3725,7 @@ class Battle {
       for (let j = i + 1; j < ps.length; j++) {
         const q = ps[j];
         if (q.dead || q.owner.team === p.owner.team) continue;
-        if (p.hoop || q.hoop) continue; // ลูกบาสลอยสูงเหนือหัว ไม่ชนกระสุนที่บินติดพื้น
+        if (p.hoop || q.hoop || p.lob || q.lob) continue; // ลูกบาส/ขวดยาลอยสูงเหนือหัว ไม่ชนกระสุนที่บินติดพื้นลอยสูงเหนือหัว ไม่ชนกระสุนที่บินติดพื้น
         if (p.indestructible && q.indestructible) continue; // ทะลุผ่านกันไป
         if (Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r) {
           // ฝั่งที่ทำลายไม่ได้ (โน้ต) รอด อีกฝั่งแตกอย่างเดียว
@@ -4045,6 +4086,11 @@ class Battle {
 
   // ผลพ่วงของสกิล: เลือดไหล (bleed/bleedDps) และทำลายสกิลศัตรู (cdPenalty) ใช้ร่วมกันทั้งการพุ่งและคลื่น
   _applyExtras(t, src) {
+    if (src.poison) { // พิษ (ต่างจาก bleed): ต่อเวลาถ้าโดนซ้ำ ไม่ฆ่าเป้า
+      t.poisonT = Math.max(t.poisonT, src.poison);
+      t.poisonDps = Math.max(t.poisonDps, src.poisonDps || 2);
+      this.events.push({ type: "poison", x: t.x, y: t.y });
+    }
     if (src.bleed) {
       t.bleedT = Math.max(t.bleedT, src.bleed);
       t.bleedDps = Math.max(t.bleedDps, src.bleedDps || 2);
