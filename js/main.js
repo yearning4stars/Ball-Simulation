@@ -1994,6 +1994,13 @@ function handleEvents(events) {
     } else if (e.type === "warn") {
       for (let i = 1; i <= 7; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 8, e.y + ((e.ty - e.y) * i) / 8, "#ff8a8a", 1, 50);
       metaRing(e.tx, e.ty, 80, "255,138,138", 0.3, 3, 0);
+    } else if (e.type === "guardBreak") {
+      // การ์ดแตก: เศษสีฟ้าอ่อนกระจาย + วงแหวน + ข้อความ
+      spawnParticles(e.x, e.y, "#bfe6ff", 16, 320);
+      spawnParticles(e.x, e.y, "#ffffff", 8, 200);
+      metaRing(e.x, e.y, 90, "191,230,255", 0.35, 4, 0);
+      shake = Math.max(shake, 9);
+      floaters.push({ x: e.x, y: e.y - 70, text: "การ์ดแตก!", life: 1.2, color: "#bfe6ff", size: 28 });
     } else if (e.type === "squadCall") {
       // เรียกเพื่อน: ประกายวิ่งจากผู้เรียกไปหาเพื่อนแต่ละตัว + วงแหวนที่เป้าหมาย (เขียว = เรียกบุก / แดง = ขอความช่วยเหลือ)
       const col = e.help ? "#ff8a8a" : "#b9e6a8";
@@ -3651,7 +3658,7 @@ function drawWaveHud(b) {
   const total = w.total ? " / " + w.total : "";
   let line;
   if (w.state === "break") line = (w.n ? "พักก่อนคลื่น " + (w.n + 1) + total : "เตรียมตัว… คลื่น 1" + total) + "  ·  อีก " + Math.max(1, Math.ceil(w.t)) + " วิ";
-  else line = "คลื่น " + w.n + total + "  ·  ศัตรูเหลือ " + (b._enemiesAlive() + w.queue.length) + (w.boss ? "  ·  👑 มินิบอส" : "") + "  ·  กำจัดแล้ว " + (w.kills + b.fighters.filter((f) => f.team === 1 && f.hp <= 0).length);
+  else line = "คลื่น " + w.n + total + "  ·  ศัตรูเหลือ " + (b._enemiesAlive() + b._queueCount()) + (w.boss ? "  ·  👑 มินิบอส" : "") + "  ·  กำจัดแล้ว " + (w.kills + b.fighters.filter((f) => f.team === 1 && f.hp <= 0).length);
   ctx.save();
   ctx.font = "700 15px " + FONT;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";

@@ -461,6 +461,11 @@ class Battle {
     });
   }
 
+  // จำนวนศัตรูที่ยังรอเกิดในคลื่น (รายการที่เกิดเป็นกลุ่มนับตามจำนวนตัว)
+  _queueCount() {
+    return this.wave ? this.wave.queue.reduce((n, d) => n + (d.pack || 1), 0) : 0;
+  }
+
   _enemiesAlive() {
     return this.fighters.filter((f) => f.team === 1 && f.hp > 0).length;
   }
@@ -475,13 +480,19 @@ class Battle {
     else if (side === 1) { x = this.w - m; y = m + u * (this.h - 2 * m); }
     else if (side === 2) { x = m + u * (this.w - 2 * m); y = m; }
     else { x = m + u * (this.w - 2 * m); y = this.h - m; }
-    const f = this._makeFighter(def, x, y, Math.atan2(this.h / 2 - y, this.w / 2 - x));
-    f.team = 1;
-    f.idx = -1;
-    f.skin = def.skin;
-    f.isEnemy = true;
-    this.fighters.push(f);
-    this.events.push({ type: "enemySpawn", x, y, boss: !!def.boss });
+    const n = def.pack || 1; // เกิดเป็นกลุ่ม (Vex = 3 ตัว) เรียงตามแนวขอบที่เกิด
+    for (let i = 0; i < n; i++) {
+      const o = (i - (n - 1) / 2) * def.radius * 2.3;
+      const px = side < 2 ? x : Math.max(m, Math.min(this.w - m, x + o));
+      const py = side < 2 ? Math.max(m, Math.min(this.h - m, y + o)) : y;
+      const f = this._makeFighter(n > 1 ? Object.assign({}, def) : def, px, py, Math.atan2(this.h / 2 - py, this.w / 2 - px));
+      f.team = 1;
+      f.idx = -1;
+      f.skin = def.skin;
+      f.isEnemy = true;
+      this.fighters.push(f);
+      this.events.push({ type: "enemySpawn", x: px, y: py, boss: !!def.boss });
+    }
   }
 
   _tickSurvival(dt) {
@@ -498,7 +509,7 @@ class Battle {
         W.boss = W.queue.some((d) => d.boss);
         W.state = "fight";
         W.spawnT = 0.3;
-        this.events.push({ type: "waveStart", n: W.n, count: W.queue.length, boss: W.boss, total: W.total });
+        this.events.push({ type: "waveStart", n: W.n, count: this._queueCount(), boss: W.boss, total: W.total });
       }
       return;
     }
@@ -2727,6 +2738,19 @@ class Battle {
     this.events.push({ type: "ram", x: att.x + nx * att.r, y: att.y + ny * att.r });
   }
 
+  // ทำลายการ์ด (Ravager พุ่งชน): เป้าหมายที่กำลังตั้งการ์ด (guardT จากสกิล / ยกบล็อก blockT / บล็อกพร้อมใช้) ถูกปลดการ์ด บล็อกใช้ซ้ำไม่ได้ทันที และสตั้น
+  _breakGuard(tgt, sk) {
+    const bl = tgt.def.block;
+    const guarding = tgt.guardT > 0 || tgt.blockT > 0 || (bl && tgt.blockCd <= 0);
+    if (!guarding) return false;
+    tgt.guardT = 0;
+    tgt.blockT = 0;
+    if (bl) tgt.blockCd = Math.max(tgt.blockCd, bl.cd); // บล็อกอยู่ในคูลดาวน์: ดาเมจครั้งนี้จึงไม่ถูกลด
+    tgt.stun = Math.max(tgt.stun, sk.guardBreakStun || 1.5);
+    this.events.push({ type: "guardBreak", x: tgt.x, y: tgt.y });
+    return true;
+  }
+
   // สกิลพุ่ง: ชนศัตรูครั้งแรกในการพุ่งแต่ละครั้งเท่านั้นที่เป็นดาเมจ
   _dashHit(attacker, target, nx, ny) {
     const c = attacker.cast;
@@ -2740,6 +2764,7 @@ class Battle {
     if (dsk.killChain && attacker.chainMult > 1) mult *= attacker.chainMult;
     if (dsk.maxMult) mult = Math.min(dsk.maxMult, mult);
     if (dsk.killChain) attacker.chainMult = 1;
+    if (dsk.breakGuard) this._breakGuard(target, dsk); // ทำลายการ์ดก่อนคิดดาเมจ จะได้ไม่ถูกลดดาเมจ
     this._damage(target, this._out(attacker, dsk.damage * mult), attacker.x + nx * attacker.r, attacker.y + ny * attacker.r, true);
     if (attacker.def.fxStyle) this.events.push({ type: "impact", x: attacker.x + nx * attacker.r, y: attacker.y + ny * attacker.r, ang: Math.atan2(ny, nx), power: dsk.damage * mult, fx: "dash", owner: attacker });
     if (target.hp <= 0) this._noteKill(attacker);
