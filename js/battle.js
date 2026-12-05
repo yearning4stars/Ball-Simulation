@@ -756,6 +756,7 @@ class Battle {
       cands.push(i);
       if (pick === -1 || f.cds[i] < f.cds[pick]) pick = i;
     }
+    if (!analyst && pick !== -1 && !forced) { const pn = cands.find((i) => f.skills[i].panic); if (pn !== undefined) pick = pn; } // สกิลฉุกเฉิน (panic) ได้ก่อนเสมอเมื่อพร้อม
     if (analyst && cands.length) pick = this._analystPick(f, enemy, cands);
     if (pick === -1) return;
 
@@ -1564,6 +1565,7 @@ class Battle {
     this.sqSayCd = Math.max(0, (this.sqSayCd || 0) - dt);
     const callers = mem.filter((f) => f.def.squadRole === "caller");
     const rushers = mem.filter((f) => f.def.squadRole === "rusher");
+    const summoners = mem.filter((f) => f.def.squadRole === "summoner");
     for (const f of mem) {
       if (f.focus) { f.focus.t -= dt; if (f.focus.t <= 0 || f.focus.target.hp <= 0) f.focus = null; }
     }
@@ -1588,12 +1590,37 @@ class Battle {
       if (!near.length) continue;
       c.callCd = 4;
       for (const v of near) v.focus = { target: tgt, t: 4.5, by: c };
+      for (const s of summoners) { // Evoker ได้ยินสัญญาณเป้า: เล็งเป้าเดียวกันและรีบร่ายเขี้ยวตาม
+        s.focus = { target: tgt, t: 4.5, by: c };
+        const fi = s.skills.findIndex((k) => k.type === "fangs" && !k.ring);
+        if (fi >= 0) s.cds[fi] = Math.min(s.cds[fi], 0.5);
+        this.sqQ.push({ t: 0.7, f: s, text: pick(["เขี้ยวตามไป!", "รับทราบ ร่ายให้!", "ขังมันไว้!"]) });
+      }
       this.events.push({ type: "squadCall", x: c.x, y: c.y, tx: tgt.x, ty: tgt.y, to: near.map((v) => ({ x: v.x, y: v.y })) });
       if (this.sqSayCd <= 0) {
         this.sqSayCd = 1.2;
         this._say(c, pick(["เป้านั้น! บุกเลย!", "ตัวนั้นแหละ ไปเลย!", "จัดการมัน!"]), "plan");
         this.sqQ.push({ t: 0.45, f: nearestTo(near, tgt), text: pick(["ไปแล้ว!", "รับทราบ!", "ฮึ่ม!"]) });
       }
+    }
+
+    // (3) Evoker โดนบุกประชิด -> เรียกทุกตัวในกองมาล้อมเป้า (Pillager ยิง / Vindicator บุก) แล้วถอยไปร่าย
+    for (const s of summoners) {
+      s.alertCd = Math.max(0, (s.alertCd || 0) - dt);
+      if (s.alertCd > 0) continue;
+      const foe = nearestTo(this._foes(s), s);
+      if (!foe || Math.hypot(foe.x - s.x, foe.y - s.y) - foe.r > 200) continue;
+      const helpers = mem.filter((g) => g !== s && !g.minion && g.def.squadRole !== "summoner");
+      if (!helpers.length) continue;
+      s.alertCd = 5;
+      for (const g of helpers) {
+        g.focus = { target: foe, t: 4, by: s };
+        const i = g.skills.findIndex((k) => k.shape === "arrow");
+        if (i >= 0) g.cds[i] = Math.min(g.cds[i], 0.3);
+      }
+      this.events.push({ type: "squadCall", x: s.x, y: s.y, tx: foe.x, ty: foe.y, to: helpers.map((g) => ({ x: g.x, y: g.y })), help: true });
+      this._say(s, pick(["มันเข้ามาแล้ว! ช่วยที!", "ปกป้องข้าด้วย!", "ล้อมมันไว้!"]), "warn");
+      this.sqQ.push({ t: 0.5, f: nearestTo(helpers, s), text: pick(["มาแล้ว!", "รับทราบ!", "ฮึ่ม!"]) });
     }
 
     // (2) Vindicator โดนตี -> ขอความช่วยเหลือ
@@ -2534,6 +2561,20 @@ class Battle {
   // ---------- เขี้ยว (Evoker) ----------
   // เรียงเขี้ยว count อันเป็นแนวตรงจากตัวร่ายไปหาเป้า ห่างกัน gap px เตือนก่อน warn วินาที แล้วโผล่ไล่กันทีละอัน (stagger) โดนแล้วดาเมจ+กระเด็น
   _fireFangs(f, enemy, sk) {
+    if (sk.ring) { // วงกลมรอบตัวผู้ร่าย (หลายชั้น) โผล่พร้อมกัน + เรียกสมุนในจังหวะเดียวกัน
+      for (const rg of sk.rings || [{ r: 80, n: 10 }]) {
+        const off = this.rng() * Math.PI * 2;
+        for (let i = 0; i < rg.n; i++) {
+          const a = off + (i / rg.n) * Math.PI * 2;
+          const x = f.x + Math.cos(a) * rg.r, y = f.y + Math.sin(a) * rg.r;
+          if (x < 0 || x > this.w || y < 0 || y > this.h) continue;
+          this.fangs.push({ owner: f, x, y, t: -((sk.warn || 0.5) + i * (sk.stagger || 0)), r: sk.fangR || 30, damage: sk.damage, knockback: sk.knockback || 0, hit: false, ang: a, ringFrom: f });
+        }
+      }
+      this.events.push({ type: "fangRing", x: f.x, y: f.y });
+      if (sk.spawnDef && this.fighters.filter((g) => g.owner === f && g.hp > 0).length + (sk.count || 1) <= (sk.max || sk.count || 1)) this._conjure(f, sk);
+      return;
+    }
     const a = Math.atan2(enemy.y - f.y, enemy.x - f.x);
     const n = sk.count || 6, gap = sk.gap || 46;
     for (let i = 0; i < n; i++) {
@@ -2592,6 +2633,26 @@ class Battle {
       while (diff < -Math.PI) diff += Math.PI * 2;
       this._rotate(f, Math.max(-rate, Math.min(rate, diff)));
     };
+    if (k.behind && nd >= k.keep) { // ยืนหลังเพื่อน: จุดที่อยู่หลังเพื่อน (ตรงข้ามกับผู้เล่น) แต่ไม่ไกลเกิน maxDist เพื่อให้เขี้ยวยังถึง
+      const al = this.fighters.filter((g) => g !== f && g.team === f.team && g.hp > 0 && !g.minion);
+      if (al.length) {
+        let cx = 0, cy = 0;
+        for (const g of al) { cx += g.x; cy += g.y; }
+        cx /= al.length; cy /= al.length;
+        let ux = cx - near.x, uy = cy - near.y;
+        const ul = Math.hypot(ux, uy) || 1;
+        ux /= ul; uy /= ul;
+        let px = cx + ux * 70, py = cy + uy * 70; // หลังเพื่อนอีกนิด
+        let dx = px - near.x, dy = py - near.y, dl = Math.hypot(dx, dy) || 1;
+        const want = Math.max(k.keep, Math.min(k.maxDist || k.keep * 1.15, dl));
+        px = near.x + (dx / dl) * want; py = near.y + (dy / dl) * want;
+        px = Math.max(f.r + 20, Math.min(this.w - f.r - 20, px)); py = Math.max(f.r + 20, Math.min(this.h - f.r - 20, py));
+        if (Math.hypot(px - f.x, py - f.y) > 50) {
+          turn(Math.atan2(py - f.y, px - f.x), (k.flee || 6) * 0.5 * dt);
+          return;
+        }
+      }
+    }
     if (nd < k.keep) { // เข้ามาใกล้เกินไป: ถอยออก (เร็วขึ้นยิ่งใกล้)
       const v = this._awayVec(f, near);
       turn(Math.atan2(v.y, v.x), (k.flee || 8) * dt);
@@ -2656,6 +2717,7 @@ class Battle {
       const g = this._makeFighter(sk.spawnDef, x, y, a);
       g.team = f.team; g.idx = -1; g.skin = sk.spawnDef.skin; g.isEnemy = true;
       g.owner = f; g.minion = true; g.life = sk.life || 10;
+      const tg = this._target(f); if (tg && tg.team !== f.team) g.focus = { target: tg, t: 6, by: f }; // สมุนที่เรียกมารู้เป้าทันที
       this.fighters.push(g);
       this.events.push({ type: "conjure", x, y, decoy: !!sk.spawnDef.decoy, color: sk.spawnDef.color });
     }

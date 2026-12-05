@@ -136,12 +136,17 @@ ENEMY_CATEGORIES.mc_pillager = {
       ],
     },
     evoker: {
-      name: "Evoker", color: "#c9c9d6", hp: 28,
+      name: "Evoker", color: "#c9c9d6", hp: 28, speed: 85,
+      squadRole: "summoner", // สื่อสารกับกองได้: ขอความช่วยเหลือเมื่อโดนบุก / รับสัญญาณเป้าจาก Pillager แล้วตามร่ายเขี้ยว (battle.js _squad)
+      // ฉลาดขึ้น: ยืนหลังเพื่อนๆ ห่างผู้เล่น 300-340 px (ยังอยู่ในระยะเขี้ยว) ถูกประชิดแล้วถอย
+      kite: { keep: 300, flee: 8, strafe: 0.8, behind: true, maxDist: 340 },
       skills: [
-        // เขี้ยวโผล่จากพื้นเป็นแนวตรงไปหาเป้า (มีเส้นเตือนสั้นๆ ก่อนโผล่)
-        { type: "fangs", name: "เขี้ยวพุ่งจากพื้น", cooldown: 3.6, initialCooldown: 1.6, frame: "idle", duration: 1.3, fireDelay: 0.35, count: 7, gap: 48, warn: 0.55, stagger: 0.07, fangR: 30, damage: 7, knockback: 140 },
-        // เรียก Vex 2 ตัว (มีได้พร้อมกันไม่เกิน 4) อยู่ 14 วินาที / Evoker ตาย Vex หายหมด
-        { type: "conjure", name: "เรียก Vex", conjureRole: "runner", count: 2, max: 4, life: 14, cooldown: 9, initialCooldown: 4, frame: "idle", duration: 1.0, fireDelay: 0.5 },
+        // เขี้ยวโผล่จากพื้นเป็นแนวตรงไปหาเป้า (ยาว ~350 px มีเส้นเตือนสั้นๆ ก่อนโผล่)
+        { type: "fangs", name: "เขี้ยวพุ่งจากพื้น", cooldown: 3.4, initialCooldown: 1.6, frame: "idle", duration: 1.3, fireDelay: 0.35, count: 7, gap: 50, warn: 0.55, stagger: 0.07, fangR: 30, damage: 7, knockback: 140 },
+        // เรียก Vex 3 ตัวเสมอ (มีพร้อมกันไม่เกิน 6 = เรียกซ้ำได้เมื่อเหลือไม่เกิน 3) อยู่ 14 วินาที / Evoker ตาย Vex หายหมด
+        { type: "conjure", name: "เรียก Vex", conjureRole: "runner", count: 3, max: 6, life: 14, cooldown: 8, initialCooldown: 2.5, frame: "idle", duration: 1.0, fireDelay: 0.5 },
+        // ฉุกเฉิน: ศัตรูเข้ามาใกล้ (closeRange) เสกเขี้ยวเป็นวงกลม 2 ชั้นรอบตัวพร้อมกัน ผลักศัตรูออก + เรียก Vex 3 ตัวในจังหวะเดียวกัน (ได้ก่อนสกิลอื่นเสมอ)
+        { type: "fangs", name: "วงเขี้ยว + เรียก Vex", panic: true, closeRange: 190, ring: true, rings: [{ r: 62, n: 8 }, { r: 125, n: 14 }], conjureRole: "runner", count: 3, max: 6, life: 14, cooldown: 7, initialCooldown: 2, frame: "idle", duration: 1.2, fireDelay: 0.35, warn: 0.5, stagger: 0.02, fangR: 32, damage: 8, knockback: 260 },
       ],
     },
     illusioner: {

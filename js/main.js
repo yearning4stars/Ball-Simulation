@@ -2169,6 +2169,9 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 48, text: "ติดพิษ!", life: 1.0, color: "#8be05a", size: 22 });
     } else if (e.type === "fang") {
       spawnParticles(e.x, e.y, "#e8e0b8", 4, 120);
+    } else if (e.type === "fangRing") {
+      spawnParticles(e.x, e.y, "#e8e0b8", 16, 260);
+      shake = Math.max(shake, 4);
     } else if (e.type === "fangCast") {
       spawnParticles(e.x, e.y, "#d9d3a8", 8, 160);
     } else if (e.type === "conjure") {
