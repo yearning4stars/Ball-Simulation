@@ -411,7 +411,7 @@ body[data-view="setup"] #gameTitle, body[data-view="game"] #gameTitle { display:
 .ms-b { right: 11%; }
 .ms-b img { transform: scaleX(-1); }
 .ms-shot {
-  position: absolute; left: 36%; top: 51%; width: 2.6%; aspect-ratio: 1; z-index: 2;
+  position: absolute; left: 36%; top: 67%; width: 2.6%; aspect-ratio: 1; z-index: 2;
   background: var(--gold-hi); border-radius: 50%; box-shadow: -14px 0 0 -1px rgba(242, 181, 58, 0.5), -28px 0 0 -2px rgba(242, 181, 58, 0.25);
   opacity: 0;
 }
