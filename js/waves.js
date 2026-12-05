@@ -45,6 +45,13 @@ const ENEMY_ROLES = {
   },
 };
 
+// role พิเศษ (ไม่อยู่ในรายการ 4 role ปกติ ใช้เฉพาะหมวดที่ประกาศไว้ใน roles + extras) เช่น Witch / Evoker / Illusioner ของ Minecraft · Pillager
+ENEMY_ROLES.witch = { hp: 22, speed: 66, radius: 26, skills: [] };
+ENEMY_ROLES.evoker = { hp: 24, speed: 60, radius: 26, skills: [] };
+ENEMY_ROLES.illusioner = { hp: 22, speed: 66, radius: 26, skills: [] };
+ENEMY_ROLES.decoy = { hp: 1, speed: 72, radius: 26, skills: [] }; // ภาพลวงตาของ Illusioner: ไม่โจมตี ตายในโดนเดียว หลอกให้ผู้เล่นเล็งผิดตัว
+ENEMY_ROLES.ravrider = { hp: 70, speed: 64, radius: 50, skills: [] };
+
 const ENEMY_CATEGORIES = {
   zombie: {
     name: "ซอมบี้",
@@ -78,10 +85,12 @@ const ENEMY_CATEGORIES = {
 ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
   icon: "🏹",
-  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · ใส่รูปที่ assets/enemies/mc_pillager/",
+  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา (คลื่น 3+) · Evoker เรียกเขี้ยว+Vex (คลื่น 4+) · Illusioner ภาพลวง+ธนูมืดบอด (คลื่น 5+) · Pillager ขี่ Ravager (คลื่น 6+) · ใส่รูปที่ assets/enemies/mc_pillager/",
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.4, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย (Vex 1 รายการ = 3 ตัว เลยลดจำนวนรายการลง)
+  // role พิเศษที่เพิ่มเข้าคลื่น: from = เริ่มโผล่ตั้งแต่คลื่นที่เท่าไร, per = จำนวนต่อคลื่นที่เพิ่มขึ้นหลังจากนั้น (อย่างน้อย 1 ตัวเมื่อถึงคลื่นนั้น)
+  extras: { witch: { from: 3, per: 0.45 }, evoker: { from: 4, per: 0.4 }, illusioner: { from: 5, per: 0.35 }, ravrider: { from: 6, per: 0.5 } },
   squad: true, // Pillager (caller) เรียก Vindicator (rusher) ให้บุกคนที่กำลังเล็ง / Vindicator โดนตีแล้วร้องเรียก Pillager ให้ยิงช่วย
   roles: {
     walker: {
@@ -100,6 +109,46 @@ ENEMY_CATEGORIES.mc_pillager = {
         ENEMY_ROLES.brute.skills[0],
         // พุ่งชนของ Ravager: ถ้าคนที่โดนกำลังตั้งการ์ดอยู่ จะทำลายการ์ด (ดาเมจเต็มไม่ถูกลด) และสตั้นต่อ guardBreakStun วินาที
         Object.assign({}, ENEMY_ROLES.brute.skills[1], { name: "พุ่งชน (ทำลายการ์ด)", maxRange: 400, breakGuard: true, guardBreakStun: 1.6 }),
+      ],
+    },
+    // ---- ตัวพิเศษ (ภาพ: witch.png / evoker.png / illusioner.png / ravrider.png ในโฟลเดอร์ imageDir ยังไม่มี = เห็นเป็นบอลสี) ----
+    witch: {
+      name: "Witch", color: "#6b3f8f", hp: 24,
+      skills: [
+        // ขว้างยา: พิษ = เลือดไหลต่อเนื่อง / ชะลอ = วิ่งช้าลง  ดื่มยาฟื้นเลือดเมื่อเหลือไม่ถึง 60%
+        { type: "projectile", name: "ยาพิษ", shape: "potion", potion: "poison", cooldown: 3.2, initialCooldown: 1.2, frame: "idle", duration: 0.6, fireDelay: 0.3, damage: 3, projectileSpeed: 430, projectileRadius: 10, bleed: 4, bleedDps: 2 },
+        { type: "projectile", name: "ยาชะลอ", shape: "potion", potion: "slow", cooldown: 4.2, initialCooldown: 2.4, frame: "idle", duration: 0.6, fireDelay: 0.3, damage: 2, projectileSpeed: 400, projectileRadius: 10, slowOnHit: { dur: 3, mult: 0.5 } },
+        { type: "drink", name: "ดื่มยาฟื้นฟู", cooldown: 9, initialCooldown: 4, frame: "idle", duration: 1.1, heal: 10, useBelow: 0.6 },
+      ],
+    },
+    evoker: {
+      name: "Evoker", color: "#c9c9d6", hp: 28,
+      skills: [
+        // เขี้ยวโผล่จากพื้นเป็นแนวตรงไปหาเป้า (มีเส้นเตือนสั้นๆ ก่อนโผล่)
+        { type: "fangs", name: "เขี้ยวพุ่งจากพื้น", cooldown: 3.6, initialCooldown: 1.6, frame: "idle", duration: 1.3, fireDelay: 0.35, count: 7, gap: 48, warn: 0.55, stagger: 0.07, fangR: 30, damage: 7, knockback: 140 },
+        // เรียก Vex 2 ตัว (มีได้พร้อมกันไม่เกิน 4) อยู่ 14 วินาที / Evoker ตาย Vex หายหมด
+        { type: "conjure", name: "เรียก Vex", conjureRole: "runner", count: 2, max: 4, life: 14, cooldown: 9, initialCooldown: 4, frame: "idle", duration: 1.0, fireDelay: 0.5 },
+      ],
+    },
+    illusioner: {
+      name: "Illusioner", color: "#4a5fa8", hp: 24,
+      skills: [
+        // ธนูทำให้มืดบอด: โดนแล้วสติเสีย = เล็งเพี้ยน/คูลดาวน์ช้าลง
+        { type: "projectile", name: "ธนูมืดบอด", shape: "arrow", cooldown: 3.0, initialCooldown: 1.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 6, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
+        // สร้างภาพลวงตา 2 ตัว (ตายโดนเดียว ไม่โจมตี อยู่ 9 วินาที) ให้ผู้เล่นเล็งผิด
+        { type: "conjure", name: "ภาพลวงตา", conjureRole: "decoy", count: 2, max: 2, life: 9, cooldown: 10, initialCooldown: 3, frame: "idle", duration: 0.9, fireDelay: 0.4 },
+      ],
+    },
+    // ภาพลวงตา (ไม่อยู่ในรายชื่อคลื่น: Illusioner เรียกขึ้นมาเอง) ใช้รูปเดียวกับ Illusioner
+    decoy: { name: "ภาพลวงตา", color: "#4a5fa8", hp: 1, imageRole: "illusioner", decoy: true, skills: [] },
+    ravrider: {
+      name: "Pillager ขี่ Ravager", color: "#5f4b45", hp: 70, squadRole: "caller",
+      dismountRole: "spitter", // Ravager ล้ม Pillager กระโดดลงมาสู้ต่อด้วยตัวเอง
+      skills: [
+        Object.assign({}, ENEMY_ROLES.brute.skills[0], { name: "ทุบ (Ravager)", damage: 11 }),
+        Object.assign({}, ENEMY_ROLES.brute.skills[1], { name: "พุ่งชนทะลวง (ทำลายการ์ด)", maxRange: 380, damage: 13, breakGuard: true, guardBreakStun: 1.4 }),
+        // คนขี่บนหลังยิงหน้าไม้ใส่ระหว่างที่ Ravager ยังไม่ได้ใช้ท่า
+        { type: "projectile", name: "ยิงหน้าไม้ (คนขี่)", shape: "arrow", cooldown: 3.0, initialCooldown: 1.6, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 80 },
       ],
     },
   },
@@ -127,7 +176,7 @@ const BRUTE_DEBUT_WAVE = 5; // คลื่นที่ brute โผล่คร
 const enemyKey = (cat, role) => cat + "_" + role;
 
 // สร้าง def ของศัตรูสำหรับคลื่นที่ n (คลื่นสูงขึ้น = อึด/แรง/เร็วขึ้นเล็กน้อย)
-function makeEnemyDef(catId, role, n, boss) {
+function makeEnemyDef(catId, role, n, boss, minion) {
   const cat = ENEMY_CATEGORIES[catId] || ENEMY_CATEGORIES[DEFAULT_ENEMY_CATEGORY];
   const tpl = ENEMY_ROLES[role];
   const ov = cat.roles[role];
@@ -144,16 +193,25 @@ function makeEnemyDef(catId, role, n, boss) {
     radius: tpl.radius,
     skin: cat.skin,
     boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
-    frames: { idle: cat.skin === "sprite" ? cat.imageDir + role + ".png" : "" },
+    frames: { idle: cat.skin === "sprite" ? cat.imageDir + (ov.imageRole || role) + ".png" : "" },
+    decoy: !!ov.decoy, // ภาพลวงตา: วาดโปร่งแสงกะพริบ
     squad: !!cat.squad, // กองโจมตี: สมาชิกสื่อสารกันได้ (battle.js _squad)
     squadRole: ov.squadRole || null,
-    pack: ov.pack || 1, // เกิดทีละกี่ตัว (Vex = 3) นับเป็น 1 รายการในคลื่น
-    skills: (ov.skills || tpl.skills).map((s) => Object.assign({}, s, { damage: Math.max(1, Math.round(s.damage * dmgM)) })),
+    pack: minion ? 1 : ov.pack || 1, // เกิดทีละกี่ตัว (Vex = 3) นับเป็น 1 รายการในคลื่น
+    skills: (ov.skills || tpl.skills).map((s) => {
+      const o = Object.assign({}, s);
+      if (s.damage !== undefined) o.damage = Math.max(1, Math.round(s.damage * dmgM));
+      if (s.conjureRole && !minion) { // สมุนที่เรียก: สร้าง def ไว้ล่วงหน้า (ตามคลื่นเดียวกัน) เกิดทีละตัว ไม่ใช่เป็นกลุ่ม
+        o.spawnDef = Object.assign(makeEnemyDef(catId, s.conjureRole, n, false, true), { pack: 1 });
+      }
+      return o;
+    }),
+    dismountDef: ov.dismountRole && !minion ? makeEnemyDef(catId, ov.dismountRole, n, false, true) : null,
   };
 }
 
 // รายชื่อศัตรูของคลื่นที่ n: [{role, boss}] heroes = จำนวนผู้เล่น (คนเยอะ = ศัตรูเยอะขึ้น)
-function waveRoster(n, heroes, rng, mix) {
+function waveRoster(n, heroes, rng, mix, extras) {
   rng = rng || Math.random;
   mix = mix || {};
   const scale = 1; // จำนวนศัตรูไม่เพิ่มตามจำนวนผู้เล่น (heroes ไม่ใช้แล้ว)
@@ -165,6 +223,9 @@ function waveRoster(n, heroes, rng, mix) {
   if (n >= 3) add("spitter", cnt((n - 2) * 0.8 * (mix.spitter || 1)));
   if (n === BRUTE_DEBUT_WAVE) add("brute", 1, true); // เปิดตัว: มินิบอส 1 ตัว
   else if (n > BRUTE_DEBUT_WAVE) add("brute", Math.max(1, Math.round((n - BRUTE_DEBUT_WAVE) / 3))); // หลังจากนั้น: ตัวอึดธรรมดา
+  for (const [role, ex] of Object.entries(extras || {})) { // role พิเศษของหมวด (Witch / Evoker / ...)
+    if (n >= ex.from) add(role, Math.max(1, Math.round((n - ex.from + 1) * ex.per)));
+  }
   for (let i = list.length - 1; i > 0; i--) { // สลับลำดับ ให้ตัวหลากชนิดทยอยออกมาปนกัน
     const j = Math.floor(rng() * (i + 1));
     [list[i], list[j]] = [list[j], list[i]];
@@ -181,7 +242,7 @@ function surviveConfig(catId, total, heroes) {
     breakT: 3.2, // พักระหว่างคลื่น (วินาที)
     firstT: 2.5, // รอก่อนคลื่นแรก
     healFrac: 0.3, // จบคลื่นฟื้นเลือดผู้เล่นที่ยังรอด 30%
-    spawn: (n, rng) => waveRoster(n, heroes, rng, (ENEMY_CATEGORIES[catId] || {}).mix).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
+    spawn: (n, rng) => waveRoster(n, heroes, rng, (ENEMY_CATEGORIES[catId] || {}).mix, (ENEMY_CATEGORIES[catId] || {}).extras).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
   };
 }
 
@@ -190,7 +251,7 @@ function enemyImageList() {
   const out = [];
   for (const [cid, cat] of Object.entries(ENEMY_CATEGORIES)) {
     for (const role of Object.keys(cat.roles)) {
-      out.push({ key: enemyKey(cid, role), src: cat.skin === "sprite" ? cat.imageDir + role + ".png" : null });
+      out.push({ key: enemyKey(cid, role), src: cat.skin === "sprite" ? cat.imageDir + (cat.roles[role].imageRole || role) + ".png" : null });
     }
   }
   return out;

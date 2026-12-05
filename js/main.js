@@ -2150,6 +2150,20 @@ function handleEvents(events) {
       spawnParticles(e.x, e.y, "#ff3b5c", 14, 340);
       shake = Math.max(shake, 7);
       floaters.push({ x: e.x, y: e.y - 52, text: "ต่อเนื่อง x" + e.count + "! (ดาเมจ x" + e.mult + ")", life: 1.1, color: "#ff5a78", size: 26 });
+    } else if (e.type === "fang") {
+      spawnParticles(e.x, e.y, "#e8e0b8", 4, 120);
+    } else if (e.type === "fangCast") {
+      spawnParticles(e.x, e.y, "#d9d3a8", 8, 160);
+    } else if (e.type === "conjure") {
+      spawnParticles(e.x, e.y, e.vanish ? "#9aa3c8" : (e.decoy ? "#7f93e0" : (e.color || "#8fb8e0")), e.vanish ? 6 : 10, 150);
+    } else if (e.type === "conjureCast") {
+      spawnParticles(e.x, e.y, e.decoy ? "#7f93e0" : "#b8d4f0", 12, 200);
+    } else if (e.type === "drink") {
+      spawnParticles(e.x, e.y, "#ff8fd0", 10, 120);
+      floaters.push({ x: e.x, y: e.y - 44, text: "ดื่มยา", life: 0.9, color: "#ff8fd0", size: 20 });
+    } else if (e.type === "dismount") {
+      spawnParticles(e.x, e.y, e.color || "#6f7478", 14, 220);
+      floaters.push({ x: e.x, y: e.y - 56, text: "คนขี่ลงมาสู้เอง!", life: 1.1, color: "#ffb36a", size: 22 });
     } else if (e.type === "enemySpawn") {
       spawnParticles(e.x, e.y, e.boss ? "#ff6a5a" : "#9fbf7a", e.boss ? 18 : 5, e.boss ? 260 : 110);
       if (e.boss) shake = Math.max(shake, 8);
@@ -3241,8 +3255,14 @@ function drawFighter(f, key) {
   if (f.cast && f.cast.sk && f.cast.sk.type === "dunk" && f.lift) ctx.translate(0, -f.lift);
 
   // เอียงตามทิศเคลื่อนที่นิดหน่อยให้ดูมีชีวิต
-  ctx.rotate(Math.max(-0.25, Math.min(0.25, (f.vy / 800) * f.facing)));
+  const aimSk = f.cast && f.cast.sk && f.cast.sk.aimSprite && f.aimA !== undefined && skinKind(f.skin || skinForKey(key)) !== "ball" ? f.cast.sk.aimSprite : null;
+  if (!aimSk) ctx.rotate(Math.max(-0.25, Math.min(0.25, (f.vy / 800) * f.facing)));
   ctx.scale(f.facing, 1);
+  if (aimSk) { // ยกปืนเล็ง: หมุนภาพรอบมือจับปืนให้ลำกล้องชี้ไปทางเดียวกับกระสุน
+    ctx.translate(aimSk.px * f.r, aimSk.py * f.r);
+    ctx.rotate(f.aimA);
+    ctx.translate(-aimSk.px * f.r, -aimSk.py * f.r);
+  }
 
   const gimg = f.form === "glitchmobile" && images[key] && images[key].glitchmobile;
   if (gimg) {
@@ -4306,6 +4326,54 @@ function drawArrow(p) {
   ctx.fillStyle = "#aab0b6"; // ปลายเหล็ก
   ctx.beginPath(); ctx.moveTo(10, -4.5); ctx.lineTo(22, 0); ctx.lineTo(10, 4.5); ctx.closePath(); ctx.fill();
   ctx.restore();
+}
+
+// ขวดยาของ Witch: หมุนไปตามทาง สีตามชนิดยา (poison = เขียว / slow = ฟ้า)
+function drawPotion(p) {
+  const col = p.potion === "slow" ? "#6ec6ff" : "#8be05a";
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.t * 9);
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.beginPath(); ctx.arc(0, 0, p.r + 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = col; // ตัวขวด
+  ctx.beginPath(); ctx.arc(0, 3, p.r * 0.85, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#cfd6e0"; // คอขวด
+  ctx.fillRect(-3, -p.r - 3, 6, 8);
+  ctx.fillStyle = "#8a6a3a"; // จุกไม้ก๊อก
+  ctx.fillRect(-4, -p.r - 6, 8, 4);
+  ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 3, p.r * 0.85, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+// เขี้ยวของ Evoker: ช่วงเตือนเป็นวงรอยแตกบนพื้น แล้วเขี้ยวแหลมพุ่งขึ้นมา
+function drawFangs() {
+  for (const g of battle.fangs || []) {
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    if (g.t < 0) {
+      const k = Math.max(0, 1 + g.t / 0.7);
+      ctx.globalAlpha = 0.15 + 0.4 * k;
+      ctx.strokeStyle = "#e8e0b8";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.ellipse(0, 0, g.r * 0.8, g.r * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      const up = Math.min(1, g.t / 0.08), fade = Math.min(1, (0.5 - g.t) / 0.2);
+      ctx.globalAlpha = Math.max(0, fade);
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath(); ctx.ellipse(0, 4, g.r * 0.7, g.r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      const h = g.r * 1.7 * up;
+      for (const dx of [-g.r * 0.42, 0, g.r * 0.42]) { // เขี้ยว 3 ซี่
+        const hh = dx === 0 ? h : h * 0.7;
+        ctx.fillStyle = "#f1ecd2";
+        ctx.beginPath(); ctx.moveTo(dx - 7, 2); ctx.lineTo(dx, 2 - hh); ctx.lineTo(dx + 7, 2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#8d8666"; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
 }
 
 // เส้นเล็งตอน Pillager ง้างหน้าไม้ (ก่อนปล่อยลูกธนู): จางๆ แล้วเข้มขึ้นจนถึงจังหวะยิง ผู้เล่นพอมีเวลาเห็น
@@ -6060,8 +6128,10 @@ function render() {
       }
       if (battle.layout && battle.layout.colors && f.idx >= 0 && battle.layout.colors[f.idx]) drawTeamMark(f, battle.layout.colors[f.idx], f.idx + 1);
       if (f.def.fxStyle) drawRmAura(f);
+      if (f.def.decoy) ctx.globalAlpha = 0.42 + 0.18 * Math.sin(performance.now() / 140 + f.x); // ภาพลวงตา: โปร่งแสงกะพริบ
       drawFighter(f, keyOf(f.def));
-      if (f.isEnemy) drawEnemyBar(f);
+      ctx.globalAlpha = 1;
+      if (f.isEnemy && !f.def.decoy) drawEnemyBar(f);
       ctx.globalAlpha = 1;
       if (f === battle.eraser) ctx.filter = "none";
       if (f.weapon && !f.disarmed && !(f.tridentAway > 0)) (f.weapon.type === "compass" ? drawCompass(f) : f.weapon.type === "trident" ? drawTrident(f) : f.weapon.type === "plunger" ? drawSpikedPlungers(f) : drawKatana(f));
@@ -6142,6 +6212,7 @@ function render() {
     for (const b of battle.balls) drawBall(b);
     drawMetaFx();
     drawArrowTelegraph();
+    drawFangs();
     for (const p of battle.projectiles) {
       gray(battle.isDazed(p.owner));
       if (p.shape === "note") { drawNote(p); gray(false); continue; }
@@ -6151,6 +6222,7 @@ function render() {
       if (p.shape === "soccer") { drawSoccer(p); gray(false); continue; }
       if (p.shape === "dart") { drawDart(p); gray(false); continue; }
       if (p.shape === "arrow") { drawArrow(p); gray(false); continue; }
+      if (p.shape === "potion") { drawPotion(p); gray(false); continue; }
       if (p.shape === "plunger") { drawPlunger(p); gray(false); continue; }
       if (p.shape === "trident") { drawTridentProj(p); gray(false); continue; }
       if (p.shape === "basketball") { drawBasketball(p); gray(false); continue; }

@@ -34,6 +34,7 @@ class Battle {
     this.projectiles = [];
     this.waves = []; // คลื่นเสียงที่กำลังแผ่ออก
     this.hamsters = []; // แฮมสเตอร์ที่หลุดจากมือ Hatsu แล้ววิ่งหนี
+    this.fangs = []; // เขี้ยวที่โผล่จากพื้น (Evoker): {owner,x,y,t,r,damage,knockback,hit} t เริ่มติดลบ = ช่วงเตือน
     this.events = []; // เอฟเฟกต์ให้ตัววาดเอาไปใช้ แล้วเคลียร์ทุกเฟรม
     this.winner = null; // 0, 1 หรือ "draw"
     this.wt = 0; // เวลาของ "โลก" (ย้อนเวลาแล้วถอยกลับตามจริง) ใช้กับประวัติสำหรับสกิลย้อนเวลา
@@ -432,7 +433,8 @@ class Battle {
     }
     // ชะลอเวลาอาจจบกลางก้าวนี้ ให้ตัววาดเห็นสถานะตรงกับความจริง
     if (this.slower && !(this.slower.cast && this.slower.cast.sk.type === "timeslow")) this.slower = null;
-    if (this.wave) this._tickSurvival(dt);
+    this._updateFangs(dt);
+    if (this.wave) { this._tickMinions(dt); this._tickSurvival(dt); }
     this._checkWinner();
   }
 
@@ -467,7 +469,7 @@ class Battle {
   }
 
   _enemiesAlive() {
-    return this.fighters.filter((f) => f.team === 1 && f.hp > 0).length;
+    return this.fighters.filter((f) => f.team === 1 && f.hp > 0 && !f.minion).length; // สมุนที่ถูกเรียกมาไม่นับรวมโควตาศัตรูบนสนาม
   }
 
   _spawnEnemy(def) {
@@ -519,9 +521,9 @@ class Battle {
       this._spawnEnemy(W.queue.shift());
       W.spawnT = 0.45;
     }
-    if (!W.queue.length && this._enemiesAlive() === 0) {
+    if (!W.queue.length && this._enemiesAlive() === 0 && !this.fighters.some((f) => f.team === 1 && f.hp > 0)) {
       // เคลียร์คลื่น: นับศัตรูที่ตาย เก็บศพ ฟื้นเลือดผู้เล่นที่ยังรอด
-      W.kills += this.fighters.filter((f) => f.team === 1).length;
+      W.kills += this.fighters.filter((f) => f.team === 1 && !f.minion).length;
       this.fighters = this.fighters.filter((f) => f.team !== 1);
       this.history = [];
       this.projectiles = this.projectiles.filter((p) => p.owner && p.owner.team === 0);
@@ -576,12 +578,21 @@ class Battle {
         // ยิงเป็นชุด: count ลูก ห่างกัน interval วินาที เริ่มที่ fireDelay
         const count = sk.count || 1;
         const interval = sk.interval || 0;
+        if (sk.aimSprite && c.shots === 0) this._aimSpriteAt(f, this._aimFromPivot(f, enemy.x, enemy.y, sk.aimSprite), sk.aimSprite); // ยกปืนเล็งศัตรูก่อนยิง (ภาพปืนหันตามทิศกระสุน)
         while (c.shots < count && c.t >= (sk.fireDelay || 0) + c.shots * interval) {
           this._fireProjectile(f, enemy, sk);
           c.shots++;
         }
       } else if (sk.type === "dunk") {
         this._dunkRun(f, sk, c);
+      } else if (sk.type === "fangs") { // เขี้ยวโผล่จากพื้นเป็นแนวไปหาเป้า (Evoker)
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._fireFangs(f, enemy, sk); }
+      } else if (sk.type === "conjure") { // เรียกสมุน/ภาพลวง (Evoker เรียก Vex, Illusioner สร้างภาพลวงตา)
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._conjure(f, sk); }
+      } else if (sk.type === "drink") { // ดื่มยา: ฟื้นเลือดต่อเนื่องตลอดท่า (Witch) โดนตีแล้วหลุดท่าตามปกติ (ถูกสตัน)
+        const h = (sk.heal || 0) * dt / (sk.duration || 1);
+        if (h > 0 && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + h);
+        if (!c.fired) { c.fired = true; this.events.push({ type: "drink", x: f.x, y: f.y }); }
       } else if (sk.type === "shockwave") {
         if (!c.fired && c.t >= (sk.fireDelay || 0)) {
           c.fired = true;
@@ -692,6 +703,8 @@ class Battle {
       // Lunge (โจมตีปกติ) ใช้ได้เมื่อพร้อม และไม่ใช้ระหว่างวงจรรำ (ยังมีดอกไม้ให้เก็บ หรือ Triple Threat พร้อมแทง)
       if (s2.requires === "lunge" && (!f.lunge || this.flowers.some((fl) => fl.owner === f) || this._stabReady(f, enemy))) continue;
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
+      if (s2.type === "drink" && f.hp > f.maxHp * (s2.useBelow || 0.6)) continue; // เลือดยังพอ: ไม่ดื่มยา
+      if (s2.type === "conjure" && this.fighters.filter((g) => g.owner === f && g.hp > 0).length + (s2.count || 1) > (s2.max || s2.count || 1)) continue; // สมุนที่เรียกไว้ยังเหลือเยอะ
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
       if (s2.type === "yamin" && (f.yaminGone || !this._foes(f).length || this.spirits.some((sp) => sp.owner === f))) continue; // ไม่มีศัตรูให้ผนึก / Yamin ยังอยู่
       if (s2.type === "riftslash" && (f.tridentAway > 0 || f.disarmed || !f.weapon)) continue; // ตรีศูลไม่อยู่ในมือ = หมุน/แทงไม่ได้
@@ -2471,6 +2484,96 @@ class Battle {
     this._rotate(f, Math.max(-maxTurn, Math.min(maxTurn, diff)));
   }
 
+  // ภาพตัวละครที่ถือปืนเล็ง (aimSprite {px, py, len} หน่วยเป็นเท่าของรัศมี): หมุนภาพรอบจุดจับปืน (px, py) ให้ลำกล้องชี้ทิศ ang
+  // เก็บมุมที่ใช้วาดไว้ที่ f.aimA (มุมในพิกัดภาพที่หันขวา) แล้วคืนตำแหน่งปลายกระบอกในสนาม {x, y}
+  _aimFromPivot(f, tx, ty, as) { // มุมจากมือจับปืนไปยังจุด (tx, ty): ลำกล้อง กระสุน และเป้าอยู่บนเส้นเดียวกัน
+    const fd = tx >= f.x ? 1 : -1;
+    return Math.atan2(ty - (f.y + as.py * f.r), tx - (f.x + fd * as.px * f.r));
+  }
+  _aimSpriteAt(f, ang, as) {
+    const fd = Math.cos(ang) >= 0 ? 1 : -1;
+    const pvx = f.x + fd * as.px * f.r, pvy = f.y + as.py * f.r; // จุดหมุน (มือจับปืน) ในสนาม
+    f.facing = fd;
+    let a = Math.atan2(Math.sin(ang), Math.abs(Math.cos(ang)));
+    a = Math.max(-1.35, Math.min(1.35, a)); // ไม่ให้ตัวตะแคงเกิน ~77 องศา
+    f.aimA = a;
+    const wa = fd === 1 ? a : Math.PI - a; // มุมจริงในสนามของลำกล้อง
+    return { x: pvx + Math.cos(wa) * as.len * f.r, y: pvy + Math.sin(wa) * as.len * f.r, ang: wa };
+  }
+
+  // ---------- เขี้ยว (Evoker) ----------
+  // เรียงเขี้ยว count อันเป็นแนวตรงจากตัวร่ายไปหาเป้า ห่างกัน gap px เตือนก่อน warn วินาที แล้วโผล่ไล่กันทีละอัน (stagger) โดนแล้วดาเมจ+กระเด็น
+  _fireFangs(f, enemy, sk) {
+    const a = Math.atan2(enemy.y - f.y, enemy.x - f.x);
+    const n = sk.count || 6, gap = sk.gap || 46;
+    for (let i = 0; i < n; i++) {
+      const d = f.r + 24 + i * gap;
+      const x = Math.max(8, Math.min(this.w - 8, f.x + Math.cos(a) * d));
+      const y = Math.max(8, Math.min(this.h - 8, f.y + Math.sin(a) * d));
+      this.fangs.push({ owner: f, x, y, t: -((sk.warn || 0.55) + i * (sk.stagger || 0.07)), r: sk.fangR || 30, damage: sk.damage, knockback: sk.knockback || 0, hit: false, ang: a });
+    }
+    this.events.push({ type: "fangCast", x: f.x, y: f.y, ang: a });
+  }
+
+  _updateFangs(dt) {
+    for (const g of this.fangs) {
+      const was = g.t;
+      g.t += dt;
+      if (was < 0 && g.t >= 0) this.events.push({ type: "fang", x: g.x, y: g.y });
+      if (g.t >= 0 && !g.hit && g.owner.hp > 0) {
+        g.hit = true;
+        for (const t of this._foes(g.owner)) {
+          if (t === this.eraser || Math.hypot(t.x - g.x, t.y - g.y) > g.r + t.r * 0.8) continue;
+          this._damage(t, this._out(g.owner, g.damage), g.x, g.y, true);
+          this._knock(t, t.x - g.x, t.y - g.y, g.knockback);
+        }
+      }
+    }
+    this.fangs = this.fangs.filter((g) => g.t < 0.5 && g.owner.hp > 0);
+  }
+
+  // ---------- เรียกสมุน/ภาพลวง (type "conjure") ----------
+  // sk.spawnDef = def ของสมุน (waves.js ใส่ให้) count ตัว รอบตัวผู้ร่าย  สมุนอยู่ได้ sk.life วินาที ตัวที่ตายไม่นับเป็นศัตรูที่ฆ่าในคลื่น
+  _conjure(f, sk) {
+    if (!sk.spawnDef) return;
+    const n = sk.count || 1;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.rng() * 0.8;
+      const d = f.r + sk.spawnDef.radius + 8;
+      const x = Math.max(sk.spawnDef.radius, Math.min(this.w - sk.spawnDef.radius, f.x + Math.cos(a) * d));
+      const y = Math.max(sk.spawnDef.radius, Math.min(this.h - sk.spawnDef.radius, f.y + Math.sin(a) * d));
+      const g = this._makeFighter(sk.spawnDef, x, y, a);
+      g.team = f.team; g.idx = -1; g.skin = sk.spawnDef.skin; g.isEnemy = true;
+      g.owner = f; g.minion = true; g.life = sk.life || 10;
+      this.fighters.push(g);
+      this.events.push({ type: "conjure", x, y, decoy: !!sk.spawnDef.decoy, color: sk.spawnDef.color });
+    }
+    this.events.push({ type: "conjureCast", x: f.x, y: f.y, decoy: !!sk.spawnDef.decoy });
+  }
+
+  // สมุนหมดเวลา / เจ้าของตาย (ภาพลวงหายไปด้วย) และตัวขี่ตายแล้วคนขี่กระโดดลงมาสู้ต่อ (def.dismountDef)
+  _tickMinions(dt) {
+    for (const f of this.fighters) {
+      if (f.team !== 1) continue;
+      if (f.hp > 0 && f.minion) {
+        f.life -= dt;
+        if (f.life <= 0 || (f.owner && f.owner.hp <= 0)) { // หมดเวลา หรือผู้เรียกตาย (Vex/ภาพลวงหายไปพร้อมเจ้าของ)
+          f.hp = 0;
+          this.events.push({ type: "conjure", x: f.x, y: f.y, decoy: !!f.def.decoy, color: f.def.color, vanish: true });
+        }
+      }
+      if (f.hp <= 0 && f.def.dismountDef && !f.dismounted) {
+        f.dismounted = true;
+        const d = f.def.dismountDef;
+        const g = this._makeFighter(d, f.x, f.y, this.rng() * Math.PI * 2);
+        g.team = 1; g.idx = -1; g.skin = d.skin; g.isEnemy = true;
+        g.cds = g.cds.map(() => 0.9);
+        this.fighters.push(g);
+        this.events.push({ type: "dismount", x: f.x, y: f.y, color: d.color });
+      }
+    }
+  }
+
   _fireProjectile(f, enemy, sk) {
     const spread = (sk.spread || 0) + 0.9 * (f.mind / 100); // สติเสีย -> เล็งเพี้ยน
     const hoopShot = !!(sk.toHoop && this.hoop); // ยิงเข้าแป้น (ไม่ได้เล็งศัตรูตรงๆ)
@@ -2493,15 +2596,20 @@ class Battle {
       const aim = this._bankAim(f, enemy, sk.bank, sk.projectileRadius || 15);
       if (aim) { tx = f.x + Math.cos(aim) * 200; ty = f.y + Math.sin(aim) * 200; }
     }
-    const base = Math.atan2(ty - f.y, tx - f.x);
+    let base = Math.atan2(ty - f.y, tx - f.x);
+    if (sk.aimSprite) base = this._aimFromPivot(f, tx, ty, sk.aimSprite); // เล็งจากมือจับปืน ไม่ใช่กึ่งกลางตัว
     const shotDist = Math.hypot(tx - f.x, ty - f.y); // ระยะยิง (ถึงแป้น/ศัตรู) ใช้ตัดสินว่าเป็นช็อต 3 แต้มหรือไม่
     const three = !!sk.threeRange && shotDist >= sk.threeRange;
     const ang = base + (this.rng() - 0.5) * spread;
     const dx = Math.cos(ang);
     const dy = Math.sin(ang);
-    const muzzle = f.r + 6;
-    const x = f.x + dx * muzzle;
-    const y = f.y + dy * muzzle;
+    let muzzle = f.r + 6;
+    let x = f.x + dx * muzzle;
+    let y = f.y + dy * muzzle;
+    if (sk.aimSprite) { // ภาพที่ยกปืนเล็ง: กระสุนออกจากปลายกระบอกปืนในภาพจริง ไม่ใช่ขอบตัวละคร
+      const m = this._aimSpriteAt(f, ang, sk.aimSprite);
+      x = m.x; y = m.y;
+    }
     this.projectiles.push({
       x,
       y,
@@ -4000,6 +4108,7 @@ class Battle {
       this.seals = [];
       this.waves = [];
       this.hamsters = [];
+      this.fangs = [];
       this.rewind = null;
       this.eraser = null;
       this.dazedList = [];
