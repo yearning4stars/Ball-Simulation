@@ -34,6 +34,7 @@ class Battle {
     this.projectiles = [];
     this.waves = []; // คลื่นเสียงที่กำลังแผ่ออก
     this.hamsters = []; // แฮมสเตอร์ที่หลุดจากมือ Hatsu แล้ววิ่งหนี
+    this.darkness = null; // ความมืดของ Illusioner: {t, life, owner} สนามมืดลง ตัวที่ถูกเลือกวาร์ปเงาได้
     this.fangs = []; // เขี้ยวที่โผล่จากพื้น (Evoker): {owner,x,y,t,r,damage,knockback,hit} t เริ่มติดลบ = ช่วงเตือน
     this.events = []; // เอฟเฟกต์ให้ตัววาดเอาไปใช้ แล้วเคลียร์ทุกเฟรม
     this.winner = null; // 0, 1 หรือ "draw"
@@ -434,6 +435,7 @@ class Battle {
     // ชะลอเวลาอาจจบกลางก้าวนี้ ให้ตัววาดเห็นสถานะตรงกับความจริง
     if (this.slower && !(this.slower.cast && this.slower.cast.sk.type === "timeslow")) this.slower = null;
     this._updateFangs(dt);
+    this._updateDarkness(dt);
     if (this.wave) { this._tickMinions(dt); this._tickSurvival(dt); }
     this._checkWinner();
   }
@@ -587,6 +589,14 @@ class Battle {
         this._dunkRun(f, sk, c);
       } else if (sk.type === "fangs") { // เขี้ยวโผล่จากพื้นเป็นแนวไปหาเป้า (Evoker)
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._fireFangs(f, enemy, sk); }
+      } else if (sk.type === "darkness") { // สนามมืดลงชั่วครู่ (Illusioner)
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) {
+          c.fired = true;
+          this.darkness = { t: 0, life: sk.life || 9, owner: f };
+          this.events.push({ type: "darkness", x: f.x, y: f.y });
+        }
+      } else if (sk.type === "shadowwarp") { // หายเข้าไปในความมืดแล้วโผล่ข้างเป้า (ใช้ได้เฉพาะตอนสนามมืด)
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._shadowWarp(f, enemy, sk); }
       } else if (sk.type === "conjure") { // เรียกสมุน/ภาพลวง (Evoker เรียก Vex, Illusioner สร้างภาพลวงตา)
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._conjure(f, sk); }
       } else if (sk.type === "drink") { // ดื่มยา: ฟื้นเลือดต่อเนื่องตลอดท่า (Witch) โดนตีแล้วหลุดท่าตามปกติ (ถูกสตัน)
@@ -703,6 +713,8 @@ class Battle {
       // Lunge (โจมตีปกติ) ใช้ได้เมื่อพร้อม และไม่ใช้ระหว่างวงจรรำ (ยังมีดอกไม้ให้เก็บ หรือ Triple Threat พร้อมแทง)
       if (s2.requires === "lunge" && (!f.lunge || this.flowers.some((fl) => fl.owner === f) || this._stabReady(f, enemy))) continue;
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
+      if (s2.type === "darkness" && this.darkness) continue; // มืดอยู่แล้ว
+      if (s2.type === "shadowwarp" && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปได้เฉพาะในความมืดของตัวเอง
       if (s2.type === "drink" && f.hp > f.maxHp * (s2.useBelow || 0.6)) continue; // เลือดยังพอ: ไม่ดื่มยา
       if (s2.type === "conjure" && this.fighters.filter((g) => g.owner === f && g.hp > 0).length + (s2.count || 1) > (s2.max || s2.count || 1)) continue; // สมุนที่เรียกไว้ยังเหลือเยอะ
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
@@ -2532,6 +2544,28 @@ class Battle {
     this.fangs = this.fangs.filter((g) => g.t < 0.5 && g.owner.hp > 0);
   }
 
+  // ---------- ความมืด / วาร์ปเงา (Illusioner) ----------
+  _updateDarkness(dt) {
+    const d = this.darkness;
+    if (!d) return;
+    d.t += dt;
+    if (d.t >= d.life || d.owner.hp <= 0) { this.darkness = null; this.events.push({ type: "darknessEnd" }); }
+  }
+
+  // วาร์ปไปอยู่ห่างเป้า 150-210 px ทิศสุ่ม (เอนไปทางด้านหลังเป้า) ไม่โดนดาเมจชั่วครู่ แล้วยิงต่อทันที
+  _shadowWarp(f, enemy, sk) {
+    const ox = f.x, oy = f.y;
+    const away = Math.atan2(enemy.y - f.y, enemy.x - f.x) + Math.PI; // ทิศหลังเป้าเมื่อมองจากตัวร่าย
+    const a = away + (this.rng() - 0.5) * 2.4;
+    const d = 150 + this.rng() * 60;
+    f.x = Math.max(f.r, Math.min(this.w - f.r, enemy.x + Math.cos(a) * d));
+    f.y = Math.max(f.r, Math.min(this.h - f.r, enemy.y + Math.sin(a) * d));
+    f.phaseT = Math.max(f.phaseT || 0, sk.phase || 0.35);
+    f.knockX = 0; f.knockY = 0;
+    for (let i = 0; i < f.skills.length; i++) if (f.skills[i].shape === "arrow") f.cds[i] = Math.min(f.cds[i], 0.25);
+    this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y });
+  }
+
   // ---------- เรียกสมุน/ภาพลวง (type "conjure") ----------
   // sk.spawnDef = def ของสมุน (waves.js ใส่ให้) count ตัว รอบตัวผู้ร่าย  สมุนอยู่ได้ sk.life วินาที ตัวที่ตายไม่นับเป็นศัตรูที่ฆ่าในคลื่น
   _conjure(f, sk) {
@@ -4109,6 +4143,7 @@ class Battle {
       this.waves = [];
       this.hamsters = [];
       this.fangs = [];
+      this.darkness = null;
       this.rewind = null;
       this.eraser = null;
       this.dazedList = [];

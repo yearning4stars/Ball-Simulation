@@ -85,7 +85,7 @@ const ENEMY_CATEGORIES = {
 ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
   icon: "🏹",
-  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ภาพลวง+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : ขี่ Ravager 1 : Illusioner 1) · ใส่รูปที่ assets/enemies/mc_pillager/",
+  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ร่างเงา+ความมืด+วาร์ป+แดช+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : ขี่ Ravager 1 : Illusioner 1) · ใส่รูปที่ assets/enemies/mc_pillager/",
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.4, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย (Vex 1 รายการ = 3 ตัว เลยลดจำนวนรายการลง)
@@ -148,12 +148,20 @@ ENEMY_CATEGORIES.mc_pillager = {
       skills: [
         // ธนูทำให้มืดบอด: โดนแล้วสติเสีย = เล็งเพี้ยน/คูลดาวน์ช้าลง
         { type: "projectile", name: "ธนูมืดบอด", shape: "arrow", cooldown: 3.0, initialCooldown: 1.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 6, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
-        // สร้างภาพลวงตา 2 ตัว (ตายโดนเดียว ไม่โจมตี อยู่ 9 วินาที) ให้ผู้เล่นเล็งผิด
-        { type: "conjure", name: "ภาพลวงตา", conjureRole: "decoy", count: 2, max: 2, life: 9, cooldown: 10, initialCooldown: 3, frame: "idle", duration: 0.9, fireDelay: 0.4 },
+        // สร้างร่างเงา 2 ตัว (ตายโดนเดียว ยิงธนูเบาๆ ได้ อยู่ 9 วินาที) ให้ผู้เล่นเล็งผิดและโดนยิงรุม
+        { type: "conjure", name: "ร่างเงา", conjureRole: "decoy", count: 2, max: 2, life: 9, cooldown: 10, initialCooldown: 3, frame: "idle", duration: 0.9, fireDelay: 0.4 },
+        // สนามมืดลง 10 วินาที (ผู้เล่นเห็นแค่รอบตัว) ระหว่างมืด Illusioner วาร์ปเงาไปโผล่ข้างเป้าแล้วยิงทันทีได้
+        { type: "darkness", name: "ความมืดมิด", cooldown: 20, initialCooldown: 5, frame: "idle", duration: 1.2, fireDelay: 0.6, life: 10 },
+        { type: "shadowwarp", name: "วาร์ปเงา", cooldown: 3.2, initialCooldown: 6, frame: "idle", duration: 0.6, fireDelay: 0.25, phase: 0.35 },
+        // แดชพุ่งชนได้ตลอด ไม่ต้องรอความมืด
+        { type: "dash", name: "แดชเงา", cooldown: 4.5, initialCooldown: 3, frame: "idle", duration: 0.5, speedMult: 3.2, homing: 2.2, damage: 9, knockback: 220 },
       ],
     },
     // ภาพลวงตา (ไม่อยู่ในรายชื่อคลื่น: Illusioner เรียกขึ้นมาเอง) ใช้รูปเดียวกับ Illusioner
-    decoy: { name: "ภาพลวงตา", color: "#4a5fa8", hp: 1, imageRole: "illusioner", decoy: true, skills: [] },
+    // ร่างเงา: ยิงธนูเบาๆ ได้ (ดาเมจต่ำ) ตายโดนเดียว
+    decoy: { name: "ร่างเงา", color: "#4a5fa8", hp: 1, imageRole: "illusioner", decoy: true, skills: [
+      { type: "projectile", name: "ธนูเงา", shape: "arrow", cooldown: 3.6, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 3, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
+    ] },
     ravrider: {
       name: "Pillager ขี่ Ravager", color: "#5f4b45", hp: 70, squadRole: "caller",
       dismountRole: "spitter", // Ravager ล้ม Pillager กระโดดลงมาสู้ต่อด้วยตัวเอง

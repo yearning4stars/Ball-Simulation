@@ -2150,6 +2150,12 @@ function handleEvents(events) {
       spawnParticles(e.x, e.y, "#ff3b5c", 14, 340);
       shake = Math.max(shake, 7);
       floaters.push({ x: e.x, y: e.y - 52, text: "ต่อเนื่อง x" + e.count + "! (ดาเมจ x" + e.mult + ")", life: 1.1, color: "#ff5a78", size: 26 });
+    } else if (e.type === "darkness") {
+      floaters.push({ x: e.x, y: e.y - 70, text: "ความมืดปกคลุม!", life: 1.4, color: "#8fa0ff", size: 28 });
+      spawnParticles(e.x, e.y, "#2a2f66", 18, 200);
+    } else if (e.type === "shadowWarp") {
+      spawnParticles(e.x, e.y, "#3a4290", 12, 220);
+      spawnParticles(e.tx, e.ty, "#9fe8ff", 12, 220);
     } else if (e.type === "fang") {
       spawnParticles(e.x, e.y, "#e8e0b8", 4, 120);
     } else if (e.type === "fangCast") {
@@ -4328,6 +4334,45 @@ function drawArrow(p) {
   ctx.restore();
 }
 
+// ความมืดของ Illusioner: คลุมสนามด้วยสีมืด เหลือวงสว่างรอบตัวผู้เล่น ศัตรูฝั่งความมืด (Illusioner/ร่างเงา) เห็นแค่ดวงตาเรืองแสง
+const darkCv = document.createElement("canvas");
+function drawDarkness() {
+  const d = battle.darkness;
+  if (!d) return;
+  const k = Math.min(1, d.t / 0.7, (d.life - d.t) / 0.9); // ค่อยๆ มืด / ค่อยๆ สว่างตอนจบ
+  if (k <= 0) return;
+  if (darkCv.width !== W || darkCv.height !== H) { darkCv.width = W; darkCv.height = H; }
+  const c = darkCv.getContext("2d");
+  c.globalCompositeOperation = "source-over";
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = "rgba(3,4,16,0.9)";
+  c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = "destination-out";
+  for (const f of battle.fighters) {
+    if (f.team !== 0 || f.hp <= 0) continue; // วงสว่างรอบผู้เล่น
+    const R = 190;
+    const g = c.createRadialGradient(f.x, f.y, R * 0.25, f.x, f.y, R);
+    g.addColorStop(0, "rgba(0,0,0,0.95)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g;
+    c.beginPath(); c.arc(f.x, f.y, R, 0, Math.PI * 2); c.fill();
+  }
+  ctx.save();
+  ctx.globalAlpha = k;
+  ctx.drawImage(darkCv, 0, 0);
+  ctx.restore();
+  // ดวงตาเรืองแสงของฝั่งเงา
+  ctx.save();
+  ctx.globalAlpha = k;
+  for (const f of battle.fighters) {
+    if (f.team !== 1 || f.hp <= 0 || !(f.owner === d.owner || f === d.owner)) continue;
+    ctx.fillStyle = "#9fe8ff";
+    ctx.shadowColor = "#6fd6ff"; ctx.shadowBlur = 10;
+    for (const dx of [-0.28, 0.28]) { ctx.beginPath(); ctx.arc(f.x + dx * f.r * f.facing, f.y - f.r * 0.25, 3.2, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
 // ขวดยาของ Witch: หมุนไปตามทาง สีตามชนิดยา (poison = เขียว / slow = ฟ้า)
 function drawPotion(p) {
   const col = p.potion === "slow" ? "#6ec6ff" : "#8be05a";
@@ -6242,6 +6287,7 @@ function render() {
       ctx.fillRect(p.x - ps / 2, p.y - ps / 2, ps, ps);
     }
     ctx.globalAlpha = 1;
+    drawDarkness();
     ctx.textAlign = "center";
     for (const f of floaters) {
       ctx.globalAlpha = Math.min(1, f.life / 0.4);
