@@ -3846,9 +3846,55 @@ function drawEnemyBar(f) {
   ctx.restore();
 }
 
+// หลอด Raid สีแดงบนสุด (แบบ Minecraft): ชื่อ "Raid · คลื่น n / total" + หลอดแบ่ง 10 ช่อง ลดลงตามเลือดรวมของศัตรูหลักที่เหลือ (ไม่นับพวกเสริมที่กัปตันเรียก)
+function drawRaidBar(b) {
+  const w = b.wave, total = w.total ? " / " + w.total : "";
+  const fight = w.state === "fight";
+  let cur = 0;
+  if (fight) {
+    for (const f of b.fighters) if (f.team === 1 && f.hp > 0 && !f.minion) cur += f.hp;
+    for (const d of w.queue) cur += (d.hp || 0) * (d.pack || 1);
+    if (w.raidN !== w.n) { w.raidN = w.n; w.raidMax = cur; w.raidShow = 1; w.raidHit = 0; }
+    if (cur > w.raidMax) w.raidMax = cur; // กัปตันลงจาก Ravager = เลือดเพิ่ม ขยายหลอดตาม
+  }
+  const target = fight ? Math.max(0, Math.min(1, cur / Math.max(1, w.raidMax))) : 0;
+  if (w.raidShow === undefined) w.raidShow = 0;
+  if (target < w.raidShow - 0.001) w.raidHit = 0.35; // โดนลด: ส่วนที่หายวาบสีขาว
+  w.raidShow += (target - w.raidShow) * 0.12;
+  w.raidHit = Math.max(0, (w.raidHit || 0) - 1 / 60);
+  const left = b._enemiesAlive() + b._queueCount();
+  const title = fight ? "Raid · คลื่น " + w.n + total : "Raid · เตรียมรับคลื่น " + (w.n + 1) + total;
+  const sub = fight ? "ศัตรูเหลือ " + left + (w.boss ? "  ·  👑 มินิบอส" : "") : "อีก " + Math.max(1, Math.ceil(w.t)) + " วิ";
+  const bw = Math.min(380, W - 40), bx = W / 2 - bw / 2, by = 28, bh = 13;
+  ctx.save();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "700 15px " + FONT;
+  ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.8)"; ctx.lineJoin = "round";
+  ctx.strokeText(title, W / 2, 16); ctx.fillStyle = w.boss && fight ? "#ffb0a0" : "#ffffff"; ctx.fillText(title, W / 2, 16);
+  ctx.fillStyle = "rgba(8,8,14,0.82)"; // กรอบหลอด
+  ctx.beginPath(); ctx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 4); ctx.fill();
+  ctx.fillStyle = "#3a1515"; ctx.fillRect(bx, by, bw, bh);
+  const fw = bw * w.raidShow;
+  if (fw > 0.5) {
+    const g = ctx.createLinearGradient(0, by, 0, by + bh);
+    g.addColorStop(0, "#ff5a4a"); g.addColorStop(0.45, "#d81f1a"); g.addColorStop(1, "#8f0f0f");
+    ctx.fillStyle = g; ctx.fillRect(bx, by, fw, bh);
+    ctx.fillStyle = "rgba(255,255,255,0.28)"; ctx.fillRect(bx, by + 1, fw, 2); // ประกายบนหลอด
+  }
+  if (w.raidHit > 0 && target < w.raidShow) { ctx.fillStyle = "rgba(255,255,255," + (w.raidHit * 1.6).toFixed(2) + ")"; ctx.fillRect(bx + bw * target, by, bw * (w.raidShow - target), bh); }
+  ctx.strokeStyle = "rgba(0,0,0,0.65)"; ctx.lineWidth = 1.5; // รอยแบ่ง 10 ช่อง
+  for (let i = 1; i < 10; i++) { ctx.beginPath(); ctx.moveTo(bx + (bw * i) / 10, by); ctx.lineTo(bx + (bw * i) / 10, by + bh); ctx.stroke(); }
+  ctx.strokeStyle = "#8d8d99"; ctx.lineWidth = 1.5; ctx.strokeRect(bx, by, bw, bh);
+  ctx.font = "600 12px " + FONT;
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.8)";
+  ctx.strokeText(sub, W / 2, by + bh + 13); ctx.fillStyle = "#ffd9a0"; ctx.fillText(sub, W / 2, by + bh + 13);
+  ctx.restore();
+}
+
 function drawWaveHud(b) {
   const w = b.wave;
   if (!w) return;
+  if (w.cfg && w.cfg.category === "mc_pillager") { drawRaidBar(b); if (waveBanner) drawWaveBanner(); return; }
   const total = w.total ? " / " + w.total : "";
   let line;
   if (w.state === "break") line = (w.n ? "พักก่อนคลื่น " + (w.n + 1) + total : "เตรียมตัว… คลื่น 1" + total) + "  ·  อีก " + Math.max(1, Math.ceil(w.t)) + " วิ";
@@ -3861,7 +3907,13 @@ function drawWaveHud(b) {
   ctx.beginPath(); ctx.roundRect(W / 2 - tw / 2, 10, tw, 28, 14); ctx.fill();
   ctx.fillStyle = w.boss && w.state === "fight" ? "#ff9a8a" : "#e8ebf5";
   ctx.fillText(line, W / 2, 25);
-  if (waveBanner) {
+  if (waveBanner) drawWaveBanner();
+  ctx.restore();
+}
+function drawWaveBanner() {
+  ctx.save();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  {
     const k = Math.min(1, waveBanner.t / 0.5, (2.2 - waveBanner.t) / 0.25 + 0.05);
     ctx.globalAlpha = Math.max(0, Math.min(1, k));
     ctx.font = "700 52px " + FONT;
