@@ -50,6 +50,13 @@ ENEMY_ROLES.witch = { hp: 22, speed: 66, radius: 26, skills: [] };
 ENEMY_ROLES.evoker = { hp: 24, speed: 60, radius: 26, skills: [] };
 ENEMY_ROLES.illusioner = { hp: 22, speed: 66, radius: 26, skills: [] };
 ENEMY_ROLES.decoy = { hp: 1, speed: 72, radius: 26, skills: [] }; // ภาพลวงตาของ Illusioner: ไม่โจมตี ตายในโดนเดียว หลอกให้ผู้เล่นเล็งผิดตัว
+ENEMY_ROLES.creeper = {
+  // Creeper: วิ่งเข้าหาเป้า พอถึงระยะก็หยุด ตัวบวมกะพริบ ฟิวส์ 1 วินาที แล้วระเบิดรัศมี 150 px (ตัวเองตายด้วย) เป้าวิ่งหนีไกลเกิน 210 px ฟิวส์ดับ
+  hp: 20, speed: 98, radius: 26,
+  skills: [
+    { type: "explode", name: "ระเบิด", cooldown: 4, initialCooldown: 0.4, frame: "idle", duration: 1.0, maxRange: 120, abort: 210, abortCd: 1.2, radius: 150, damage: 16, knockback: 420 },
+  ],
+};
 ENEMY_ROLES.ravrider = { hp: 70, speed: 64, radius: 50, skills: [] };
 
 const ENEMY_CATEGORIES = {
@@ -187,27 +194,28 @@ ENEMY_CATEGORIES.mc_monster = {
   name: "Minecraft · Monster",
   mcDeath: true,
   icon: "🕷️",
-  desc: "มอนสเตอร์กลางคืน: Zombie เดินเป็นฝูง · Spider วิ่งไว · Skeleton ยิงธนู · Enderman วาร์ปไปมา เป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Zombie 30 : Skeleton 13 : Spider 10 : Enderman 1) · ใส่รูปที่ assets/enemies/mc_monster/",
+  desc: "มอนสเตอร์กลางคืน: Zombie เดินเป็นฝูง · Spider วิ่งไว · Skeleton ยิงธนู · Creeper วิ่งเข้าไประเบิด (คลื่น 3+) · Enderman วาร์ปไปมา เป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Zombie 30 : Skeleton 13 : Spider 10 : Creeper 8 : Enderman 1) · ใส่รูปที่ assets/enemies/mc_monster/",
   skin: "sprite",
   imageDir: "assets/enemies/mc_monster/",
-  // ตารางรายคลื่น รวม 10 คลื่น: Zombie (walker) 30 · Skeleton (spitter) 13 · Spider (runner) 10 · Enderman (brute) 1 = บอสท้ายคลื่น 10
+  // ตารางรายคลื่น รวม 10 คลื่น: Zombie (walker) 30 · Skeleton (spitter) 13 · Spider (runner) 10 · Creeper 8 (คลื่น 3-10 คลื่นละ 1) · Enderman (brute) 1 = บอสท้ายคลื่น 10
   schedule: [
     { walker: 3, spitter: 1, runner: 1 },
     { walker: 3, spitter: 1, runner: 1 },
-    { walker: 3, spitter: 1, runner: 1 },
-    { walker: 3, spitter: 1, runner: 1 },
-    { walker: 3, spitter: 1, runner: 1 },
-    { walker: 3, spitter: 1, runner: 1 },
-    { walker: 3, spitter: 2, runner: 1 },
-    { walker: 3, spitter: 2, runner: 1 },
-    { walker: 3, spitter: 2, runner: 1 },
-    { walker: 3, spitter: 1, runner: 1, brute: 1, boss: "brute" },
+    { walker: 3, spitter: 1, runner: 1, creeper: 1 },
+    { walker: 3, spitter: 1, runner: 1, creeper: 1 },
+    { walker: 3, spitter: 1, runner: 1, creeper: 1 },
+    { walker: 3, spitter: 1, runner: 1, creeper: 1 },
+    { walker: 3, spitter: 2, runner: 1, creeper: 1 },
+    { walker: 3, spitter: 2, runner: 1, creeper: 1 },
+    { walker: 3, spitter: 2, runner: 1, creeper: 1 },
+    { walker: 3, spitter: 1, runner: 1, creeper: 1, brute: 1, boss: "brute" },
   ],
   roles: {
     walker: { name: "Zombie", color: "#5f9a58" },
     // Spider ขนาดเท่า Zombie/Skeleton (26) ยังวิ่งไวและกระโจนใส่เหมือนเดิม
     runner: { name: "Spider", color: "#4a3d44", radius: 26 },
     // Skeleton ยิงธนูจริง (กระสุนลูกธนู เล็กนำเป้า มีเส้นเล็งก่อนยิง)
+    creeper: { name: "Creeper", color: "#4caf50" }, // ภาพ: creeper.png
     spitter: {
       name: "Skeleton", color: "#cfd2c8",
       skills: [

@@ -2169,6 +2169,16 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 48, text: "ติดพิษ!", life: 1.0, color: "#8be05a", size: 22 });
     } else if (e.type === "fang") {
       spawnParticles(e.x, e.y, "#e8e0b8", 4, 120);
+    } else if (e.type === "explosion") {
+      spawnParticles(e.x, e.y, "#ffb347", 30, 460);
+      spawnParticles(e.x, e.y, "#6f6f6f", 22, 300);
+      spawnParticles(e.x, e.y, "#ffffff", 10, 200);
+      splashRings.push({ x: e.x, y: e.y, r: e.r, t: 0, color: "#ff9a3c" });
+      shake = Math.max(shake, 14);
+      screenFlash = Math.max(screenFlash || 0, 0.1);
+      sfx.breakdown();
+    } else if (e.type === "fuseOut") {
+      floaters.push({ x: e.x, y: e.y - 40, text: "ฟิวส์ดับ", life: 0.8, color: "#b8c0d8", size: 18 });
     } else if (e.type === "fangRing") {
       spawnParticles(e.x, e.y, "#e8e0b8", 16, 260);
       shake = Math.max(shake, 4);
@@ -2498,7 +2508,9 @@ function handleEvents(events) {
     } else if (e.type === "death") {
       // ตายกลางแมตช์: แตกเป็นเศษภาพ (คนที่เหลือสู้ต่อ)
       const f = e.fighter;
-      if (f.def.mcDeath) { // ตัวละคร Minecraft: ล้มตะแคง 90° เรืองแดง ค้างแล้วหายเป็นควัน (ไม่แตกเป็นเศษ)
+      if (f.exploded) { // Creeper ระเบิดตัวเองไปแล้ว: ไม่ต้องล้ม (เอฟเฟกต์ระเบิดวาดตอน event explosion)
+        // ไม่มีท่าตาย
+      } else if (f.def.mcDeath) { // ตัวละคร Minecraft: ล้มตะแคง 90° เรืองแดง ค้างแล้วหายเป็นควัน (ไม่แตกเป็นเศษ)
         deathAnims.push({ snap: { x: f.x, y: f.y, r: f.r, vy: 0, facing: f.facing, frame: "idle", form: f.form, skin: f.skin, def: f.def, hitFlash: 0 }, key: charKey(f.def), t: 0, side: f.facing >= 0 ? 1 : -1 });
         sfx.hit();
         if (!f.isEnemy) shake = Math.max(shake, 8);
@@ -3265,7 +3277,7 @@ function drawGlitchmobile(f) {
 }
 
 function drawFighter(f, key) {
-  const size = f.r * 2.6;
+  const size = f.r * 2.6 * (f.fuse > 0 ? 1 + 0.3 * f.fuse : 1); // Creeper ติดฟิวส์: ตัวบวมขึ้น
   const img = images[key] && (images[key][poseFrame(f, key)] || images[key].idle);
 
   ctx.save();

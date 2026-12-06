@@ -603,6 +603,17 @@ class Battle {
         }
       } else if (sk.type === "dunk") {
         this._dunkRun(f, sk, c);
+      } else if (sk.type === "explode") { // Creeper: หยุดนิ่ง ตัวบวมกะพริบขาว (ฟิวส์) แล้วระเบิดตัวเอง ถ้าเป้าหนีไปไกลเกิน abort ฟิวส์ดับ
+        f.dashTimer = Math.max(f.dashTimer, 0.1); f.dashMult = 0.05; // ยืนนิ่งระหว่างติดฟิวส์
+        f.fuse = Math.min(1, c.t / sk.duration);
+        f.hitFlash = Math.floor(c.t * (6 + 8 * f.fuse)) % 2 ? 0.2 : 0; // กะพริบเร็วขึ้นเรื่อยๆ
+        if (!c.fired && Math.hypot(enemy.x - f.x, enemy.y - f.y) - enemy.r > (sk.abort || 230)) {
+          f.cast = null; f.frame = "idle"; f.fuse = 0; f.dashTimer = 0; f.gcd = 0.4;
+          f.cds[c.i] = sk.abortCd || 1.5;
+          this.events.push({ type: "fuseOut", x: f.x, y: f.y });
+          return;
+        }
+        if (!c.fired && c.t >= sk.duration - 0.03) { c.fired = true; this._explode(f, sk); }
       } else if (sk.type === "fangs") { // เขี้ยวโผล่จากพื้นเป็นแนวไปหาเป้า (Evoker)
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._fireFangs(f, enemy, sk); }
       } else if (sk.type === "darkness") { // สนามมืดลงชั่วครู่ (Illusioner)
@@ -2557,6 +2568,24 @@ class Battle {
     f.aimA = a;
     const wa = fd === 1 ? a : Math.PI - a; // มุมจริงในสนามของลำกล้อง
     return { x: pvx + Math.cos(wa) * as.len * f.r, y: pvy + Math.sin(wa) * as.len * f.r, ang: wa };
+  }
+
+  // ---------- ระเบิด (Creeper) ----------
+  // ทุกคนฝั่งตรงข้ามในรัศมี sk.radius โดนดาเมจ + แรงระเบิดผลักออก (ยิ่งใกล้ยิ่งแรง) แล้วตัวเองตายไปกับระเบิด
+  _explode(f, sk) {
+    const R = sk.radius || 120;
+    this.events.push({ type: "explosion", x: f.x, y: f.y, r: R });
+    for (const t of this._foes(f)) {
+      const d = Math.hypot(t.x - f.x, t.y - f.y);
+      if (t === this.eraser || d > R + t.r * 0.6) continue;
+      const k = 1 - Math.min(1, Math.max(0, d - t.r) / (R + t.r)) * 0.5; // ขอบวงเหลือ 50%
+      this._damage(t, Math.max(1, Math.round(sk.damage * k)), f.x, f.y, true);
+      this._knock(t, t.x - f.x, t.y - f.y, (sk.knockback || 300) * k);
+    }
+    f.exploded = true;
+    f.fuse = 0;
+    f.cast = null;
+    this._damage(f, f.hp + 9999, f.x, f.y, false, true); // ตายไปกับระเบิด (ให้นับเป็นศัตรูที่ถูกกำจัดในคลื่น)
   }
 
   // ---------- เขี้ยว (Evoker) ----------
