@@ -134,7 +134,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // ---- ตัวพิเศษ (ภาพ: witch.png / evoker.png / illusioner.png / ravrider.png ในโฟลเดอร์ imageDir ยังไม่มี = เห็นเป็นบอลสี) ----
     witch: {
-      name: "Witch", color: "#6b3f8f", hp: 24,
+      name: "Witch", color: "#6b3f8f", hp: 13,
       skills: [
         // ปาขวดยาเป็นวิถีโค้ง ปัด/ตีทิ้งไม่ได้ ตกแตกสาดเป็นวง: พิษ = เสียเลือดต่อเนื่องแต่ไม่ตาย / ชะลอ = วิ่งช้าลง  ดื่มยาฟื้นเลือดเมื่อเหลือไม่ถึง 60%
         { type: "projectile", name: "ยาพิษ", shape: "potion", potion: "poison", lob: true, unblockable: true, splashR: 80, cooldown: 3.2, initialCooldown: 1.2, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 2, projectileSpeed: 340, projectileRadius: 10, poison: 6, poisonDps: 2 },
@@ -143,7 +143,7 @@ ENEMY_CATEGORIES.mc_pillager = {
       ],
     },
     evoker: {
-      name: "Evoker", color: "#c9c9d6", hp: 28, speed: 85,
+      name: "Evoker", color: "#c9c9d6", hp: 12, speed: 85,
       squadRole: "summoner", // สื่อสารกับกองได้: ขอความช่วยเหลือเมื่อโดนบุก / รับสัญญาณเป้าจาก Pillager แล้วตามร่ายเขี้ยว (battle.js _squad)
       // ฉลาดขึ้น: ยืนหลังเพื่อนๆ ห่างผู้เล่น 300-340 px (ยังอยู่ในระยะเขี้ยว) ถูกประชิดแล้วถอย
       kite: { keep: 300, flee: 8, strafe: 0.8, behind: true, maxDist: 340 },
@@ -157,20 +157,20 @@ ENEMY_CATEGORIES.mc_pillager = {
       ],
     },
     illusioner: {
-      name: "Illusioner", color: "#4a5fa8", hp: 24, bossHp: 120, // เป็นบอสคลื่น 10: เลือดเยอะขึ้น
+      name: "Illusioner", color: "#4a5fa8", hp: 16, bossHp: 32, // เป็นบอสคลื่น 10: เลือดเยอะขึ้น
       kite: { keep: 340, flee: 9, strafe: 1.4 }, // ฉลาดขึ้น: พยายามอยู่ห่างผู้เล่น ≥ 340 px ถอยเมื่อโดนเข้าใกล้ วนรอบเป้าเมื่ออยู่ระยะพอดี
       evade: { chance: 0.35, cd: 2.2, dur: 0.25, slide: 110 }, // มีโอกาสหลบเมื่อโดนตี
       skills: [
         // ธนูทำให้มืดบอด: โดนแล้วสติเสีย = เล็งเพี้ยน/คูลดาวน์ช้าลง
-        { type: "projectile", name: "ธนูมืดบอด", shape: "arrow", cooldown: 3.0, initialCooldown: 1.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 6, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
+        { type: "projectile", name: "ธนูมืดบอด", shape: "arrow", cooldown: 2.0, initialCooldown: 0.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 5, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
         // สร้างร่างเงา 2 ตัว (ตายโดนเดียว ยิงธนูเบาๆ ได้ อยู่ 9 วินาที) ให้ผู้เล่นเล็งผิดและโดนยิงรุม
-        { type: "conjure", name: "ร่างเงา", conjureRole: "decoy", count: 2, max: 2, life: 9, cooldown: 10, initialCooldown: 3, frame: "idle", duration: 0.9, fireDelay: 0.4 },
+        { type: "conjure", name: "ร่างเงา", conjureRole: "decoy", count: 4, max: 4, life: 9, cooldown: 10, initialCooldown: 2, frame: "idle", duration: 0.9, fireDelay: 0.4 },
         // สนามมืดลง 10 วินาที (ผู้เล่นเห็นแค่รอบตัว) ระหว่างมืด Illusioner วาร์ปเงาไปโผล่ข้างเป้าแล้วยิงทันทีได้
-        { type: "darkness", name: "ความมืดมิด", cooldown: 20, initialCooldown: 5, frame: "idle", duration: 1.2, fireDelay: 0.6, life: 10 },
+        { type: "darkness", name: "ความมืดมิด", cooldown: 15, initialCooldown: 0, frame: "idle", duration: 1.2, fireDelay: 0.6, life: 10 },
         // วาร์ปหนี: ใช้เมื่อผู้เล่นเข้ามาใกล้ (ภายใน closeRange) โผล่ในจุดที่ไกลผู้เล่นที่สุด แล้วยิงต่อทันที
-        { type: "shadowwarp", name: "วาร์ปเงา", cooldown: 3.2, initialCooldown: 5, frame: "idle", duration: 0.6, fireDelay: 0.25, phase: 0.35, closeRange: 260 },
+        { type: "shadowwarp", name: "วาร์ปเงา", cooldown: 3.2, initialCooldown: 0, frame: "idle", duration: 0.6, fireDelay: 0.25, phase: 0.35, closeRange: 260 },
         // แดชถอย: ใช้เมื่อผู้เล่นเข้ามาใกล้ พุ่งออกห่างเป้า (ไม่ต้องรอความมืด) เลี้ยวหลบกำแพงให้เอง
-        { type: "dash", name: "แดชถอย", away: true, cooldown: 4.0, initialCooldown: 2.5, frame: "idle", duration: 0.5, speedMult: 3.2, damage: 6, knockback: 160, closeRange: 220 },
+        { type: "dash", name: "แดชถอย", away: true, cooldown: 2.0, initialCooldown: 2.5, frame: "idle", duration: 0.5, speedMult: 3.2, damage: 6, knockback: 160, closeRange: 220 },
       ],
     },
     // ภาพลวงตา (ไม่อยู่ในรายชื่อคลื่น: Illusioner เรียกขึ้นมาเอง) ใช้รูปเดียวกับ Illusioner
@@ -179,7 +179,7 @@ ENEMY_CATEGORIES.mc_pillager = {
       { type: "projectile", name: "ธนูเงา", shape: "arrow", cooldown: 3.6, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 3, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
     ] },
     ravrider: {
-      name: "Pillager ขี่ Ravager", color: "#5f4b45", hp: 70, speed: 105, squadRole: "caller",
+      name: "Pillager ขี่ Ravager", color: "#5f4b45", hp: 50, speed: 105, squadRole: "caller",
       dismountRole: "spitter", // Ravager ล้ม Pillager กระโดดลงมาสู้ต่อด้วยตัวเอง
       skills: [
         Object.assign({}, ENEMY_ROLES.brute.skills[0], { name: "ทุบ (Ravager)", damage: 11, step: 420 }),
@@ -211,20 +211,20 @@ ENEMY_CATEGORIES.mc_monster = {
     { walker: 3, spitter: 1, runner: 1, creeper: 1, brute: 1, boss: "brute" },
   ],
   roles: {
-    walker: { name: "Zombie", color: "#5f9a58" },
+    walker: { name: "Zombie", color: "#5f9a58", hp: 10 },
     // Spider ขนาดเท่า Zombie/Skeleton (26) ยังวิ่งไวและกระโจนใส่เหมือนเดิม
-    runner: { name: "Spider", color: "#4a3d44", radius: 26 },
+    runner: { name: "Spider", color: "#4a3d44", radius: 28, hp: 8 },
     // Skeleton ยิงธนูจริง (กระสุนลูกธนู เล็กนำเป้า มีเส้นเล็งก่อนยิง)
-    creeper: { name: "Creeper", color: "#4caf50" }, // ภาพ: creeper.png
+    creeper: { name: "Creeper", hp: 10, color: "#4caf50" }, // ภาพ: creeper.png
     spitter: {
-      name: "Skeleton", color: "#cfd2c8",
+      name: "Skeleton", hp: 10, color: "#cfd2c8",
       skills: [
         { type: "projectile", name: "ยิงธนู", shape: "arrow", cooldown: 2.6, initialCooldown: 1.2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 5, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 50 },
       ],
     },
     // Enderman ตัวใหญ่กว่านิดนึง (32) วาร์ปไปๆ มาๆ: วาร์ปไปหลังเป้าแล้วทุบทันที / ถูกประชิดแล้ววาร์ปหนี
     brute: {
-      name: "Enderman", color: "#3b2a50", radius: 32, hp: 90, bossHp: 140,
+      name: "Enderman", color: "#3b2a50", radius: 35, hp: 20, bossHp: 40,
       evade: { chance: 0.25, cd: 2.4, dur: 0.2, slide: 90 },
       skills: [
         Object.assign({}, ENEMY_ROLES.brute.skills[0], { damage: 13, step: 360 }),
