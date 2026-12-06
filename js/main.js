@@ -107,7 +107,7 @@ const TEAM_INFO = [
 ];
 const FFA_COLORS = ["#ff6b6b", "#4db8ff", "#6bff9e", "#ffd35a", "#d28bff", "#ff9f5a"];
 // โหมดเอาชีวิตรอดเป็นคลื่น: หมวดศัตรู / จำนวนคลื่น (0 = ไม่จำกัด) / จำนวนผู้เล่น
-const waveCfg = { cat: DEFAULT_ENEMY_CATEGORY, total: 5, heroes: 2 };
+const waveCfg = { cat: DEFAULT_ENEMY_CATEGORY, total: 5, heroes: 2, arena: "themed" }; // arena: "normal" สนามปกติ | "themed" สนามประจำหมวดศัตรู
 function saveWavePrefs() { try { localStorage.setItem("bb_wave", JSON.stringify(waveCfg)); } catch (e) { /* ข้าม */ } }
 
 // อ่านโหมดที่เลือกอยู่ แล้วบอกว่ามีกี่คน ใครอยู่ทีมไหน ป้ายชื่อ และสีประจำตัว (colors = null: ไม่วาดวงสีใต้ตัวละคร)
@@ -834,7 +834,8 @@ function openModePicker() {
         dsc.textContent = cur.desc;
         opt.append(lab, cats, dsc,
           mkSeg("จำนวนคลื่น", WAVE_TOTAL_CHOICES.map((v) => ({ v, t: v ? String(v) : "ไม่จำกัด" })), waveCfg.total, (v) => { waveCfg.total = v; applyWave(); }),
-          mkSeg("ผู้เล่น", [1, 2, 3, 4].map((v) => ({ v, t: v + " คน" })), waveCfg.heroes, (v) => { waveCfg.heroes = v; applyWave(); }));
+          mkSeg("ผู้เล่น", [1, 2, 3, 4].map((v) => ({ v, t: v + " คน" })), waveCfg.heroes, (v) => { waveCfg.heroes = v; applyWave(); }),
+          mkSeg("สนาม", [{ v: "themed", t: "ประจำหมวดศัตรู", d: "พื้นสนามเปลี่ยนตามหมวดที่เลือก (ตกแต่งอย่างเดียว ไม่มีผลต่อการเล่น)" }, { v: "normal", t: "ปกติ", d: "สนามซ้อมแบบเดียวกับทุกโหมด" }], waveCfg.arena, (v) => { waveCfg.arena = v; saveWavePrefs(); }));
         card.appendChild(opt);
       }
       body.appendChild(card);
@@ -2777,8 +2778,133 @@ function updateEffects(dt) {
 }
 
 // ---------- วาด ----------
+// ---------- สนามประจำหมวดศัตรู (โหมดคลื่น): เลือกได้ว่าใช้สนามปกติ หรือสนามธีมตามหมวด (waveCfg.arena = "normal" | "themed") ----------
+// ส่วนที่นิ่งวาดครั้งเดียวลง canvas สำรอง (ตามขนาดสนาม) ส่วนที่ขยับ (ควัน/แสงคบเพลิง) วาดทับทุกเฟรม ตกแต่งอย่างเดียว ไม่มีผลกับการเล่น
+let arenaCache = { key: "", cv: null };
+function arenaRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function buildArenaTheme(theme) {
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  const R = arenaRng(theme.length * 977 + 13);
+  const rr = (a, b) => a + (b - a) * R();
+  if (theme === "zombie") { // สุสานยามค่ำ: ดินชื้น หญ้า หลุมศพรอบขอบ
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1d2a1d"); g.addColorStop(1, "#101a12");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 26; i++) { c.fillStyle = "rgba(48,34,22," + rr(0.18, 0.34).toFixed(2) + ")"; c.beginPath(); c.ellipse(rr(0, W), rr(0, H), rr(30, 90), rr(14, 40), rr(0, 3), 0, 6.283); c.fill(); }
+    c.lineCap = "round";
+    for (let i = 0; i < 420; i++) { const x = rr(0, W), y = rr(0, H), h = rr(5, 13); c.strokeStyle = "rgba(" + (50 + R() * 40 | 0) + "," + (96 + R() * 50 | 0) + ",50,0.4)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + rr(-3, 3), y - h); c.stroke(); }
+    c.strokeStyle = "rgba(0,0,0,0.35)"; c.lineWidth = 1.5;
+    for (let i = 0; i < 14; i++) { let x = rr(0, W), y = rr(0, H); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 4; k++) { x += rr(-30, 30); y += rr(8, 26); c.lineTo(x, y); } c.stroke(); }
+    const stones = []; for (let i = 0; i < 9; i++) { const side = i % 4; stones.push(side === 0 ? [rr(30, W - 30), rr(26, 56)] : side === 1 ? [rr(30, W - 30), H - rr(26, 56)] : side === 2 ? [rr(26, 56), rr(60, H - 60)] : [W - rr(26, 56), rr(60, H - 60)]); }
+    for (const [x, y] of stones) {
+      c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.ellipse(x, y + 20, 17, 6, 0, 0, 6.283); c.fill();
+      c.fillStyle = "#464d55"; c.beginPath(); c.moveTo(x - 14, y + 18); c.lineTo(x - 14, y - 6); c.arc(x, y - 6, 14, Math.PI, 0); c.lineTo(x + 14, y + 18); c.closePath(); c.fill();
+      c.strokeStyle = "#2a2f35"; c.lineWidth = 2; c.stroke();
+      c.strokeStyle = "rgba(180,190,200,0.5)"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(x, y - 12); c.lineTo(x, y + 6); c.moveTo(x - 6, y - 5); c.lineTo(x + 6, y - 5); c.stroke();
+    }
+  } else if (theme === "skibidi") { // ห้องน้ำกระเบื้อง: ไล่เฉด ท่อระบายน้ำกลางห้อง
+    const ts = 60;
+    for (let y = 0; y < H; y += ts) for (let x = 0; x < W; x += ts) { const k = ((x / ts + y / ts) & 1) ? 0 : 1; c.fillStyle = k ? "#3a4656" : "#334050"; c.fillRect(x, y, ts, ts); }
+    c.strokeStyle = "rgba(10,14,24,0.7)"; c.lineWidth = 2;
+    for (let x = 0; x <= W; x += ts) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+    for (let y = 0; y <= H; y += ts) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    for (let i = 0; i < 16; i++) { const g = c.createRadialGradient(0, 0, 2, 0, 0, 50); g.addColorStop(0, "rgba(140,190,230,0.2)"); g.addColorStop(1, "rgba(140,190,230,0)"); c.save(); c.translate(rr(0, W), rr(0, H)); c.scale(1, 0.45); c.fillStyle = g; c.beginPath(); c.arc(0, 0, rr(30, 60), 0, 6.283); c.fill(); c.restore(); }
+    const cx = W / 2, cy = H / 2, dr = H * 0.13;
+    c.fillStyle = "rgba(0,0,0,0.45)"; c.beginPath(); c.arc(cx, cy, dr, 0, 6.283); c.fill();
+    c.strokeStyle = "#7d8da3"; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, dr, 0, 6.283); c.stroke();
+    c.strokeStyle = "#566377"; c.lineWidth = 3;
+    for (let i = -3; i <= 3; i++) { const o = (i / 3) * dr * 0.85, hw = Math.sqrt(Math.max(0, dr * dr - o * o)) * 0.92; c.beginPath(); c.moveTo(cx - hw, cy + o); c.lineTo(cx + hw, cy + o); c.stroke(); }
+  } else if (theme === "mc_pillager") { // ฐานโจร Illager: พื้นไม้โอ๊กเข้ม พรมแดงวงกลางสนาม ธงตามขอบบน
+    const ph = 30;
+    for (let y = 0, row = 0; y < H; y += ph, row++) {
+      c.fillStyle = row % 2 ? "#3b2a1b" : "#35261a"; c.fillRect(0, y, W, ph);
+      let x = -((row * 53) % 140);
+      while (x < W) { const w = rr(90, 170); c.fillStyle = "rgba(" + (R() < 0.5 ? "0,0,0" : "90,60,30") + "," + rr(0.04, 0.12).toFixed(2) + ")"; c.fillRect(x, y, w, ph); c.fillStyle = "rgba(0,0,0,0.5)"; c.fillRect(x, y, 2, ph); x += w; }
+      c.fillStyle = "rgba(0,0,0,0.45)"; c.fillRect(0, y, W, 2);
+    }
+    for (let i = 0; i < 50; i++) { c.fillStyle = "rgba(20,12,6,0.4)"; c.beginPath(); c.ellipse(rr(0, W), rr(0, H), rr(2, 5), rr(1, 3), 0, 0, 6.283); c.fill(); }
+    const cx = W / 2, cy = H / 2, rd = H * 0.2;
+    const rg = c.createRadialGradient(cx, cy, rd * 0.2, cx, cy, rd); rg.addColorStop(0, "rgba(130,26,26,0.62)"); rg.addColorStop(0.85, "rgba(100,18,18,0.55)"); rg.addColorStop(1, "rgba(100,18,18,0)");
+    c.fillStyle = rg; c.beginPath(); c.arc(cx, cy, rd, 0, 6.283); c.fill();
+    c.strokeStyle = "rgba(220,170,70,0.55)"; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, rd * 0.7, 0, 6.283); c.stroke();
+    c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 5; i++) { const a = ((i * 2) % 5) / 5 * 6.283 - 1.5708; c[i ? "lineTo" : "moveTo"](cx + Math.cos(a) * rd * 0.7, cy + Math.sin(a) * rd * 0.7); } c.stroke();
+    for (const bx of [W * 0.2, W * 0.5, W * 0.8]) { // ธง (Ominous Banner) ห้อยตามขอบบน
+      c.fillStyle = "#5e4120"; c.fillRect(bx - 20, 0, 40, 4);
+      const bg = c.createLinearGradient(0, 4, 0, 64); bg.addColorStop(0, "#2f8f9f"); bg.addColorStop(1, "#1a5468");
+      c.fillStyle = bg; c.beginPath(); c.moveTo(bx - 14, 4); c.lineTo(bx + 14, 4); c.lineTo(bx + 14, 56); c.lineTo(bx, 46); c.lineTo(bx - 14, 56); c.closePath(); c.fill();
+      c.strokeStyle = "rgba(10,20,30,0.7)"; c.lineWidth = 1.5; c.stroke();
+      c.fillStyle = "rgba(235,246,248,0.9)"; c.fillRect(bx - 14, 11, 28, 4);
+      c.fillStyle = "#12202c"; c.fillRect(bx - 6, 22, 12, 14); c.fillStyle = "#e8f6f8"; c.fillRect(bx - 4, 26, 3, 2); c.fillRect(bx + 1, 26, 3, 2);
+    }
+    for (const [x, y] of [[26, 26], [W - 26, 26], [26, H - 26], [W - 26, H - 26]]) { // เสาคบเพลิงมุมสนาม
+      c.fillStyle = "#4a3418"; c.fillRect(x - 3, y - 2, 6, 18); c.fillStyle = "#2a2f35"; c.fillRect(x - 5, y - 8, 10, 8);
+    }
+  } else { // mc_monster: ถ้ำหินกรวด ใยแมงมุมมุมสนาม จุดเรืองแสง
+    const bs = 46;
+    for (let y = 0; y < H; y += bs) for (let x = 0; x < W; x += bs) {
+      const sh = 36 + R() * 14 | 0; c.fillStyle = "rgb(" + sh + "," + (sh + 2) + "," + (sh + 8) + ")";
+      const ox = rr(-5, 5), oy = rr(-5, 5); c.beginPath(); c.roundRect(x + 2 + ox * 0.2, y + 2 + oy * 0.2, bs - 3, bs - 3, 8); c.fill();
+    }
+    c.strokeStyle = "rgba(8,10,16,0.65)"; c.lineWidth = 2;
+    for (let x = 0; x <= W; x += bs) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+    for (let y = 0; y <= H; y += bs) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    for (let i = 0; i < 30; i++) { const x = rr(0, W), y = rr(0, H); const g = c.createRadialGradient(x, y, 0, x, y, 14); g.addColorStop(0, "rgba(110,255,170,0.55)"); g.addColorStop(1, "rgba(110,255,170,0)"); c.fillStyle = g; c.fillRect(x - 14, y - 14, 28, 28); c.fillStyle = "rgba(170,255,205,0.9)"; c.fillRect(x - 1, y - 1, 3, 3); }
+    c.strokeStyle = "rgba(225,230,240,0.42)"; c.lineWidth = 1.3;
+    for (const [cx, cy, dx, dy] of [[0, 0, 1, 1], [W, 0, -1, 1], [0, H, 1, -1], [W, H, -1, -1]]) { // ใยแมงมุมที่มุม
+      for (let i = 0; i <= 5; i++) { const a = (i / 5) * (Math.PI / 2); c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + dx * Math.cos(a) * 120, cy + dy * Math.sin(a) * 120); c.stroke(); }
+      for (let r = 28; r <= 112; r += 28) { c.beginPath(); for (let i = 0; i <= 5; i++) { const a = (i / 5) * (Math.PI / 2); const rad = r * (i % 2 ? 0.88 : 1); c[i ? "lineTo" : "moveTo"](cx + dx * Math.cos(a) * rad, cy + dy * Math.sin(a) * rad); } c.stroke(); }
+    }
+  }
+  const v = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.78); // ขอบสนามมืดลง
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.5)");
+  c.fillStyle = v; c.fillRect(0, 0, W, H);
+  return cv;
+}
+// คืนชื่อธีมที่ใช้ได้ตอนนี้ (โหมดคลื่น + เลือก "ประจำหมวด") หรือ null = ใช้สนามปกติ
+function arenaThemeNow() {
+  if (typeof battle === "undefined" || !battle || !battle.wave || waveCfg.arena === "normal") return null;
+  const t = battle.wave.cfg && battle.wave.cfg.category;
+  return ["zombie", "skibidi", "mc_pillager", "mc_monster"].includes(t) ? t : null;
+}
+function drawThemedArena(theme) {
+  const key = theme + "_" + W + "x" + H;
+  if (arenaCache.key !== key) arenaCache = { key, cv: buildArenaTheme(theme) };
+  ctx.drawImage(arenaCache.cv, 0, 0);
+  const t = performance.now() / 1000;
+  if (theme === "zombie") { // หมอกลอยช้าๆ
+    for (let i = 0; i < 3; i++) {
+      const x = ((t * (6 + i * 3) + i * 380) % (W + 500)) - 250, y = H * (0.25 + 0.25 * i) + Math.sin(t * 0.4 + i) * 14;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 230); g.addColorStop(0, "rgba(170,200,175,0.11)"); g.addColorStop(1, "rgba(170,200,175,0)");
+      ctx.fillStyle = g; ctx.save(); ctx.translate(0, y); ctx.scale(1, 0.4); ctx.translate(0, -y); ctx.fillRect(x - 230, y - 230, 460, 460); ctx.restore();
+    }
+  } else if (theme === "mc_pillager") { // แสงคบเพลิงสั่นไหวที่มุมสนาม
+    for (const [x, y] of [[26, 26], [W - 26, 26], [26, H - 26], [W - 26, H - 26]]) {
+      const fl = 0.8 + 0.2 * Math.sin(t * 9 + x) + 0.1 * Math.sin(t * 17 + y);
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      const g = ctx.createRadialGradient(x, y - 8, 2, x, y - 8, 120 * fl); g.addColorStop(0, "rgba(255,170,70,0.38)"); g.addColorStop(1, "rgba(255,120,30,0)");
+      ctx.fillStyle = g; ctx.fillRect(x - 130, y - 140, 260, 260);
+      ctx.fillStyle = "rgba(255,215,120," + (0.8 * fl).toFixed(2) + ")"; ctx.beginPath(); ctx.ellipse(x, y - 12, 4, 7 * fl, 0, 0, 6.283); ctx.fill();
+      ctx.restore();
+    }
+  } else if (theme === "skibidi") { // ประกายน้ำบนพื้นกระเบื้อง
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    const sx = (t * 40) % (W + 200) - 100; const g = ctx.createLinearGradient(sx - 60, 0, sx + 60, 0);
+    g.addColorStop(0, "rgba(160,200,255,0)"); g.addColorStop(0.5, "rgba(160,200,255,0.05)"); g.addColorStop(1, "rgba(160,200,255,0)");
+    ctx.fillStyle = g; ctx.fillRect(sx - 60, 0, 120, H); ctx.restore();
+  }
+}
+
 function drawArena() {
   // พื้นสนามซ้อม: สีเรียบ เส้นตาราง เส้นกลางสนาม วงกลมกลาง และมุมทอง (ตกแต่งอย่างเดียว ไม่มีผลกับการเล่น)
+  const theme = arenaThemeNow();
+  if (theme) { // สนามประจำหมวดศัตรู (เลือกได้ในหน้าต่างเลือกโหมด) + มุมทองเหมือนเดิม
+    drawThemedArena(theme);
+    ctx.strokeStyle = "rgba(242,181,58,0.38)"; ctx.lineWidth = 3;
+    const mm = 10, LL = 26;
+    for (const [cx, cy, dx, dy] of [[mm, mm, 1, 1], [W - mm, mm, -1, 1], [mm, H - mm, 1, -1], [W - mm, H - mm, -1, -1]]) { ctx.beginPath(); ctx.moveTo(cx + dx * LL, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * LL); ctx.stroke(); }
+    return;
+  }
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, "#1a2032");
   g.addColorStop(1, "#121624");
@@ -7082,6 +7208,7 @@ try {
     if (ENEMY_CATEGORIES[sw.cat]) waveCfg.cat = sw.cat;
     if (WAVE_TOTAL_CHOICES.includes(sw.total)) waveCfg.total = sw.total;
     if ([1, 2, 3, 4].includes(sw.heroes)) waveCfg.heroes = sw.heroes;
+    if (sw.arena === "normal" || sw.arena === "themed") waveCfg.arena = sw.arena;
   }
   const sc = localStorage.getItem("bb_ffa");
   if (sc && ["3", "4", "5", "6"].includes(sc)) selCount.value = sc;
