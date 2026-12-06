@@ -220,6 +220,8 @@ class Battle {
       slowMult: 1,
       plungerT: 0, // มีที่ปั๊มติดตัว (วินาทีที่เหลือ) เฉพาะแสดงผล
       boostT: 0, // วิ่งเร็วขึ้น +50% หลัง Shuffle
+      enchantT: 0, // ถูก Enchanter เสริมมนตร์ (วินาทีที่เหลือ) ดาเมจ/ความเร็วเพิ่ม โดนดาเมจลด ค่าอยู่ที่ enchant {dmg,taken,speed}
+      enchant: null,
       tridentAway: 0, // จำนวนตรีศูล/หอกวาร์ปที่ยังไม่กลับมาหาเจ้าของ (FuNx Prime): >0 = ไม่มีอาวุธในมือ + มีโล่กันดาเมจ (iframe) ถ้า def.tridentShield
       freezeT: 0, // เวลาหยุด (วินาทีที่เหลือ): ขยับ/ใช้สกิล/คูลดาวน์เดินไม่ได้ (FuNx ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
       hasteT: 0, // ถูกเร่งเวลา (วินาทีที่เหลือ) เร็วขึ้น hasteRate เท่า (Johan ที่ Solar เรียกมาเป็นเพื่อนร่วมทีม)
@@ -369,6 +371,7 @@ class Battle {
       f.hurtT = Math.max(0, f.hurtT - fdt);
       f.slowT = Math.max(0, f.slowT - fdt);
       f.boostT = Math.max(0, f.boostT - fdt);
+      if (f.enchantT > 0) { f.enchantT = Math.max(0, f.enchantT - fdt); if (f.enchantT <= 0) f.enchant = null; }
       if (f.ccT > 0) { f.ccT -= fdt; f.stun = 0; f.silence = 0; } // Shuffle: กันสถานะ
       if (f.duel) {
         f.duel.t -= fdt;
@@ -626,6 +629,8 @@ class Battle {
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._shadowWarp(f, enemy, sk); }
       } else if (sk.type === "conjure") { // เรียกสมุน/ภาพลวง (Evoker เรียก Vex, Illusioner สร้างภาพลวงตา)
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._conjure(f, sk); }
+      } else if (sk.type === "enchant") { // Enchanter: เสกมนตร์เสริมพลังให้พวกเดียวกันที่ใกล้ที่สุด
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._castEnchant(f, sk); }
       } else if (sk.type === "drink") { // ดื่มยา: ฟื้นเลือดต่อเนื่องตลอดท่า (Witch) โดนตีแล้วหลุดท่าตามปกติ (ถูกสตัน)
         const h = (sk.heal || 0) * dt / (sk.duration || 1);
         if (h > 0 && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + h);
@@ -744,6 +749,7 @@ class Battle {
       if (s2.type === "darkness" && this.darkness) continue; // มืดอยู่แล้ว
       if (s2.type === "shadowwarp" && !s2.free && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปเงาได้เฉพาะในความมืดของตัวเอง (free = วาร์ปได้ตลอด เช่น Enderman)
       if (s2.farRange && this._nearestFoeDist(f) < s2.farRange) continue; // สกิลเข้าหา: ใช้เมื่อศัตรูอยู่ไกลพอ
+      if (s2.type === "enchant" && !this._enchantTargets(f, s2).length) continue; // ไม่มีพวกเดียวกันให้เสริม (หรือเสริมอยู่แล้ว): ใช้ท่าอื่นแทน
       if (s2.type === "drink" && f.hp > f.maxHp * (s2.useBelow || 0.6)) continue; // เลือดยังพอ: ไม่ดื่มยา
       if (s2.type === "conjure" && this.fighters.filter((g) => g.owner === f && g.hp > 0).length + (s2.count || 1) > (s2.max || s2.count || 1)) continue; // สมุนที่เรียกไว้ยังเหลือเยอะ
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
@@ -2765,6 +2771,22 @@ class Battle {
     this.events.push({ type: "conjureCast", x: f.x, y: f.y, decoy: !!sk.spawnDef.decoy });
   }
 
+  // ---------- Enchanter ----------
+  _enchantTargets(f, sk) {
+    return this.fighters
+      .filter((g) => g !== f && g.team === f.team && g.hp > 0 && !g.def.decoy && !(g.enchantT > 1.5) && Math.hypot(g.x - f.x, g.y - f.y) <= (sk.range || 500))
+      .sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))
+      .slice(0, sk.count || 3);
+  }
+  _castEnchant(f, sk) {
+    const list = this._enchantTargets(f, sk);
+    for (const g of list) {
+      g.enchantT = sk.dur || 8;
+      g.enchant = { dmg: sk.dmgMult || 1.4, taken: sk.takenMult || 0.7, speed: sk.speedMult || 1.25 };
+    }
+    this.events.push({ type: "enchant", x: f.x, y: f.y, targets: list.map((g) => ({ x: g.x, y: g.y })) });
+  }
+
   // สมุนหมดเวลา / เจ้าของตาย (ภาพลวงหายไปด้วย) และตัวขี่ตายแล้วคนขี่กระโดดลงมาสู้ต่อ (def.dismountDef)
   _tickMinions(dt) {
     for (const f of this.fighters) {
@@ -2783,7 +2805,12 @@ class Battle {
         g.team = 1; g.idx = -1; g.skin = d.skin; g.isEnemy = true;
         g.cds = g.cds.map(() => 0.9);
         this.fighters.push(g);
-        this.events.push({ type: "dismount", x: f.x, y: f.y, color: d.color });
+        this.events.push({ type: "dismount", x: f.x, y: f.y, color: d.color, captain: !!d.banner });
+      }
+      if (f.hp <= 0 && f.def.rallyDefs && !f.rallied) { // กัปตันล้ม: เป่าแตรเรียกพวกวิ่งเข้ามาจากขอบสนาม
+        f.rallied = true;
+        for (const d of f.def.rallyDefs) this._spawnEnemy(Object.assign({}, d));
+        this.events.push({ type: "rally", x: f.x, y: f.y, n: f.def.rallyDefs.length });
       }
     }
   }
@@ -2988,7 +3015,7 @@ class Battle {
   _move(f, dt) {
     const dashing = f.dashTimer > 0;
     if (dashing) f.dashTimer -= dt;
-    const target = f.def.speed * (f.def.strongest ? f.def.strongest.speedMult : 1) * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * this._moveFatigue(f);
+    const target = f.def.speed * (f.def.strongest ? f.def.strongest.speedMult : 1) * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * (f.enchantT > 0 && f.enchant ? f.enchant.speed : 1) * this._moveFatigue(f);
     const cur = Math.hypot(f.vx, f.vy) || 1;
     f.vx = (f.vx / cur) * target;
     f.vy = (f.vy / cur) * target;
@@ -3946,7 +3973,7 @@ class Battle {
 
   // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
   _out(f, dmg) {
-    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100))));
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1)));
   }
 
   // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)
@@ -4252,6 +4279,7 @@ class Battle {
       if (!noEvent) this.events.push({ type: "phaseDodge", x: f.x, y: f.y });
       return;
     }
+    if (f.enchantT > 0 && f.enchant && amount > 0) amount *= f.enchant.taken; // มนตร์ Enchanter: โดนดาเมจลด
     // Gentleman's Duel: ระหว่างดวล ดาเมจระยะใกล้ (แทง/ฟัน/พุ่งชน) ที่โดน Florentino ลดลง 50%
     if (melee && f.duel) amount *= 1 - (f.duel.resist || 0);
     // ป้องกันตัว (def.evade / def.block): ทำได้ตอนไม่ได้ใช้สกิล และไม่ใช้กับเลือดไหล

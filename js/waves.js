@@ -49,6 +49,8 @@ const ENEMY_ROLES = {
 ENEMY_ROLES.witch = { hp: 22, speed: 66, radius: 26, skills: [] };
 ENEMY_ROLES.evoker = { hp: 24, speed: 60, radius: 26, skills: [] };
 ENEMY_ROLES.illusioner = { hp: 22, speed: 66, radius: 26, skills: [] };
+ENEMY_ROLES.enchanter = { hp: 14, speed: 72, radius: 26, skills: [] };
+ENEMY_ROLES.captain = { hp: 28, speed: 84, radius: 26, skills: [] };
 ENEMY_ROLES.decoy = { hp: 1, speed: 72, radius: 26, skills: [] }; // ภาพลวงตาของ Illusioner: ไม่โจมตี ตายในโดนเดียว หลอกให้ผู้เล่นเล็งผิดตัว
 ENEMY_ROLES.creeper = {
   // Creeper: วิ่งเข้าหาเป้า พอถึงระยะก็หยุด ตัวบวมกะพริบ ฟิวส์ 1 วินาที แล้วระเบิดรัศมี 150 px (ตัวเองตายด้วย) เป้าวิ่งหนีไกลเกิน 210 px ฟิวส์ดับ
@@ -93,7 +95,7 @@ ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
   mcDeath: true,
   icon: "🏹",
-  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ร่างเงา+ความมืด+วาร์ป+แดช+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : ขี่ Ravager 1 : Illusioner 1) · ใส่รูปที่ assets/enemies/mc_pillager/",
+  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ร่างเงา+ความมืด+วาร์ป+แดช+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : Enchanter 4 : ขี่ Ravager 1 : Illusioner 1) · Enchanter เสกมนตร์เสริมพลังให้พวกเดียวกัน · Pillager ที่ลงมาจาก Ravager เป็นกัปตันถือธง ตายแล้วเรียกพวกมาเพิ่ม · ใส่รูปที่ assets/enemies/mc_pillager/ (enchanter.png / captain.png ใช้รูป spitter แทนได้)",
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.4, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย (Vex 1 รายการ = 3 ตัว เลยลดจำนวนรายการลง)
@@ -104,13 +106,13 @@ ENEMY_CATEGORIES.mc_pillager = {
     { spitter: 3, walker: 2 },
     { spitter: 3, walker: 2 },
     { spitter: 3, walker: 2, witch: 1 },
-    { spitter: 3, walker: 2, witch: 1 },
+    { spitter: 3, walker: 2, witch: 1, enchanter: 1 },
     { spitter: 3, walker: 2, witch: 1, brute: 1, boss: "brute" }, // คลื่น 5: Ravager ตัวแรกเปิดตัวเป็นมินิบอส
     { spitter: 3, walker: 2, witch: 1, evoker: 1 },
-    { spitter: 3, walker: 2, witch: 1, brute: 1 },
+    { spitter: 3, walker: 2, witch: 1, brute: 1, enchanter: 1 },
     { spitter: 3, walker: 1, witch: 1, evoker: 1, ravrider: 1 },
-    { spitter: 2, walker: 1, witch: 1, brute: 1 },
-    { spitter: 2, walker: 1, illusioner: 1, boss: "illusioner" }, // คลื่น 10: Illusioner เป็นบอสท้ายคลื่น
+    { spitter: 2, walker: 1, witch: 1, brute: 1, enchanter: 1 },
+    { spitter: 2, walker: 1, enchanter: 1, illusioner: 1, boss: "illusioner" }, // คลื่น 10: Illusioner เป็นบอสท้ายคลื่น
   ],
   squad: true, // Pillager (caller) เรียก Vindicator (rusher) ให้บุกคนที่กำลังเล็ง / Vindicator โดนตีแล้วร้องเรียก Pillager ให้ยิงช่วย
   roles: {
@@ -173,6 +175,21 @@ ENEMY_CATEGORIES.mc_pillager = {
         { type: "dash", name: "แดชถอย", away: true, cooldown: 2.0, initialCooldown: 2.5, frame: "idle", duration: 0.5, speedMult: 3.2, damage: 6, knockback: 160, closeRange: 220 },
       ],
     },
+    // Enchanter: ยืนหลังเพื่อน เสกมนตร์เสริมพลังให้พวกเดียวกัน 3 ตัวที่ใกล้ที่สุด (ดาเมจ +40% วิ่งเร็ว +25% โดนดาเมจลด 30% นาน 8 วินาที) / ไม่มีใครให้เสริมก็ยิงลูกเวทเบาๆ
+    enchanter: {
+      name: "Enchanter", color: "#5b6fd6", hp: 14, speed: 72,
+      kite: { keep: 320, flee: 8, strafe: 1.0, behind: true, maxDist: 380 },
+      skills: [
+        { type: "enchant", name: "มนตร์เสริมพลัง", cooldown: 7, initialCooldown: 1.8, frame: "idle", duration: 1.0, fireDelay: 0.5, count: 3, range: 560, dur: 8, dmgMult: 1.4, takenMult: 0.7, speedMult: 1.25 },
+        { type: "projectile", name: "ลูกเวท", cooldown: 2.8, initialCooldown: 1.0, frame: "idle", duration: 0.55, fireDelay: 0.3, damage: 4, projectileSpeed: 460, projectileRadius: 9, lead: true, knockback: 40 },
+      ],
+    },
+    // กัปตันถือธง (คนขี่ที่ลงมาจาก Ravager): ใช้รูปเดียวกับ Pillager + ธงที่หลัง ตายแล้วเรียก Pillager 2 + Vindicator 1 วิ่งเข้ามาจากขอบสนาม
+    captain: {
+      name: "Pillager Captain", color: "#8a2f2f", imageRole: "spitter", hp: 28, speed: 84, squadRole: "caller", banner: true,
+      rally: ["spitter", "spitter", "walker"],
+      skills: [{ type: "projectile", name: "ยิงหน้าไม้ (กัปตัน)", shape: "arrow", cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 9, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 }],
+    },
     // ภาพลวงตา (ไม่อยู่ในรายชื่อคลื่น: Illusioner เรียกขึ้นมาเอง) ใช้รูปเดียวกับ Illusioner
     // ร่างเงา: ยิงธนูเบาๆ ได้ (ดาเมจต่ำ) ตายโดนเดียว
     decoy: { name: "ร่างเงา", color: "#4a5fa8", hp: 1, imageRole: "illusioner", decoy: true, skills: [
@@ -180,7 +197,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     ] },
     ravrider: {
       name: "Pillager ขี่ Ravager", color: "#5f4b45", hp: 50, speed: 105, squadRole: "caller",
-      dismountRole: "spitter", // Ravager ล้ม Pillager กระโดดลงมาสู้ต่อด้วยตัวเอง
+      dismountRole: "captain", // Ravager ล้ม Pillager กระโดดลงมาเป็นกัปตันถือธง สู้ต่อด้วยตัวเอง (ตายแล้วเรียกพวกมาเพิ่ม)
       skills: [
         Object.assign({}, ENEMY_ROLES.brute.skills[0], { name: "ทุบ (Ravager)", damage: 11, step: 420 }),
         Object.assign({}, ENEMY_ROLES.brute.skills[1], { name: "พุ่งชนทะลวง (ทำลายการ์ด)", maxRange: 460, damage: 13, breakGuard: true, guardBreakStun: 1.4, cooldown: 3.8, initialCooldown: 2, speedMult: 4.2, homing: 2.4 }),
@@ -276,6 +293,8 @@ function makeEnemyDef(catId, role, n, boss, minion) {
       }
       return o;
     }),
+    banner: !!ov.banner, // กัปตันถือธง (main.js วาดธงที่หลัง)
+    rallyDefs: ov.rally ? ov.rally.map((r) => Object.assign(makeEnemyDef(catId, r, n, false, true), { pack: 1 })) : null, // ตายแล้วเรียกพวกเหล่านี้เข้ามา (battle.js _tickMinions)
     dismountDef: ov.dismountRole && !minion ? makeEnemyDef(catId, ov.dismountRole, n, false, true) : null,
   };
 }

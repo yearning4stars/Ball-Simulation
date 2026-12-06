@@ -2285,7 +2285,29 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 44, text: "ดื่มยา", life: 0.9, color: "#ff8fd0", size: 20 });
     } else if (e.type === "dismount") {
       spawnParticles(e.x, e.y, e.color || "#6f7478", 14, 220);
-      floaters.push({ x: e.x, y: e.y - 56, text: "คนขี่ลงมาสู้เอง!", life: 1.1, color: "#ffb36a", size: 22 });
+      floaters.push({ x: e.x, y: e.y - 56, text: e.captain ? "กัปตันถือธงลงมาสู้เอง!" : "คนขี่ลงมาสู้เอง!", life: 1.1, color: "#ffb36a", size: 22 });
+      if (e.captain) { illRing(e.x, e.y + 10, 90, "255,170,90", 0.45, 5, { flat: 0.7 }); illDust(e.x, e.y + 10, 8, 150); shake = Math.max(shake, 5); }
+    } else if (e.type === "rally") { // กัปตันล้ม: เป่าแตรศึก คลื่นเสียงแผ่ทั้งสนาม + ข้อความ
+      floaters.push({ x: e.x, y: e.y - 70, text: "กัปตันล้ม! เป่าแตรเรียกพวก!", life: 1.8, color: "#ff8a5a", size: 28 });
+      illRing(e.x, e.y, 560, "255,110,70", 0.9, 8, { flat: 0.75 });
+      illRing(e.x, e.y, 360, "255,200,140", 0.7, 4, { flat: 0.75, delay: 0.12 });
+      illRing(e.x, e.y, 170, "255,255,230", 0.5, 3, { flat: 0.75, delay: 0.24 });
+      illSparks(e.x, e.y, "#ffb070", 24, 460, { life: 0.7, g: 120 });
+      spawnParticles(e.x, e.y, "#8a2f2f", 16, 300);
+      shake = Math.max(shake, 12);
+      screenFlash = Math.max(screenFlash || 0, 0.12);
+      sfx.breakdown();
+    } else if (e.type === "enchant") { // Enchanter เสกมนตร์: วงเวทใต้เท้า + สายแสงม่วงพุ่งไปหาพวกที่ถูกเสริม
+      illRune(e.x, e.y, 84, "150,130,255", 0.9, { pts: 6, spin: 2.2 });
+      illRing(e.x, e.y, 90, "170,150,255", 0.45, 4, { flat: 0.7 });
+      illSparks(e.x, e.y, "#cfc4ff", 14, 260, { life: 0.5, g: -60 });
+      for (const t of e.targets || []) {
+        illBolt(e.x, e.y, t.x, t.y, "150,130,255", 0.4, 30);
+        illRing(t.x, t.y, 70, "190,170,255", 0.5, 4, { flat: 0.7, delay: 0.12 });
+        illSparks(t.x, t.y, "#e0d8ff", 12, 300, { life: 0.55, g: -80, delay: 0.12 });
+        floaters.push({ x: t.x, y: t.y - 52, text: "เสริมพลัง!", life: 1.0, color: "#c8b8ff", size: 20 });
+      }
+      sfx.dash();
     } else if (e.type === "enemySpawn") {
       spawnParticles(e.x, e.y, e.boss ? "#ff6a5a" : "#9fbf7a", e.boss ? 18 : 5, e.boss ? 260 : 110);
       if (e.boss) shake = Math.max(shake, 8);
@@ -4610,6 +4632,48 @@ function drawIllagerFx(dt) {
   illFx = illFx.filter((e) => e.t < e.life);
 }
 
+// ออร่ามนตร์ของ Enchanter: แสงม่วงใต้เท้า + วงประหมุน + ประกายลอยขึ้น
+function drawEnchantAura(f) {
+  const t = performance.now() / 1000, fy = f.y + f.r * 0.9;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createRadialGradient(f.x, fy, 2, f.x, fy, f.r * 1.7);
+  g.addColorStop(0, "rgba(140,120,255,0.5)"); g.addColorStop(1, "rgba(140,120,255,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(f.x, fy, f.r * 1.7, f.r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(200,185,255," + (0.55 + 0.3 * Math.sin(t * 6)).toFixed(2) + ")"; ctx.lineWidth = 2;
+  ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 40;
+  ctx.beginPath(); ctx.ellipse(f.x, fy, f.r * 1.2, f.r * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  if (Math.random() < 0.3) illSparks(f.x + (Math.random() - 0.5) * f.r * 1.4, fy - 4, "#d9ceff", 1, 40, { ang: -Math.PI / 2, spread: 0.3, life: 0.6, size: 2.4, streak: false, drag: 0.5 });
+}
+
+// ธงกัปตัน (Ominous Banner): เสาไม้ติดหลัง ผ้าสีฟ้าเขียวพลิ้วตามเวลา ลายแถบขาว + หน้า Illager ตัวเล็ก
+function drawBanner(f) {
+  const t = performance.now() / 1000, d = -(f.facing || 1), bx = f.x + d * f.r * 0.5, by = f.y + f.r * 0.95, top = f.y - f.r * 1.9;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#5e4120"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, top - 5); ctx.stroke();
+  ctx.fillStyle = "#d9b24a"; ctx.beginPath(); ctx.arc(bx, top - 6, 3.6, 0, Math.PI * 2); ctx.fill();
+  const w = 30, h = 46, sw = (y) => Math.sin(t * 5 + y * 0.12) * 3.2;
+  ctx.beginPath();
+  ctx.moveTo(bx, top);
+  for (let i = 0; i <= 6; i++) { const y = top + (h * i) / 6; ctx.lineTo(bx + d * (w + sw(y)), y); }
+  ctx.lineTo(bx + d * (w * 0.5 + sw(top + h)), top + h - 10); // ปลายผ้าเว้าเป็นหางนกนางแอ่น
+  ctx.lineTo(bx, top + h);
+  ctx.closePath();
+  const gr = ctx.createLinearGradient(0, top, 0, top + h);
+  gr.addColorStop(0, "#37a5b5"); gr.addColorStop(1, "#1b5a70");
+  ctx.fillStyle = gr; ctx.fill();
+  ctx.strokeStyle = "rgba(10,20,30,0.7)"; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = "rgba(235,246,248,0.9)"; // แถบขาวบนผ้า
+  ctx.fillRect(Math.min(bx, bx + d * (w + 2)), top + 6, w + 2, 5);
+  const fx = bx + d * w * 0.5, fy = top + 26; // หน้า Illager จิ๋ว
+  ctx.fillStyle = "#12202c"; ctx.fillRect(fx - 7, fy - 8, 14, 16);
+  ctx.fillStyle = "#e8f6f8"; ctx.fillRect(fx - 5, fy - 3, 3.5, 2.4); ctx.fillRect(fx + 1.5, fy - 3, 3.5, 2.4);
+  ctx.restore();
+}
+
 // รอยฟันขวานของ Vindicator / Ravager: เสี้ยวพระจันทร์เรียวแหลม ไล่สีขาวเหล็ก -> แดงเลือด เรืองแสง + ประกายที่ปลายคม (Ravager ตัวใหญ่ซ้อน 2 ชั้น)
 function drawIllagerSlash(s, k) {
   const full = s.arc >= 360, half = (s.arc * Math.PI) / 360;
@@ -6664,6 +6728,8 @@ function render() {
       if (battle.layout && battle.layout.colors && f.idx >= 0 && battle.layout.colors[f.idx]) drawTeamMark(f, battle.layout.colors[f.idx], f.idx + 1);
       if (f.def.fxStyle) drawRmAura(f);
       if (f.def.decoy) ctx.globalAlpha = 0.42 + 0.18 * Math.sin(performance.now() / 140 + f.x); // ภาพลวงตา: โปร่งแสงกะพริบ
+      if (f.enchantT > 0) drawEnchantAura(f); // ถูก Enchanter เสริมมนตร์: ออร่าม่วงใต้เท้า
+      if (f.def.banner) drawBanner(f, true); // ธงของกัปตัน (วาดหลังตัว)
       drawFighter(f, keyOf(f.def));
       ctx.globalAlpha = 1;
       if (f.isEnemy && !f.def.decoy) drawEnemyBar(f);
