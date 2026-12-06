@@ -2808,6 +2808,10 @@ class Battle {
           this.events.push({ type: "conjure", x: f.x, y: f.y, decoy: !!f.def.decoy, color: f.def.color, vanish: true });
         }
       }
+      if (f.hp > 0 && f.reinforce && this.wave && !this.wave.queue.length && this._enemiesAlive() === 0) { // ศัตรูหลักหมดแล้ว: พวกเสริมที่เหลือถอยออกไป
+        f.hp = 0;
+        this.events.push({ type: "conjure", x: f.x, y: f.y, color: f.def.color, vanish: true });
+      }
       if (f.hp <= 0 && f.def.dismountDef && !f.dismounted) {
         f.dismounted = true;
         const d = f.def.dismountDef;
@@ -2819,7 +2823,12 @@ class Battle {
       }
       if (f.hp <= 0 && f.def.rallyDefs && !f.rallied) { // กัปตันล้ม: เป่าแตรเรียกพวกวิ่งเข้ามาจากขอบสนาม
         f.rallied = true;
+        const from = this.fighters.length;
         for (const d of f.def.rallyDefs) this._spawnEnemy(Object.assign({}, d));
+        for (let i = from; i < this.fighters.length; i++) { // พวกที่เรียกมา = ตัวละครเสริม: ไม่นับในโควตา/จำนวนศัตรู/คะแนนกำจัด และไม่ต้องฆ่าให้หมดเพื่อผ่านคลื่น
+          const g = this.fighters[i];
+          g.minion = true; g.reinforce = true; g.owner = null; g.life = 40;
+        }
         this.events.push({ type: "rally", x: f.x, y: f.y, n: f.def.rallyDefs.length });
       }
     }
