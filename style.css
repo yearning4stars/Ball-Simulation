@@ -599,3 +599,50 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
   .controls { gap: 5px; }
   .controls button { padding: 4px 8px; font-size: 0.72rem; }
 }
+
+/* ---------- หน้าต่างเลือกโหมด (แบบการ์ดใหญ่ 2 คอลัมน์) ---------- */
+.pk-box.pk-box-mode { width: min(720px, 100%); }
+.mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px; align-content: start; }
+.mode-card.mc-big { position: relative; width: auto; padding: 14px 14px 12px; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; gap: 8px; text-align: left; outline: none;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--mc) 16%, var(--panel2)) 0%, var(--panel2) 62%); }
+.mode-card.mc-big::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--mc); opacity: 0.55; }
+.mode-card.mc-big:hover, .mode-card.mc-big:focus-visible { border-color: var(--mc); transform: translateY(-2px); }
+.mode-card.mc-big.on { border-color: var(--mc); box-shadow: 0 0 0 1px var(--mc), 0 6px 20px color-mix(in srgb, var(--mc) 30%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--mc) 28%, var(--panel2)) 0%, var(--panel2) 70%); }
+.mode-card.mc-big.on::before { opacity: 1; }
+.mode-card.span2 { grid-column: 1 / -1; }
+.mc-top { display: flex; align-items: center; gap: 12px; }
+.mc-ico { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.7rem; line-height: 1;
+  background: color-mix(in srgb, var(--mc, var(--gold)) 22%, var(--ink)); border: 2px solid color-mix(in srgb, var(--mc, var(--gold)) 55%, transparent); }
+.mc-big .mc-txt b { font-size: 1.08rem; }
+.mc-big .mc-txt small { font-size: 0.76rem; margin-top: 2px; line-height: 1.35; }
+.mc-big .mc-pips { margin-top: 2px; }
+.mc-big .mc-pips i { width: 14px; height: 14px; box-shadow: 0 0 0 2px rgba(0,0,0,0.35); }
+.mc-tag { align-self: flex-start; font-size: 0.66rem; font-weight: 700; color: var(--mc); padding: 2px 9px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--mc) 60%, transparent); background: rgba(0,0,0,0.25); }
+.mc-check { position: absolute; top: 9px; right: 10px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 900; background: var(--mc); color: #111; transform: scale(0); transition: transform 0.15s; }
+.mode-card.on .mc-check { transform: scale(1); }
+.mo-opts { margin-top: 4px; padding-top: 10px; border-top: 1.5px dashed color-mix(in srgb, var(--mc) 45%, transparent); display: flex; flex-direction: column; gap: 9px; cursor: default; }
+.mo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mo-label { font-size: 0.72rem; font-weight: 700; color: var(--mute); min-width: 78px; }
+.mo-seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.mo-opts .mc-n.wide { padding: 4px 12px; font-size: 0.78rem; border-radius: 6px; }
+.mo-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.mo-cat { display: flex; align-items: center; gap: 7px; padding: 6px 9px; text-align: left; font-size: 0.76rem; font-weight: 600; color: var(--mute); background: var(--ink); border: 2px solid var(--line); border-radius: 7px; box-shadow: none; }
+.mo-cat:hover { border-color: var(--line2); color: var(--text); background: var(--panel); }
+.mo-cat.on { border-color: var(--mc, #7fae5a); color: var(--text); background: color-mix(in srgb, var(--mc, #7fae5a) 22%, var(--ink)); }
+.mo-cat-i { font-size: 1.15rem; line-height: 1; }
+.mo-cat-desc { font-size: 0.68rem; line-height: 1.5; color: var(--mute); background: rgba(0,0,0,0.25); border-radius: 6px; padding: 7px 9px; max-height: 64px; overflow-y: auto; }
+.mode-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 2px solid var(--line); }
+.mode-sum { flex: 1; text-align: left; font-size: 0.8rem; color: var(--mute); }
+.mode-sum b { color: var(--gold-hi); }
+@media (max-width: 560px) {
+  .mode-grid { grid-template-columns: 1fr; gap: 9px; }
+  .mc-big .mc-txt small { display: block; }
+  .mc-ico { width: 40px; height: 40px; font-size: 1.45rem; }
+  .mo-label { min-width: 100%; }
+}
+
+/* ปุ่มโหมดในหน้าเตรียมสู้ */
+.mode-btn .mc-ico { width: 38px; height: 38px; font-size: 1.35rem; border-radius: 10px; }
+.mode-btn { gap: 10px; border-radius: 8px; background: linear-gradient(160deg, #3a3017 0%, #2a2517 70%); }
+.mode-btn .mc-txt b { font-size: 0.95rem; }
