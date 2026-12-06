@@ -1584,6 +1584,7 @@ class Battle {
     const callers = mem.filter((f) => f.def.squadRole === "caller");
     const rushers = mem.filter((f) => f.def.squadRole === "rusher");
     const summoners = mem.filter((f) => f.def.squadRole === "summoner");
+    const supports = mem.filter((f) => f.def.squadRole === "support"); // Enchanter: ยืนหลังกอง เสริมมนตร์ให้ตามสัญญาณ
     for (const f of mem) {
       if (f.focus) { f.focus.t -= dt; if (f.focus.t <= 0 || f.focus.target.hp <= 0) f.focus = null; }
     }
@@ -1614,6 +1615,11 @@ class Battle {
         if (fi >= 0) s.cds[fi] = Math.min(s.cds[fi], 0.5);
         this.sqQ.push({ t: 0.7, f: s, text: pick(["เขี้ยวตามไป!", "รับทราบ ร่ายให้!", "ขังมันไว้!"]) });
       }
+      for (const s of supports) { // Enchanter ได้ยินสัญญาณบุก: รีบเสกมนตร์เสริมพลังให้กองที่กำลังพุ่งเข้าไป
+        const ei = s.skills.findIndex((k) => k.type === "enchant");
+        if (ei >= 0) s.cds[ei] = Math.min(s.cds[ei], 0.4);
+        this.sqQ.push({ t: 0.7, f: s, text: pick(["เสริมพลังให้เอง!", "มนตร์มาแล้ว!", "ไปเลย ข้าหนุนหลัง!"]) });
+      }
       this.events.push({ type: "squadCall", x: c.x, y: c.y, tx: tgt.x, ty: tgt.y, to: near.map((v) => ({ x: v.x, y: v.y })) });
       if (this.sqSayCd <= 0) {
         this.sqSayCd = 1.2;
@@ -1623,12 +1629,12 @@ class Battle {
     }
 
     // (3) Evoker โดนบุกประชิด -> เรียกทุกตัวในกองมาล้อมเป้า (Pillager ยิง / Vindicator บุก) แล้วถอยไปร่าย
-    for (const s of summoners) {
+    for (const s of summoners.concat(supports)) {
       s.alertCd = Math.max(0, (s.alertCd || 0) - dt);
       if (s.alertCd > 0) continue;
       const foe = nearestTo(this._foes(s), s);
       if (!foe || Math.hypot(foe.x - s.x, foe.y - s.y) - foe.r > 200) continue;
-      const helpers = mem.filter((g) => g !== s && !g.minion && g.def.squadRole !== "summoner");
+      const helpers = mem.filter((g) => g !== s && !g.minion && g.def.squadRole !== "summoner" && g.def.squadRole !== "support");
       if (!helpers.length) continue;
       s.alertCd = 5;
       for (const g of helpers) {
@@ -1637,7 +1643,7 @@ class Battle {
         if (i >= 0) g.cds[i] = Math.min(g.cds[i], 0.3);
       }
       this.events.push({ type: "squadCall", x: s.x, y: s.y, tx: foe.x, ty: foe.y, to: helpers.map((g) => ({ x: g.x, y: g.y })), help: true });
-      this._say(s, pick(["มันเข้ามาแล้ว! ช่วยที!", "ปกป้องข้าด้วย!", "ล้อมมันไว้!"]), "warn");
+      this._say(s, pick(s.def.squadRole === "support" ? ["มันมาถึงข้าแล้ว! ช่วยด้วย!", "ปกป้องผู้เสริมมนตร์ด้วย!", "ใครก็ได้ กันมันที!"] : ["มันเข้ามาแล้ว! ช่วยที!", "ปกป้องข้าด้วย!", "ล้อมมันไว้!"]), "warn");
       this.sqQ.push({ t: 0.5, f: nearestTo(helpers, s), text: pick(["มาแล้ว!", "รับทราบ!", "ฮึ่ม!"]) });
     }
 
@@ -2785,6 +2791,10 @@ class Battle {
       g.enchant = { dmg: sk.dmgMult || 1.4, taken: sk.takenMult || 0.7, speed: sk.speedMult || 1.25 };
     }
     this.events.push({ type: "enchant", x: f.x, y: f.y, targets: list.map((g) => ({ x: g.x, y: g.y })) });
+    if (list.length) { // ประกาศให้พวกรู้ว่ากำลังเสริมพลัง แล้วพวกตอบรับ
+      this._say(f, ["รับพลังไปซะ!", "มนตร์จงสถิต!", "ขอพรแห่งสมุดเวท!"][Math.floor(this.rng() * 3)], "plan");
+      this._ackLater(list[0], ["ได้พลังแล้ว!", "รู้สึกแกร่งขึ้น!", "ขอบใจ!"][Math.floor(this.rng() * 3)], 0.5);
+    }
   }
 
   // สมุนหมดเวลา / เจ้าของตาย (ภาพลวงหายไปด้วย) และตัวขี่ตายแล้วคนขี่กระโดดลงมาสู้ต่อ (def.dismountDef)

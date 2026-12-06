@@ -175,13 +175,15 @@ ENEMY_CATEGORIES.mc_pillager = {
         { type: "dash", name: "แดชถอย", away: true, cooldown: 2.0, initialCooldown: 2.5, frame: "idle", duration: 0.5, speedMult: 3.2, damage: 6, knockback: 160, closeRange: 220 },
       ],
     },
-    // Enchanter: ยืนหลังเพื่อน เสกมนตร์เสริมพลังให้พวกเดียวกัน 3 ตัวที่ใกล้ที่สุด (ดาเมจ +40% วิ่งเร็ว +25% โดนดาเมจลด 30% นาน 8 วินาที) / ไม่มีใครให้เสริมก็ยิงลูกเวทเบาๆ
+    // Enchanter: ยืนหลังเพื่อน เสกมนตร์เสริมพลังให้พวกเดียวกัน 3 ตัวที่ใกล้ที่สุด (ดาเมจ +40% วิ่งเร็ว +25% โดนดาเมจลด 30% นาน 8 วินาที) / ไม่มีใครให้เสริมและถูกประชิดก็ใช้สมุดเวทฟาดระยะใกล้
     enchanter: {
-      name: "Enchanter", color: "#5b6fd6", hp: 14, speed: 72,
-      kite: { keep: 320, flee: 8, strafe: 1.0, behind: true, maxDist: 380 },
+      name: "Enchanter", color: "#5b6fd6", hp: 14, speed: 72, book: true,
+      squadRole: "support", // สื่อสารกับกอง: ตอบสัญญาณบุกด้วยการเสริมมนตร์ / โดนประชิดแล้วร้องเรียกให้พวกมาช่วย (battle.js _squad)
+      kite: { keep: 340, flee: 9, strafe: 1.0, behind: true, maxDist: 430 }, // หลบอยู่หลังกองทัพเสมอ
       skills: [
         { type: "enchant", name: "มนตร์เสริมพลัง", cooldown: 7, initialCooldown: 1.8, frame: "idle", duration: 1.0, fireDelay: 0.5, count: 3, range: 560, dur: 8, dmgMult: 1.4, takenMult: 0.7, speedMult: 1.25 },
-        { type: "projectile", name: "ลูกเวท", cooldown: 2.8, initialCooldown: 1.0, frame: "idle", duration: 0.55, fireDelay: 0.3, damage: 4, projectileSpeed: 460, projectileRadius: 9, lead: true, knockback: 40 },
+        // ไม่ยิงเวท: ถูกประชิดแล้วใช้สมุดเวทฟาดระยะใกล้ (ผลักศัตรูออกไป)
+        { type: "slash", name: "ฟาดสมุดเวท", cooldown: 1.5, initialCooldown: 0.5, frame: "idle", duration: 0.5, fireDelay: 0.25, reach: 74, arcDeg: 120, step: 120, maxRange: 95, damage: 5, knockback: 190 },
       ],
     },
     // กัปตันถือธง (คนขี่ที่ลงมาจาก Ravager): ใช้รูปเดียวกับ Pillager + ธงที่หลัง ตายแล้วเรียก Pillager 2 + Vindicator 1 วิ่งเข้ามาจากขอบสนาม

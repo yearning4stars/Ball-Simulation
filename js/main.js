@@ -4647,6 +4647,32 @@ function drawEnchantAura(f) {
   if (Math.random() < 0.3) illSparks(f.x + (Math.random() - 0.5) * f.r * 1.4, fy - 4, "#d9ceff", 1, 40, { ang: -Math.PI / 2, spread: 0.3, life: 0.6, size: 2.4, streak: false, drag: 0.5 });
 }
 
+// สมุดเวท Enchanter: ลอยข้างตัวเรืองม่วง ตอนเสกมนตร์เปิดออกสว่างวาบ ตอนฟาดแกว่งเป็นเสี้ยวไปข้างหน้า
+function drawEnchanterBook(f) {
+  const t = performance.now() / 1000, c = f.cast, fa = f.facing || 1;
+  const casting = c && c.sk.type === "enchant", swing = c && c.sk.type === "slash";
+  const k = c ? Math.min(1, c.t / Math.max(0.01, c.sk.duration || 0.5)) : 0;
+  let bx = f.x + fa * f.r * 0.85, by = f.y + f.r * 0.1 + Math.sin(t * 3) * 3, rot = Math.sin(t * 2) * 0.12;
+  if (swing) { const a = -1.2 + 2.4 * Math.min(1, k * 1.6); bx = f.x + fa * Math.cos(a) * f.r * 1.5; by = f.y + Math.sin(a) * f.r * 1.4; rot = a * fa + 0.8; }
+  if (casting) { bx = f.x + fa * f.r * 0.5; by = f.y - f.r * 1.25 + Math.sin(t * 6) * 2; rot = 0; }
+  ctx.save();
+  ctx.translate(bx, by); ctx.rotate(rot);
+  if (casting || swing) { // รัศมีเวทรอบสมุด
+    ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 30);
+    g.addColorStop(0, "rgba(170,150,255," + (casting ? 0.8 : 0.5) + ")"); g.addColorStop(1, "rgba(170,150,255,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  }
+  const open = casting ? 1 : 0;
+  ctx.fillStyle = "#4b2f8f"; ctx.strokeStyle = "#1c1236"; ctx.lineWidth = 1.8; // ปกสมุด
+  ctx.beginPath(); ctx.rect(-11 - open * 8, -14, 22 + open * 16, 28); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#efe6c8"; // หน้ากระดาษ
+  if (open) { ctx.fillRect(-17, -11, 16, 22); ctx.fillRect(1, -11, 16, 22); ctx.fillStyle = "rgba(120,90,200,0.8)"; for (let i = 0; i < 4; i++) { ctx.fillRect(-15, -7 + i * 5, 12, 1.6); ctx.fillRect(3, -7 + i * 5, 12, 1.6); } }
+  else { ctx.fillRect(-9, -12, 3, 24); ctx.fillStyle = "#d9b24a"; ctx.fillRect(-2, -8, 8, 2.4); ctx.fillRect(-2, -3, 8, 2.4); ctx.fillRect(-2, 2, 8, 2.4); }
+  ctx.restore();
+}
+
 // ธงกัปตัน (Ominous Banner): เสาไม้ติดหลัง ผ้าสีฟ้าเขียวพลิ้วตามเวลา ลายแถบขาว + หน้า Illager ตัวเล็ก
 function drawBanner(f) {
   const t = performance.now() / 1000, d = -(f.facing || 1), bx = f.x + d * f.r * 0.5, by = f.y + f.r * 0.95, top = f.y - f.r * 1.9;
@@ -6730,6 +6756,7 @@ function render() {
       if (f.def.decoy) ctx.globalAlpha = 0.42 + 0.18 * Math.sin(performance.now() / 140 + f.x); // ภาพลวงตา: โปร่งแสงกะพริบ
       if (f.enchantT > 0) drawEnchantAura(f); // ถูก Enchanter เสริมมนตร์: ออร่าม่วงใต้เท้า
       if (f.def.banner) drawBanner(f, true); // ธงของกัปตัน (วาดหลังตัว)
+      if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
       drawFighter(f, keyOf(f.def));
       ctx.globalAlpha = 1;
       if (f.isEnemy && !f.def.decoy) drawEnemyBar(f);
