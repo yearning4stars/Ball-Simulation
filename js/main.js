@@ -5199,17 +5199,38 @@ function drawHoop(h) {
   ctx.restore();
 }
 
+const HOOP_Z = 58, HAND_Z = 26; // ความสูงห่วง (ตรงกับ _dropBall ใน battle.js) / ความสูงมือผู้ยิง
+// ความสูงของลูกชู้ตเมื่อบินไปได้ prog (0..1): ออกจากมือ -> โค้งขึ้นสูงสุดกลางทาง -> ลงมาถึงห่วงพอดี (ต่อเนื่องกับลูกที่ร่วงผ่านห่วง ไม่กระโดด)
+function hoopArcZ(prog, apex) { return HAND_Z + (HOOP_Z - HAND_Z) * prog + 4 * apex * prog * (1 - prog); }
 function drawBasketball(p) {
   const r = p.r;
-  // วิถีโค้งแบบยิงบาส: ลูกลอยสูงตอนกลางทางแล้วลงที่เป้า (วาดอย่างเดียว การชนยังเป็นพื้นราบ)
-  const prog = p.shotT ? Math.min(1, p.t / p.shotT) : 1;
-  const lift = p.z !== undefined ? p.z : 8 + Math.sin(prog * Math.PI) * (p.three ? 62 : 34); // ลูกชู้ตลอยสูงเหนือหัว / ลูกตกพื้นใช้ความสูง z
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  // วิถีโค้งแบบยิงบาส (วาดอย่างเดียว การชนยังเป็นพื้นราบ)
+  const inFlight = p.z === undefined && p.hoopT > 0;
+  const prog = inFlight ? Math.min(1, p.t / p.hoopT) : p.shotT ? Math.min(1, p.t / p.shotT) : 1;
+  const apex = inFlight ? Math.min(100, 26 + (p.shotDist || 300) * 0.15 + (p.three ? 10 : 0)) : 0;
+  const lift = p.z !== undefined ? p.z : inFlight ? hoopArcZ(prog, apex) : 8 + Math.sin(prog * Math.PI) * (p.three ? 62 : 34); // ลูกชู้ตลอยสูงเหนือหัว / ลูกตกพื้นใช้ความสูง z
+  if (inFlight && p.t > 0.04) { // เงาจาง ๆ ตามวิถี: ภาพหลังลูกที่บินผ่านมา 6 ตำแหน่ง ให้เห็นว่าเป็นเส้นโค้งต่อเนื่อง
+    ctx.save();
+    for (let i = 1; i <= 6; i++) {
+      const dt = i * 0.028, tt = p.t - dt;
+      if (tt <= 0) break;
+      const pg = Math.min(1, tt / p.hoopT), zz = hoopArcZ(pg, apex);
+      ctx.globalAlpha = 0.34 * (1 - i / 7);
+      ctx.fillStyle = p.three ? "#ffb347" : "#e8731f";
+      ctx.beginPath();
+      ctx.arc(p.x - p.dx * p.speed * dt, p.y - p.dy * p.speed * dt - zz, r * (1 - i * 0.07) * (1 + zz / 300), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = "rgba(0,0,0," + Math.max(0.1, 0.3 - lift / 500).toFixed(3) + ")"; // ยิ่งสูงเงายิ่งเล็กจาง
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + r * 0.9, r * (0.9 - lift / 140), r * 0.3, 0, 0, Math.PI * 2);
+  ctx.ellipse(p.x, p.y + r * 0.9, Math.max(r * 0.35, r * (0.95 - lift / 190)), r * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.translate(p.x, p.y - lift);
+  const sc = 1 + lift / 300; // ลอยสูง = ดูใหญ่ขึ้นเล็กน้อย
+  ctx.scale(sc, sc);
   if (p.three) { ctx.shadowColor = "#ffb347"; ctx.shadowBlur = 16; }
   ctx.rotate(p.t * 10 * (p.spin >= 0 ? 1 : -1));
   ctx.fillStyle = "#e8731f";

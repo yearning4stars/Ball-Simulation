@@ -2916,6 +2916,8 @@ class Battle {
       scoreMind: sk.mindDamage || 0, // ลงแป้น: ข่มขวัญศัตรูทุกคนเท่านี้ (3 แต้ม) / ครึ่งเดียวถ้า 2 แต้ม
       scoreDamage: three ? sk.damage || 0 : sk.damageNear || 0,
       shotT: shotDist / (sk.projectileSpeed || 400), // เวลาลอยถึงเป้า (ใช้วาดวิถีโค้งของลูกบาส)
+      hoopT: hoopShot ? Math.max(0.05, (shotDist - this.hoop.r - (sk.projectileRadius || 20) * 0.6) / (sk.projectileSpeed || 400)) : 0, // เวลาที่ลูกถึงขอบห่วงจริง (ตอนนั้นลูกต้องอยู่สูงเท่าห่วงพอดี)
+      shotDist,
       three, // ช็อต 3 แต้ม (ยิงจากไกล): ลงแล้วข่มขวัญหนัก
       shotNear: !!sk.threeRange && !three,
       owner: f,
