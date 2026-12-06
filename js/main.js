@@ -687,10 +687,10 @@ function openPicker(i) {
 
 // ---------- การ์ดเลือกโหมด ----------
 const MODE_DEFS = [
-  { id: "1v1", name: "1 ต่อ 1", desc: "ดวลตัวต่อตัว" },
-  { id: "2v2", name: "2 ต่อ 2", desc: "ทีมแดง vs ทีมฟ้า" },
-  { id: "ffa", name: "ทุกคนสู้กันเอง", desc: "FFA คนสุดท้ายชนะ" },
-  { id: "waves", name: "เอาชีวิตรอดเป็นคลื่น", desc: "รับมือศัตรูทีละคลื่น เลือกหมวดศัตรูได้" },
+  { id: "1v1", name: "1 ต่อ 1", desc: "ดวลตัวต่อตัว", icon: "⚔️", color: "#ff6b6b", tag: "2 ผู้เล่น" },
+  { id: "2v2", name: "2 ต่อ 2", desc: "ทีมแดง vs ทีมฟ้า", icon: "🤝", color: "#4db8ff", tag: "ทีมละ 2 คน" },
+  { id: "ffa", name: "ทุกคนสู้กันเอง", desc: "FFA คนสุดท้ายชนะ", icon: "💥", color: "#f2b53a", tag: "3-6 ผู้เล่น" },
+  { id: "waves", name: "เอาชีวิตรอดเป็นคลื่น", desc: "รับมือศัตรูทีละคลื่น เลือกหมวดศัตรูได้", icon: "🌊", color: "#7fae5a", tag: "ร่วมมือสู้ศัตรู" },
 ];
 const modeDots = (cols) => cols.map((c) => '<i style="background:' + c + '"></i>').join("");
 function modePips(id) {
@@ -727,7 +727,7 @@ function refreshModeCards() {
   const extra = m.id === "ffa" ? " · " + selCount.value + " คน" : "";
   const desc = m.id === "waves" ? wc.icon + wc.name + " · " + (waveCfg.total ? waveCfg.total + " คลื่น" : "ไม่จำกัด") + " · " + waveCfg.heroes + " คน" : m.desc;
   modeBtn.innerHTML =
-    '<span class="mc-txt"><b>' + m.name + extra + "</b><small>" + desc + "</small></span>" +
+    '<span class="mc-ico">' + m.icon + '</span><span class="mc-txt"><b>' + m.name + extra + "</b><small>" + desc + "</small></span>" +
     '<span class="mc-pips">' + modePips(m.id) + '</span><span class="mb-chg">เปลี่ยน ▾</span>';
 }
 function openModePicker() {
@@ -736,7 +736,7 @@ function openModePicker() {
   ov.className = "pk-overlay";
   ov.addEventListener("mousedown", (e) => { if (e.target === ov) closePicker(); });
   const box = document.createElement("div");
-  box.className = "pk-box pk-box-sm";
+  box.className = "pk-box pk-box-mode";
   box.setAttribute("role", "dialog");
   const head = document.createElement("div");
   head.className = "pk-head";
@@ -746,65 +746,110 @@ function openModePicker() {
   x.addEventListener("click", closePicker);
   head.appendChild(x);
   const body = document.createElement("div");
-  body.className = "pk-body mode-list";
-  for (const m of MODE_DEFS) {
-    const on = m.id === selMode.value;
-    const card = document.createElement("div");
-    card.className = "mode-card" + (on ? " on" : "");
-    card.innerHTML =
-      '<button type="button" class="mc-main">' +
-      '<span class="mc-txt"><b>' + m.name + "</b><small>" + m.desc + "</small></span></button>" +
-      '<div class="mc-pips">' + modePips(m.id) + "</div>";
-    if (m.id === "ffa") {
-      const cnt = document.createElement("div");
-      cnt.className = "mc-count";
-      cnt.innerHTML = "<span>จำนวนผู้เล่น</span>";
-      for (const n of [3, 4, 5, 6]) {
-        const nb = document.createElement("button");
-        nb.type = "button";
-        nb.className = "mc-n" + (on && selCount.value === String(n) ? " on" : "");
-        nb.textContent = String(n);
-        nb.addEventListener("click", (e) => { e.stopPropagation(); sfx.unlock(); setMode("ffa", n); closePicker(); });
-        cnt.appendChild(nb);
+  body.className = "pk-body mode-grid";
+  const foot = document.createElement("div");
+  foot.className = "mode-foot";
+  const sum = document.createElement("span");
+  sum.className = "mode-sum";
+  const ok = document.createElement("button");
+  ok.type = "button"; ok.className = "go-btn"; ok.textContent = "ตกลง";
+  ok.addEventListener("click", () => { sfx.unlock(); sfx.click(); closePicker(); });
+  foot.append(sum, ok);
+
+  // ปุ่มตัวเลือกแบบ segmented (เลือกแล้วไม่ปิดหน้าต่าง: ปรับต่อได้ กด "ตกลง" เมื่อเสร็จ)
+  const mkSeg = (label, items, cur, pick) => {
+    const row = document.createElement("div");
+    row.className = "mo-row";
+    row.innerHTML = '<span class="mo-label">' + label + "</span>";
+    const seg = document.createElement("div");
+    seg.className = "mo-seg";
+    for (const it of items) {
+      const nb = document.createElement("button");
+      nb.type = "button";
+      nb.className = "mc-n wide" + (cur === it.v ? " on" : "");
+      nb.textContent = it.t;
+      if (it.d) nb.title = it.d;
+      nb.addEventListener("click", (e) => { e.stopPropagation(); sfx.unlock(); sfx.click(); pick(it.v); render(); });
+      seg.appendChild(nb);
+    }
+    row.appendChild(seg);
+    return row;
+  };
+  const applyWave = () => {
+    saveWavePrefs();
+    const same = selMode.value === "waves";
+    selMode.value = "waves";
+    saveModePrefs();
+    if (same) { battle = null; rebuildPlayers(); refreshModeCards(); } else selMode.dispatchEvent(new Event("change"));
+  };
+
+  function render() {
+    const keepScroll = body.scrollTop;
+    body.innerHTML = "";
+    for (const m of MODE_DEFS) {
+      const on = m.id === selMode.value;
+      const card = document.createElement("div");
+      card.className = "mode-card mc-big" + (on ? " on" : "") + (m.id === "waves" && on ? " span2" : "");
+      card.style.setProperty("--mc", m.color);
+      card.tabIndex = 0;
+      card.innerHTML =
+        '<span class="mc-check">✓</span>' +
+        '<div class="mc-top"><span class="mc-ico">' + m.icon + '</span><span class="mc-txt"><b>' + m.name + "</b><small>" + m.desc + "</small></span></div>" +
+        '<div class="mc-pips">' + modePips(m.id) + '</div><div class="mc-tag">' + m.tag + "</div>";
+      const pickIt = () => {
+        sfx.unlock();
+        if (m.id === "waves") { if (!on) applyWave(); render(); } // เปิดตัวเลือกคลื่นให้ปรับต่อ
+        else if (m.id === "ffa") { if (!on) setMode("ffa"); render(); }
+        else { setMode(m.id); closePicker(); }
+      };
+      card.addEventListener("click", pickIt);
+      card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickIt(); } });
+      if (on && m.id === "ffa") {
+        const opt = document.createElement("div");
+        opt.className = "mo-opts";
+        opt.addEventListener("click", (e) => e.stopPropagation());
+        opt.appendChild(mkSeg("จำนวนผู้เล่น", [3, 4, 5, 6].map((v) => ({ v, t: v + " คน" })), +selCount.value, (v) => setMode("ffa", v)));
+        card.appendChild(opt);
       }
-      card.appendChild(cnt);
-    }
-    if (m.id === "waves") {
-      const applyWave = () => {
-        saveWavePrefs();
-        const same = selMode.value === "waves";
-        selMode.value = "waves";
-        saveModePrefs();
-        if (same) { battle = null; rebuildPlayers(); refreshModeCards(); } else selMode.dispatchEvent(new Event("change"));
-      };
-      const mkRow = (label, items, cur, pick) => {
-        const row = document.createElement("div");
-        row.className = "mc-count";
-        row.innerHTML = "<span>" + label + "</span>";
-        for (const it of items) {
-          const nb = document.createElement("button");
-          nb.type = "button";
-          nb.className = "mc-n wide" + (on && cur === it.v ? " on" : "");
-          nb.textContent = it.t;
-          if (it.d) nb.title = it.d;
-          nb.addEventListener("click", (e) => { e.stopPropagation(); sfx.unlock(); pick(it.v); applyWave(); closePicker(); });
-          row.appendChild(nb);
+      if (on && m.id === "waves") {
+        const opt = document.createElement("div");
+        opt.className = "mo-opts";
+        opt.addEventListener("click", (e) => e.stopPropagation());
+        const lab = document.createElement("div");
+        lab.className = "mo-label";
+        lab.textContent = "หมวดศัตรู";
+        const cats = document.createElement("div");
+        cats.className = "mo-cats";
+        for (const [id, c] of Object.entries(ENEMY_CATEGORIES)) {
+          const cb = document.createElement("button");
+          cb.type = "button";
+          cb.className = "mo-cat" + (waveCfg.cat === id ? " on" : "");
+          cb.innerHTML = '<span class="mo-cat-i">' + c.icon + "</span><span>" + c.name + "</span>";
+          cb.addEventListener("click", (e) => { e.stopPropagation(); sfx.unlock(); sfx.click(); waveCfg.cat = id; applyWave(); render(); });
+          cats.appendChild(cb);
         }
-        card.appendChild(row);
-      };
-      mkRow("หมวดศัตรู", Object.entries(ENEMY_CATEGORIES).map(([id, c]) => ({ v: id, t: c.icon + " " + c.name, d: c.desc })), waveCfg.cat, (v) => { waveCfg.cat = v; });
-      mkRow("จำนวนคลื่น", WAVE_TOTAL_CHOICES.map((v) => ({ v, t: v ? String(v) : "ไม่จำกัด" })), waveCfg.total, (v) => { waveCfg.total = v; });
-      mkRow("ผู้เล่น", [1, 2, 3, 4].map((v) => ({ v, t: String(v) })), waveCfg.heroes, (v) => { waveCfg.heroes = v; });
+        const cur = ENEMY_CATEGORIES[waveCfg.cat] || ENEMY_CATEGORIES[DEFAULT_ENEMY_CATEGORY];
+        const dsc = document.createElement("div");
+        dsc.className = "mo-cat-desc";
+        dsc.textContent = cur.desc;
+        opt.append(lab, cats, dsc,
+          mkSeg("จำนวนคลื่น", WAVE_TOTAL_CHOICES.map((v) => ({ v, t: v ? String(v) : "ไม่จำกัด" })), waveCfg.total, (v) => { waveCfg.total = v; applyWave(); }),
+          mkSeg("ผู้เล่น", [1, 2, 3, 4].map((v) => ({ v, t: v + " คน" })), waveCfg.heroes, (v) => { waveCfg.heroes = v; applyWave(); }));
+        card.appendChild(opt);
+      }
+      body.appendChild(card);
     }
-    card.addEventListener("click", () => { sfx.unlock(); setMode(m.id); closePicker(); });
-    body.appendChild(card);
+    const cm = MODE_DEFS.find((m) => m.id === selMode.value) || MODE_DEFS[0];
+    sum.innerHTML = "โหมดที่เลือก: <b>" + cm.icon + " " + cm.name + (cm.id === "ffa" ? " · " + selCount.value + " คน" : "") + "</b>";
+    body.scrollTop = keepScroll;
   }
-  box.append(head, body);
+  render();
+  box.append(head, body, foot);
   ov.appendChild(box);
   document.body.appendChild(ov);
   pickerEl = ov;
   document.addEventListener("keydown", pickerKey);
-  const cur = body.querySelector(".mode-card.on .mc-main");
+  const cur = body.querySelector(".mode-card.on");
   if (cur) cur.focus();
 }
 // จัดช่องผู้เล่นเป็นกลุ่มทีม: 1v1 = 2 ฝั่ง, 2v2 = ทีมแดง/ฟ้า (มีปุ่มสลับฝั่ง), FFA = กลุ่มเดียว

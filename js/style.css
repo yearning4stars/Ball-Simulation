@@ -1,0 +1,648 @@
+/* ============================================================
+   Ball Battle — สไตล์หน้าจอ
+   แนวคิด: กระดานคะแนน/ห้องซ้อมต่อสู้ — ขอบคม เงาแข็ง ปุ่มกดแล้วยุบลง สีทองเป็นสีเน้นเดียว
+   สีทั้งหมดอยู่ใน :root ด้านล่าง แก้ที่เดียวเปลี่ยนทั้งเกม
+   ============================================================ */
+:root {
+  --ink: #111218;
+  --bg2: #171920;
+  --panel: #1c1e26;
+  --panel2: #252833;
+  --panel3: #2f3340;
+  --line: #363a48;
+  --line2: #4b5062;
+  --text: #efe9da;
+  --mute: #a5a090;
+  --dim: #7f7c70;
+  --gold: #f2b53a;
+  --gold-hi: #ffd47a;
+  --gold-d: #a8741a;
+  --gold-ink: #231905;
+  --shadow: #090a0d;
+  --red: #ff6b6b;
+  --blue: #4db8ff;
+  --r: 5px;
+}
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::selection { background: var(--gold); color: var(--gold-ink); }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ink);
+  color: var(--text);
+  font-family: "Prompt", "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex;
+  justify-content: center;
+}
+
+main {
+  width: 100%;
+  max-width: 1200px;
+  padding: 6px 8px;
+  text-align: center;
+}
+
+h1 { margin: 0 0 4px; font-size: 0.95rem; letter-spacing: 1px; color: var(--dim); }
+
+.ver { margin: 10px 0 0; font-size: 0.66rem; color: var(--dim); }
+.ver.warn { color: #ffb4a8; background: #3a1c1c; border: 1px solid #7a3030; border-radius: var(--r); padding: 8px 12px; font-size: 0.9rem; }
+
+.controls {
+  display: flex; flex-wrap: wrap; gap: 6px 8px;
+  align-items: center; justify-content: center;
+  margin-bottom: 8px; font-size: 0.75rem;
+}
+.vs { font-weight: 800; color: var(--gold); letter-spacing: 1px; }
+
+/* ---------- ปุ่ม: กดแล้วยุบลงเหมือนปุ่มตู้เกม ---------- */
+select, button {
+  font-family: inherit;
+  font-size: 0.76rem;
+  padding: 4px 10px;
+  border-radius: var(--r);
+  border: 2px solid var(--line2);
+  background: var(--panel2);
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  background: var(--gold);
+  border-color: var(--gold-hi);
+  color: var(--gold-ink);
+  font-weight: 700;
+  box-shadow: 0 3px 0 var(--gold-d);
+  transition: transform 0.06s, box-shadow 0.06s, background 0.12s, border-color 0.12s;
+}
+button:hover { background: var(--gold-hi); }
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--gold-d); }
+button.secondary {
+  background: var(--panel2);
+  border-color: var(--line2);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 3px 0 var(--shadow);
+}
+button.secondary:hover { background: var(--panel3); border-color: #65708a; }
+button.secondary:active { box-shadow: 0 1px 0 var(--shadow); }
+button:disabled { opacity: 0.4; cursor: default; transform: none; }
+button:focus-visible, select:focus-visible, input:focus-visible, .pk-card:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+
+/* ปุ่มที่หน้าตาเป็นการ์ด/แท็บ ไม่ต้องมีเงาแข็ง */
+button.pick, button.pk-card, .pk-tab, .ctab, .skrow, .mc-main, .mode-btn, .mc-n, .setup-tabs button, .seg button, .lab-btns button.on, .skin-btn { box-shadow: none; }
+button.pick:active, button.pk-card:active, .pk-tab:active, .ctab:active, .skrow:active, .mc-main:active, .mode-btn:active, .mc-n:active, .setup-tabs button:active, .seg button:active { transform: none; box-shadow: none; }
+
+canvas {
+  display: block;
+  margin: 0 auto;
+  /* ขนาดสนามคงที่ main.js คำนวณจากขนาดหน้าต่างเท่านั้น (ไม่เปลี่ยนตามตัวละคร/แผงข้อมูล) */
+  width: var(--arena, 480px);
+  height: var(--arena, 480px);
+  flex: none;
+  border-radius: 4px;
+  border: 3px solid var(--shadow);
+  outline: 1px solid var(--line2);
+  background: #141824;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.28);
+  touch-action: manipulation;
+}
+
+/* ช่องเลือกตัวละครกว้างคงที่ กันแถบปุ่มด้านบนขยับ (ซึ่งจะดันสนามให้เปลี่ยนขนาด) */
+#players { gap: 6px 12px; }
+.pslot { display: inline-flex; align-items: center; gap: 6px; }
+.plabel { font-size: 0.78rem; white-space: nowrap; color: var(--mute); font-weight: 600; }
+select[hidden] { display: none; }
+/* ปุ่มเลือกตัวละคร: รูปย่อ + ชื่อ (ขนาดคงที่ ไม่ขยับตามชื่อ) */
+button.pick {
+  display: inline-flex; align-items: center; gap: 6px;
+  width: 8.5em; padding: 2px 8px 2px 3px;
+  background: var(--ink); color: inherit; font-weight: 600; font-size: 0.82rem;
+  border: 2px solid var(--line2); border-radius: var(--r);
+}
+button.pick img { width: 26px; height: 26px; object-fit: contain; flex: none; }
+button.pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+button.pick:hover { background: var(--panel); border-color: var(--gold); }
+
+/* ---------- หน้าต่างเลือกตัวละคร ---------- */
+.pk-overlay {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(7, 8, 12, 0.84);
+  display: flex; align-items: center; justify-content: center;
+  padding: 10px;
+}
+.pk-box {
+  width: min(940px, 100%); max-height: 100%;
+  display: flex; flex-direction: column;
+  background: var(--bg2); border: 2px solid var(--line2); border-radius: 8px;
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.45);
+  padding: 14px;
+}
+.pk-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.pk-title { flex: 1; text-align: left; font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; gap: 10px; }
+.pk-title::before { content: ""; width: 5px; height: 1.1em; background: var(--gold); border-radius: 1px; }
+.pk-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pk-tab {
+  background: var(--panel); color: var(--mute); font-weight: 600; font-size: 0.8rem;
+  border: 2px solid var(--line); border-radius: 999px; padding: 3px 14px; cursor: pointer;
+}
+.pk-tab:hover { background: var(--panel2); color: var(--text); }
+.pk-tab.on { background: var(--gold); color: var(--gold-ink); border-color: var(--gold-hi); font-weight: 700; }
+.pk-body { overflow-y: auto; padding: 2px 4px 2px 2px; }
+.pk-cat { margin-bottom: 18px; }
+.pk-cat-title { text-align: left; font-weight: 700; font-size: 0.82rem; color: var(--mute); letter-spacing: 0.04em; margin: 2px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+.pk-grid {
+  padding: 2px;
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+.pk-card {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 12px 8px 8px;
+  background: var(--panel2); color: inherit; font-weight: 400;
+  border: 2px solid var(--line); border-top: 4px solid var(--c, var(--line2)); border-radius: var(--r);
+  text-align: center; cursor: pointer;
+  transition: transform 0.1s, border-color 0.1s, background 0.1s;
+}
+.pk-card:hover, .pk-card:focus-visible { border-color: var(--c); background: var(--panel3); transform: translateY(-2px); outline: none; }
+.pk-card.cur { border-color: var(--c); background: var(--panel3); box-shadow: 0 0 0 2px var(--c); }
+.pk-card img { width: 96px; height: 96px; object-fit: contain; }
+.pk-name { font-weight: 800; font-size: 1rem; color: var(--c); }
+.pk-stat { font-size: 0.72rem; color: var(--mute); }
+.pk-skills { width: 100%; margin-top: 5px; display: flex; flex-direction: column; gap: 3px; }
+.pk-sk { font-size: 0.68rem; color: var(--text); background: var(--ink); border-radius: 3px; padding: 3px 6px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-tag { position: absolute; top: 8px; right: 6px; font-size: 0.6rem; font-weight: 600; background: var(--line2); border-radius: 3px; padding: 1px 6px; }
+@media (max-width: 520px) {
+  .pk-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .pk-card img { width: 72px; height: 72px; }
+}
+
+/* ---------- กล่องสนาม + แผงผู้เล่นรอบสนาม ---------- */
+#stage {
+  margin: 0 auto;
+  --ph: 66px;
+  display: grid;
+  gap: 4px 12px;
+  justify-content: center;
+}
+/* จอกว้าง: [แผงซ้าย] [สนาม] [แผงขวา] */
+#stage.wide { grid-template-columns: 210px var(--arena) 210px; align-items: start; }
+#stage.wide #hudL { grid-column: 1; grid-row: 1; }
+#stage.wide canvas { grid-column: 2; grid-row: 1; }
+#stage.wide #hudR { grid-column: 3; grid-row: 1; }
+/* จอแคบ: แผงสองฝั่งอยู่เหนือสนาม */
+#stage.narrow { grid-template-columns: 1fr 1fr; }
+#stage.narrow #hudL { grid-column: 1; grid-row: 1; }
+#stage.narrow #hudR { grid-column: 2; grid-row: 1; }
+#stage.narrow canvas { grid-column: 1 / 3; grid-row: 2; justify-self: center; }
+
+.hud { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+
+.panel {
+  height: var(--ph);
+  overflow: hidden;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: var(--r);
+  padding: 3px 6px;
+  text-align: left;
+  min-width: 0;
+  transition: opacity 0.3s, border-color 0.3s;
+}
+.panel.right { text-align: right; }
+.panel.dead { opacity: 0.4; filter: grayscale(0.6); }
+.panel.winner { border-color: var(--gold); background: #231f14; }
+
+.pname {
+  font-weight: 700;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pnm { overflow: hidden; text-overflow: ellipsis; }
+.panel.right .pname { justify-content: flex-end; }
+
+.pnum {
+  display: inline-block;
+  flex: none;
+  min-width: 14px;
+  height: 14px;
+  line-height: 14px;
+  margin-right: 5px;
+  border-radius: 3px;
+  text-align: center;
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #15161b;
+}
+.panel.right .pnum { margin-right: 0; margin-left: 5px; order: 2; }
+
+/* แถบเลือด: กรอบดำคม + ขีดแบ่ง 10% */
+.bar {
+  position: relative;
+  height: 12px;
+  background: #0b0c10;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.bar::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px #0b0c10;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(0, 0, 0, 0.26) calc(10% - 1px), rgba(0, 0, 0, 0.26) 10%);
+}
+.bar .fill, .bar .trail { position: absolute; top: 0; bottom: 0; left: 0; width: 0; }
+.panel.right .bar .fill, .panel.right .bar .trail { left: auto; right: 0; }
+.bar .trail { background: rgba(255, 255, 255, 0.55); } /* แถบเลือดที่ไหลลดตามหลัง */
+.bar .val {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-weight: 700;
+  font-size: 0.58rem;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 1px 2px #000;
+  white-space: nowrap;
+}
+
+/* แถบบางๆ: สติ (ม่วง) + พลังงาน (ฟ้า) จองที่ไว้เสมอ แผงจะได้สูงเท่าเดิมทุกตัวละคร */
+.thin { margin: 2px 0; }
+.mindbar { height: 3px; background: #0b0c10; border-radius: 2px; overflow: hidden; }
+.mindbar .fill { height: 100%; width: 0; background: #b38cff; transition: width 0.12s; }
+.panel.right .mindbar .fill { margin-left: auto; }
+.ebar { height: 4px; margin-top: 2px; background: #0b0c10; border-radius: 2px; overflow: hidden; }
+.ebar .fill { height: 100%; width: 0; background: #5fb8ff; transition: width 0.1s linear; }
+.panel.right .ebar .fill { margin-left: auto; }
+.ebar.stam { height: 6px; }
+
+/* ---------- ไอคอนสกิล + วงคูลดาวน์ ---------- */
+.skills { display: flex; flex-wrap: nowrap; gap: 4px; }
+.panel.right .skills { justify-content: flex-end; flex-direction: row-reverse; }
+.skw { display: flex; flex-direction: column; align-items: center; width: 34px; min-width: 0; }
+.sk {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--panel3);
+  border: 2px solid var(--line2);
+  overflow: hidden;
+}
+.sk .gl {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-style: normal; font-size: 15px; line-height: 1;
+}
+/* ส่วนที่ยังไม่หมดคูลดาวน์ มืดไล่เป็นวงกลมตามเข็มนาฬิกา */
+.sk .ov {
+  position: absolute; inset: 0;
+  --r: 0%;
+  background: conic-gradient(rgba(8, 10, 18, 0.78) 0 var(--r), transparent 0);
+}
+.sk .cdn {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.6rem; font-weight: 700; color: #fff;
+  text-shadow: 0 0 3px #000, 0 1px 2px #000;
+}
+.sk.ready { border-color: #5fd37a; box-shadow: 0 0 0 2px rgba(95, 211, 122, 0.3); }
+.sk.casting { border-color: #f4a22d; box-shadow: 0 0 0 2px rgba(244, 162, 45, 0.35); }
+.sk.silenced { border-color: #ff5a4f; }
+.skn { display: none; width: 100%; margin-top: 1px; font-size: 0.5rem; line-height: 1.1; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+/* จอกว้าง: ไอคอนใหญ่ขึ้น + มีชื่อสกิลใต้ไอคอน */
+#stage.wide .skw { width: 44px; }
+#stage.wide .sk { width: 38px; height: 38px; }
+#stage.wide .sk .gl { font-size: 20px; }
+#stage.wide .sk .cdn { font-size: 0.72rem; }
+#stage.wide .skn { display: block; }
+#stage.wide .pname { font-size: 0.82rem; }
+#stage.wide .bar { height: 14px; }
+#stage.wide .bar .val { font-size: 0.64rem; }
+
+/* ---------- หน้าต่างตั้งค่าเสียง ---------- */
+.snd-body { overflow-y: auto; text-align: left; padding: 2px 4px; }
+.snd-body h3 { margin: 16px 0 6px; font-size: 0.88rem; color: var(--gold); }
+.snd-note { margin: 4px 0 8px; font-size: 0.72rem; color: var(--mute); line-height: 1.5; }
+.snd-vol { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; margin: 4px 0; }
+.snd-vol input { flex: 1; max-width: 260px; }
+.snd-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 0.76rem; }
+.snd-name { width: 9.5em; flex: none; font-weight: 600; }
+.snd-st { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+.snd-st.on { color: #7be08f; }
+.snd-tv { width: 70px; flex: none; }
+.snd-row button { padding: 2px 8px; }
+.snd-row button:disabled { opacity: 0.35; cursor: default; }
+@media (max-width: 520px) { .snd-name { width: 6.5em; } }
+input[type=range] { accent-color: var(--gold); }
+
+/* ---------- เมนูหลัก ---------- */
+body[data-view="menu"] #setup, body[data-view="menu"] #gamebar, body[data-view="menu"] #stage, body[data-view="menu"] #gameTitle { display: none; }
+body[data-view="setup"] #stage { display: none; }
+body[data-view="setup"] #menu, body[data-view="setup"] #gamebar { display: none; }
+body[data-view="game"] #menu, body[data-view="game"] #setup { display: none; }
+body[data-view="setup"] #gameTitle, body[data-view="game"] #gameTitle { display: none; }
+
+.menu {
+  display: grid;
+  grid-template-columns: minmax(250px, 330px) minmax(0, 500px);
+  gap: 48px;
+  align-items: center; justify-content: center;
+  min-height: calc(100vh - 60px);
+  width: min(960px, 100%); margin: 0 auto;
+  padding: 16px 8px;
+  text-align: left;
+}
+.menu-title {
+  display: flex; flex-direction: column;
+  font-size: clamp(2.8rem, 7.5vw, 4.4rem);
+  font-weight: 800; line-height: 0.92; letter-spacing: -0.01em;
+  text-transform: uppercase;
+  transform: skewX(-6deg);
+  transform-origin: left bottom;
+  text-shadow: 4px 4px 0 var(--shadow);
+}
+.menu-title span:last-child { color: var(--gold); }
+.menu-sub { margin: 16px 0 24px; color: var(--mute); font-size: 0.92rem; line-height: 1.55; max-width: 26em; }
+.menu-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.menu-btn {
+  display: flex; align-items: center; justify-content: space-between;
+  text-align: left; font-size: 1.05rem; padding: 11px 16px; border-radius: var(--r);
+}
+.menu-btn::after { content: "›"; font-size: 1.3em; line-height: 1; opacity: 0.55; }
+.menu-btn:hover::after { opacity: 1; }
+.menu-btn:not(.secondary) { font-weight: 800; font-size: 1.15rem; padding: 14px 16px; }
+
+/* ฉากหน้าเมนู: สองตัวละครจริงของเกมยืนประจันหน้าบนพื้นสนามซ้อม */
+.menu-scene {
+  position: relative; aspect-ratio: 5 / 4; width: 100%;
+  border: 3px solid var(--shadow); outline: 1px solid var(--line2); border-radius: 6px;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 60px 60px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 60px 60px,
+    #151a28;
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.4);
+}
+.menu-scene::before { /* เส้นกลางสนาม */
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.menu-scene::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border: 2px solid rgba(255, 255, 255, 0.07); border-radius: 50%;
+}
+.ms-c { position: absolute; bottom: 14%; width: 30%; aspect-ratio: 1; z-index: 1; }
+.ms-c img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.ms-c::after { /* เงาใต้เท้า */
+  content: ""; position: absolute; left: 14%; right: 14%; bottom: -3%; height: 9%;
+  background: rgba(0, 0, 0, 0.4); border-radius: 50%;
+}
+.ms-a { left: 11%; }
+.ms-b { right: 11%; }
+.ms-b img { transform: scaleX(-1); }
+.ms-shot {
+  position: absolute; left: 36%; top: 67%; width: 2.6%; aspect-ratio: 1; z-index: 2;
+  background: var(--gold-hi); border-radius: 50%; box-shadow: -14px 0 0 -1px rgba(242, 181, 58, 0.5), -28px 0 0 -2px rgba(242, 181, 58, 0.25);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ms-c img { animation: msBob 1.5s ease-in-out infinite alternate; }
+  .ms-b img { animation-name: msBobFlip; animation-delay: -0.7s; }
+  .ms-shot { animation: msShot 2.4s linear infinite; }
+}
+@keyframes msBob { to { transform: translateY(-4%); } }
+@keyframes msBobFlip { from { transform: scaleX(-1) translateY(0); } to { transform: scaleX(-1) translateY(-4%); } }
+@keyframes msShot { 0% { left: 36%; opacity: 0; } 8% { opacity: 1; } 52% { left: 62%; opacity: 1; } 56% { left: 64%; opacity: 0; } 100% { left: 64%; opacity: 0; } }
+@media (max-width: 760px) {
+  .menu { grid-template-columns: 1fr; gap: 26px; align-content: center; min-height: calc(100vh - 40px); }
+  .menu-scene { max-width: 420px; justify-self: center; }
+  .menu-sub { margin: 12px 0 18px; }
+}
+
+/* ---------- หน้าต่างตั้งค่า ---------- */
+.set-box { width: min(460px, 100%); }
+.set-body { overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 14px; padding: 2px 4px 2px 2px; }
+.set-row { display: flex; flex-direction: column; gap: 7px; font-size: 0.84rem; }
+.set-row > .set-label { font-weight: 600; color: var(--text); }
+.seg { display: flex; gap: 0; flex-wrap: nowrap; border: 2px solid var(--line2); border-radius: var(--r); overflow: hidden; background: var(--ink); }
+.seg button { flex: 1; min-width: 70px; padding: 7px 8px; font-size: 0.82rem; border: 0; border-radius: 0; background: transparent; color: var(--mute); font-weight: 600; }
+.seg button + button { border-left: 2px solid var(--line2); }
+.seg button:hover { background: var(--panel2); color: var(--text); }
+.seg button.on { background: var(--gold); color: var(--gold-ink); font-weight: 700; }
+.set-row input[type=range] { width: 100%; }
+.set-body > button, .set-sec > button { padding: 8px 10px; font-size: 0.86rem; }
+.set-sec { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; background: var(--panel); border: 2px solid var(--line); border-radius: var(--r); }
+.set-sec-t { font-weight: 800; font-size: 0.88rem; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+.set-sec-t::before { content: ""; width: 4px; height: 1em; background: var(--gold); border-radius: 1px; }
+.set-row > button.on { background: var(--gold); border-color: var(--gold-hi); color: var(--gold-ink); font-weight: 700; box-shadow: 0 3px 0 var(--gold-d); }
+
+/* ---------- หน้าเตรียมสู้: รายละเอียดตัวละคร + ห้องทดลองสกิล ---------- */
+.lab { background: var(--panel); border: 2px solid var(--line); border-radius: var(--r); padding: 10px; }
+.lab-title { font-weight: 700; font-size: 0.88rem; margin-bottom: 8px; color: var(--text); }
+.lab-wrap { display: flex; justify-content: center; }
+.lab-btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+.lab-btns button.on { background: var(--gold); border-color: var(--gold-hi); color: var(--gold-ink); font-weight: 700; }
+.lab-hint { font-size: 0.7rem; color: var(--dim); margin-top: 8px; }
+
+.card { background: var(--panel); border: 2px solid var(--line); border-radius: var(--r); padding: 8px 10px; text-align: left; }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.card-head img { width: 48px; height: 48px; object-fit: contain; flex: none; }
+.card-name { font-weight: 800; font-size: 1.1rem; }
+.card-sub { font-size: 0.72rem; color: var(--mute); }
+.card-stats { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.chip { font-size: 0.7rem; font-weight: 600; background: var(--ink); border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px; color: var(--text); }
+.card canvas.radar { display: block; width: 180px; height: 180px; margin: 0 auto; border: 0; outline: 0; box-shadow: none; background: transparent; border-radius: 0; }
+.card-sec { font-size: 0.74rem; font-weight: 700; color: var(--mute); margin: 8px 0 5px; }
+.skrow {
+  display: block; width: 100%; text-align: left; margin-bottom: 5px; padding: 6px 9px;
+  background: var(--panel2); color: inherit; font-weight: 400; border: 2px solid var(--line); border-radius: var(--r);
+}
+.skrow:hover { background: var(--panel3); }
+.skrow.on { border-color: var(--gold); background: #2a2517; }
+.skrow .sk-top { display: flex; justify-content: space-between; gap: 6px; font-size: 0.82rem; font-weight: 700; }
+.skrow .sk-type { font-size: 0.66rem; color: var(--mute); font-weight: 400; }
+.skrow .sk-det { font-size: 0.7rem; color: var(--mute); margin-top: 2px; line-height: 1.4; }
+
+/* เลือกสกินในช่องผู้เล่น */
+button.skin-btn { padding: 6px 10px; font-size: 0.82rem; white-space: nowrap; }
+.pk-box.pk-box-sm { width: min(460px, 100%); }
+
+/* ---------- หน้าเตรียมสู้: การ์ดโหมด + กลุ่มทีม ---------- */
+.setup-bar { gap: 8px 12px; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+button.go-btn { font-weight: 800; font-size: 0.95rem; padding: 7px 22px; border-radius: var(--r); }
+.mode-cards { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.mode-card { width: 158px; padding: 7px 9px 8px; text-align: left; background: var(--panel2); border: 2px solid var(--line); border-radius: var(--r); cursor: pointer; transition: border-color 0.12s, background 0.12s, transform 0.12s; }
+.mode-card:hover { background: var(--panel3); border-color: var(--line2); }
+.mode-card.on { border-color: var(--gold); background: #2a2517; }
+.mc-main { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; }
+.mc-txt { display: flex; flex-direction: column; min-width: 0; }
+.mc-txt b { font-size: 0.88rem; font-weight: 700; }
+.mc-txt small { font-size: 0.66rem; color: var(--mute); font-weight: 400; }
+.mc-pips { display: flex; align-items: center; gap: 3px; margin-top: 5px; min-height: 12px; }
+.mc-pips i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.mc-pips b { font-size: 0.62rem; color: var(--dim); margin: 0 3px; }
+.mc-count { display: flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 0.66rem; color: var(--mute); }
+.mc-n { padding: 1px 7px; font-size: 0.72rem; border-radius: 3px; background: var(--ink); border: 2px solid var(--line); color: var(--mute); font-weight: 600; }
+.mc-n.wide { padding: 2px 9px; }
+.mc-n:hover { border-color: var(--line2); color: var(--text); }
+.mc-n.on { background: var(--gold); border-color: var(--gold-hi); color: var(--gold-ink); font-weight: 700; }
+
+.teams { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: stretch; margin-bottom: 6px; font-size: 0.78rem; }
+.team { display: flex; flex-direction: column; gap: 6px; padding: 7px 10px 9px; border: 2px solid var(--line); border-left: 5px solid var(--tc, var(--line2)); border-radius: var(--r); background: var(--panel2); }
+.team-head { text-align: left; font-weight: 800; font-size: 0.74rem; color: var(--tc, var(--mute)); letter-spacing: 0.04em; }
+.team-slots { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.team.ffa .team-slots { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
+.vs-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.vs-wrap .vs { font-size: 1.2rem; }
+button.swap-btn, button.rnd-btn { padding: 2px 7px; }
+
+@media (max-width: 520px) {
+  .mode-card { width: calc(33.3% - 6px); min-width: 98px; }
+  .mc-txt small { display: none; }
+  .mc-count span { display: none; }
+  .mc-n { padding: 1px 5px; }
+  .mc-count { flex-wrap: wrap; }
+  .teams { flex-direction: column; align-items: center; }
+  .vs-wrap { flex-direction: row; }
+}
+
+/* ---------- หน้าเตรียมสู้แบบ 3 ช่อง (เห็นครบในหน้าเดียว) ---------- */
+.setup-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 8px; }
+.setup-title { font-weight: 800; font-size: 1.05rem; color: var(--text); letter-spacing: 0.02em; }
+.setup-grid { display: grid; grid-template-columns: 270px minmax(0, 1fr) 310px; gap: 12px; align-items: stretch; text-align: left; height: calc(100vh - 84px); height: calc(100dvh - 84px); min-height: 420px; }
+/* ใช้เฉพาะแผงของหน้าเตรียมสู้ (class .panel เดียวกับแผง HUD ในเกม จึงต้องจำกัดขอบเขต ไม่งั้นแผง HUD จะมีแถบเลื่อน) */
+.setup-grid .panel { background: var(--bg2); border: 2px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-y: auto; min-height: 0; min-width: 0; }
+.panel-t { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 0.82rem; color: var(--text); letter-spacing: 0.04em; margin: 2px 0 10px; }
+.panel-t::before { content: ""; width: 4px; height: 1em; background: var(--gold); border-radius: 1px; }
+.panel-t:not(:first-child) { margin-top: 18px; }
+.p-left .teams { flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin-bottom: 0; }
+.p-left .team-slots { align-items: stretch; }
+.p-left .team.ffa .team-slots { flex-direction: column; }
+/* แถวผู้เล่น: ป้าย | ปุ่มตัวละคร | สุ่ม  — ปุ่มสกิน (ถ้ามี) ขึ้นบรรทัดล่างใต้ปุ่มตัวละคร ไม่ล้นขอบแผง */
+.p-left .pslot { display: grid; grid-template-columns: 4.2em minmax(0, 1fr) auto; grid-template-rows: auto; align-items: center; gap: 5px 8px; width: 100%; box-sizing: border-box; }
+.p-left .pslot [hidden] { display: none !important; }
+.p-left .plabel { grid-column: 1; grid-row: 1; }
+.p-left button.pick { grid-column: 2; grid-row: 1; width: auto; min-width: 0; }
+.p-left button.rnd-btn { grid-column: 3; grid-row: 1; }
+.p-left button.skin-btn { grid-column: 2 / 4; grid-row: 2; justify-self: start; padding: 3px 10px; font-size: 0.76rem; }
+.p-left .team { min-width: 0; }
+.p-left .team-slots { min-width: 0; }
+.p-left .vs-wrap { flex-direction: row; gap: 10px; }
+.p-center.lab { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px; }
+.card-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ctab { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px 2px 3px; border-radius: 999px; background: var(--panel); border: 2px solid var(--line); color: var(--mute); font-weight: 600; font-size: 0.76rem; }
+.ctab img { width: 22px; height: 22px; object-fit: contain; }
+.ctab:hover { background: var(--panel2); color: var(--text); }
+.ctab.on { border-color: var(--tc, var(--gold)); background: var(--panel3); color: var(--text); }
+.p-right .card { border-width: 2px; padding: 8px 10px; background: var(--panel); }
+.p-right .card canvas.radar { width: 170px; height: 170px; }
+
+/* ปุ่มโหมด (กดแล้วเปิดหน้าต่างเลือกโหมด) */
+.mode-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 11px; text-align: left; background: #2a2517; border: 2px solid var(--gold); border-radius: var(--r); color: inherit; font-weight: 400; flex-wrap: wrap; }
+.mode-btn:hover { background: #332d1b; }
+.mode-btn .mc-pips { margin: 0 0 0 auto; }
+.mode-btn .mc-txt { flex: 1; }
+.mode-btn .mb-chg { width: 100%; font-size: 0.66rem; color: var(--gold); text-align: right; }
+.mode-list { display: flex; flex-direction: column; gap: 8px; padding: 4px; }
+.mode-list .mode-card { width: 100%; padding: 11px 13px; }
+.mode-list .mc-txt b { font-size: 1.02rem; }
+.mode-list .mc-txt small { font-size: 0.75rem; }
+
+/* แท็บสลับช่อง (เฉพาะจอแคบ) */
+.setup-tabs { display: none; gap: 0; margin-bottom: 8px; border: 2px solid var(--line2); border-radius: var(--r); overflow: hidden; background: var(--ink); }
+.setup-tabs button { flex: 1; padding: 8px 4px; font-size: 0.8rem; background: transparent; border: 0; color: var(--mute); font-weight: 600; border-radius: 0; }
+.setup-tabs button + button { border-left: 2px solid var(--line2); }
+.setup-tabs button.on { background: var(--gold); color: var(--gold-ink); font-weight: 700; }
+
+@media (max-width: 1000px) {
+  .setup-tabs { display: flex; }
+  .setup-grid { grid-template-columns: 1fr; height: calc(100vh - 140px); height: calc(100dvh - 140px); }
+  .setup-grid[data-tab="left"] > :not(.p-left),
+  .setup-grid[data-tab="center"] > :not(.p-center),
+  .setup-grid[data-tab="right"] > :not(.p-right) { display: none; }
+  .p-right .card canvas.radar { width: 150px; height: 150px; }
+}
+@media (max-width: 520px) {
+  .setup-title { display: none; }
+  .setup-top { flex-wrap: nowrap; justify-content: space-between; }
+  .setup-actions { gap: 6px; }
+  .setup-actions button { padding: 4px 7px; }
+  button.go-btn { padding: 5px 12px; }
+}
+.pk-tag.pk-form { top: auto; bottom: 6px; background: #5a3fa0; color: #efe6ff; }
+.pk-box.pk-box-sm { width: min(560px, 100%); }
+
+/* ---------- v41: อัดคลิป / สถิติ / สวิตช์ในตั้งค่า ---------- */
+#gbRec.rec-on { background: #8c2030; border-color: #ff7a8c; color: #fff; font-weight: 700; box-shadow: 0 3px 0 #4d1019; animation: recPulse 1.2s ease-in-out infinite; }
+@keyframes recPulse { 50% { background: #62141f; } }
+.st-empty { padding: 18px 6px; text-align: center; color: var(--mute); font-size: 0.88rem; }
+.st-line { font-size: 0.82rem; color: var(--text); line-height: 1.55; }
+.st-row { display: grid; grid-template-columns: 12px 1fr auto; gap: 4px 8px; align-items: center; font-size: 0.82rem; }
+.st-dot { width: 10px; height: 10px; border-radius: 50%; }
+.st-name { font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-res { color: var(--mute); font-variant-numeric: tabular-nums; }
+.st-bar { grid-column: 1 / -1; height: 5px; background: var(--ink); border-radius: 2px; overflow: hidden; }
+.st-bar > div { height: 100%; }
+
+@media (max-width: 520px) {
+  .controls { gap: 5px; }
+  .controls button { padding: 4px 8px; font-size: 0.72rem; }
+}
+
+/* ---------- หน้าต่างเลือกโหมด (แบบการ์ดใหญ่ 2 คอลัมน์) ---------- */
+.pk-box.pk-box-mode { width: min(720px, 100%); }
+.mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px; align-content: start; }
+.mode-card.mc-big { position: relative; width: auto; padding: 14px 14px 12px; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; gap: 8px; text-align: left; outline: none;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--mc) 16%, var(--panel2)) 0%, var(--panel2) 62%); }
+.mode-card.mc-big::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--mc); opacity: 0.55; }
+.mode-card.mc-big:hover, .mode-card.mc-big:focus-visible { border-color: var(--mc); transform: translateY(-2px); }
+.mode-card.mc-big.on { border-color: var(--mc); box-shadow: 0 0 0 1px var(--mc), 0 6px 20px color-mix(in srgb, var(--mc) 30%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--mc) 28%, var(--panel2)) 0%, var(--panel2) 70%); }
+.mode-card.mc-big.on::before { opacity: 1; }
+.mode-card.span2 { grid-column: 1 / -1; }
+.mc-top { display: flex; align-items: center; gap: 12px; }
+.mc-ico { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.7rem; line-height: 1;
+  background: color-mix(in srgb, var(--mc, var(--gold)) 22%, var(--ink)); border: 2px solid color-mix(in srgb, var(--mc, var(--gold)) 55%, transparent); }
+.mc-big .mc-txt b { font-size: 1.08rem; }
+.mc-big .mc-txt small { font-size: 0.76rem; margin-top: 2px; line-height: 1.35; }
+.mc-big .mc-pips { margin-top: 2px; }
+.mc-big .mc-pips i { width: 14px; height: 14px; box-shadow: 0 0 0 2px rgba(0,0,0,0.35); }
+.mc-tag { align-self: flex-start; font-size: 0.66rem; font-weight: 700; color: var(--mc); padding: 2px 9px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--mc) 60%, transparent); background: rgba(0,0,0,0.25); }
+.mc-check { position: absolute; top: 9px; right: 10px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 900; background: var(--mc); color: #111; transform: scale(0); transition: transform 0.15s; }
+.mode-card.on .mc-check { transform: scale(1); }
+.mo-opts { margin-top: 4px; padding-top: 10px; border-top: 1.5px dashed color-mix(in srgb, var(--mc) 45%, transparent); display: flex; flex-direction: column; gap: 9px; cursor: default; }
+.mo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mo-label { font-size: 0.72rem; font-weight: 700; color: var(--mute); min-width: 78px; }
+.mo-seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.mo-opts .mc-n.wide { padding: 4px 12px; font-size: 0.78rem; border-radius: 6px; }
+.mo-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.mo-cat { display: flex; align-items: center; gap: 7px; padding: 6px 9px; text-align: left; font-size: 0.76rem; font-weight: 600; color: var(--mute); background: var(--ink); border: 2px solid var(--line); border-radius: 7px; box-shadow: none; }
+.mo-cat:hover { border-color: var(--line2); color: var(--text); background: var(--panel); }
+.mo-cat.on { border-color: var(--mc, #7fae5a); color: var(--text); background: color-mix(in srgb, var(--mc, #7fae5a) 22%, var(--ink)); }
+.mo-cat-i { font-size: 1.15rem; line-height: 1; }
+.mo-cat-desc { font-size: 0.68rem; line-height: 1.5; color: var(--mute); background: rgba(0,0,0,0.25); border-radius: 6px; padding: 7px 9px; max-height: 64px; overflow-y: auto; }
+.mode-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 2px solid var(--line); }
+.mode-sum { flex: 1; text-align: left; font-size: 0.8rem; color: var(--mute); }
+.mode-sum b { color: var(--gold-hi); }
+@media (max-width: 560px) {
+  .mode-grid { grid-template-columns: 1fr; gap: 9px; }
+  .mc-big .mc-txt small { display: block; }
+  .mc-ico { width: 40px; height: 40px; font-size: 1.45rem; }
+  .mo-label { min-width: 100%; }
+}
+
+/* ปุ่มโหมดในหน้าเตรียมสู้ */
+.mode-btn .mc-ico { width: 38px; height: 38px; font-size: 1.35rem; border-radius: 10px; }
+.mode-btn { gap: 10px; border-radius: 8px; background: linear-gradient(160deg, #3a3017 0%, #2a2517 70%); }
+.mode-btn .mc-txt b { font-size: 0.95rem; }
