@@ -489,6 +489,10 @@ class Battle {
     return this.wave ? this.wave.queue.reduce((n, d) => n + (d.pack || 1), 0) : 0;
   }
 
+  _raidAlive() { // จำนวนศัตรูที่เหลือสำหรับแสดงผล: ศัตรูหลัก + พวกเสริมของกัปตัน (ไม่รวม Vex/ภาพลวงที่ Illager เสกเอง)
+    return this.fighters.filter((f) => f.team === 1 && f.hp > 0 && (!f.minion || f.reinforce)).length;
+  }
+
   _enemiesAlive() {
     return this.fighters.filter((f) => f.team === 1 && f.hp > 0 && !f.minion).length; // สมุนที่ถูกเรียกมาไม่นับรวมโควตาศัตรูบนสนาม
   }
@@ -2808,10 +2812,6 @@ class Battle {
           this.events.push({ type: "conjure", x: f.x, y: f.y, decoy: !!f.def.decoy, color: f.def.color, vanish: true });
         }
       }
-      if (f.hp > 0 && f.reinforce && this.wave && !this.wave.queue.length && this._enemiesAlive() === 0) { // ศัตรูหลักหมดแล้ว: พวกเสริมที่เหลือถอยออกไป
-        f.hp = 0;
-        this.events.push({ type: "conjure", x: f.x, y: f.y, color: f.def.color, vanish: true });
-      }
       if (f.hp <= 0 && f.def.dismountDef && !f.dismounted) {
         f.dismounted = true;
         const d = f.def.dismountDef;
@@ -2827,7 +2827,8 @@ class Battle {
         for (const d of f.def.rallyDefs) this._spawnEnemy(Object.assign({}, d));
         for (let i = from; i < this.fighters.length; i++) { // พวกที่เรียกมา = ตัวละครเสริม: ไม่นับในโควตา/จำนวนศัตรู/คะแนนกำจัด และไม่ต้องฆ่าให้หมดเพื่อผ่านคลื่น
           const g = this.fighters[i];
-          g.minion = true; g.reinforce = true; g.owner = null; g.life = 40;
+          g.minion = true; g.reinforce = true; g.owner = null; g.life = Infinity; // minion = ไม่นับในลิมิตศัตรูตอนเกิดคลื่น (maxAlive) แต่ยังนับในหลอด Raid/จำนวนเหลือ และต้องฆ่าให้หมดเพื่อผ่านคลื่น
+          if (this.wave) this.wave.raidAdd = (this.wave.raidAdd || 0) + g.hp; // เลือดของพวกเสริมต่อเข้าหลอด Raid
         }
         this.events.push({ type: "rally", x: f.x, y: f.y, n: f.def.rallyDefs.length });
       }

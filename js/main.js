@@ -3852,9 +3852,10 @@ function drawRaidBar(b) {
   const fight = w.state === "fight";
   let cur = 0;
   if (fight) {
-    for (const f of b.fighters) if (f.team === 1 && f.hp > 0 && !f.minion) cur += f.hp;
+    for (const f of b.fighters) if (f.team === 1 && f.hp > 0 && (!f.minion || f.reinforce)) cur += f.hp; // รวมพวกเสริมที่กัปตันเรียกมา
     for (const d of w.queue) cur += (d.hp || 0) * (d.pack || 1);
     if (w.raidN !== w.n) { w.raidN = w.n; w.raidMax = cur; w.raidShow = 1; w.raidHit = 0; }
+    if (w.raidAdd) { w.raidMax += w.raidAdd; w.raidAdd = 0; } // พวกเสริมมาถึง: ต่อเลือดเข้าหลอด (หลอดเด้งขึ้น)
     if (cur > w.raidMax) w.raidMax = cur; // กัปตันลงจาก Ravager = เลือดเพิ่ม ขยายหลอดตาม
   }
   const target = fight ? Math.max(0, Math.min(1, cur / Math.max(1, w.raidMax))) : 0;
@@ -3862,7 +3863,7 @@ function drawRaidBar(b) {
   if (target < w.raidShow - 0.001) w.raidHit = 0.35; // โดนลด: ส่วนที่หายวาบสีขาว
   w.raidShow += (target - w.raidShow) * 0.12;
   w.raidHit = Math.max(0, (w.raidHit || 0) - 1 / 60);
-  const left = b._enemiesAlive() + b._queueCount();
+  const left = b._raidAlive() + b._queueCount();
   const title = fight ? "Raid · คลื่น " + w.n + total : "Raid · เตรียมรับคลื่น " + (w.n + 1) + total;
   const sub = fight ? "ศัตรูเหลือ " + left + (w.boss ? "  ·  👑 มินิบอส" : "") : "อีก " + Math.max(1, Math.ceil(w.t)) + " วิ";
   const bw = Math.min(380, W - 40), bx = W / 2 - bw / 2, by = 28, bh = 13;
