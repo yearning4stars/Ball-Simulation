@@ -177,7 +177,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // Enchanter: ยืนหลังเพื่อน เสกมนตร์เสริมพลังให้พวกเดียวกัน 3 ตัวที่ใกล้ที่สุด (ดาเมจ +40% วิ่งเร็ว +25% โดนดาเมจลด 30% นาน 8 วินาที) / ไม่มีใครให้เสริมและถูกประชิดก็ใช้สมุดเวทฟาดระยะใกล้
     enchanter: {
-      name: "Enchanter", color: "#5b6fd6", hp: 14, speed: 72, book: true,
+      name: "Enchanter", color: "#5b6fd6", hp: 10, speed: 72, book: true,
       squadRole: "support", // สื่อสารกับกอง: ตอบสัญญาณบุกด้วยการเสริมมนตร์ / โดนประชิดแล้วร้องเรียกให้พวกมาช่วย (battle.js _squad)
       kite: { keep: 340, flee: 9, strafe: 1.0, behind: true, maxDist: 430 }, // หลบอยู่หลังกองทัพเสมอ
       skills: [
@@ -188,7 +188,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // กัปตันถือธง (คนขี่ที่ลงมาจาก Ravager): ใช้รูปเดียวกับ Pillager + ธงที่หลัง ตายแล้วเรียก Pillager 2 + Vindicator 1 วิ่งเข้ามาจากขอบสนาม
     captain: {
-      name: "Pillager Captain", color: "#8a2f2f", imageRole: "spitter", hp: 28, speed: 84, squadRole: "caller", banner: true,
+      name: "Pillager Captain", color: "#8a2f2f", imageRole: "spitter", hp: 12, speed: 84, squadRole: "caller", banner: true,
       rally: ["spitter", "spitter", "walker"],
       skills: [{ type: "projectile", name: "ยิงหน้าไม้ (กัปตัน)", shape: "arrow", cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 9, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 }],
     },
