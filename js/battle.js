@@ -3779,6 +3779,7 @@ class Battle {
           // เกราะ Wither กันได้เฉพาะ "กระสุน" (ดาบ พุ่งชน คลื่น ฯลฯ ไม่ลดดาเมจ)
           const armored = !p.rip && target.armor && target.def.armorProjMult !== undefined;
           this._damage(target, armored ? p.damage * target.def.armorProjMult : p.damage, p.x, p.y);
+          this.events.push({ type: "projHit", x: p.x, y: p.y, dx: p.dx, dy: p.dy, shape: p.shape, blind: !!p.mindDamage, owner: p.owner }); // เอฟเฟกต์ตอนกระสุนโดนเป้า (ธนู Pillager / Illusioner)
           if (p.timeless) this._breakTime(target, p.owner); // ตรีศูลแหวกมิติ: ทำลายเวลาที่ถูกเร่ง/ชะลอ/ตัด
           if (armored) this.events.push({ type: "armorBlock", x: p.x, y: p.y });
           if (p.bleed) this._applyExtras(target, p);

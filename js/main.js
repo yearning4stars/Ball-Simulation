@@ -979,7 +979,7 @@ function startBattle() {
   particles = [];
   shards = [];
   floaters = [];
-  slashFxList = [];
+  slashFxList = []; illFx = [];
   ghosts = []; bolts = []; shockRings = [];
   metaFx = []; ballTrail = []; metaDim = 0;
   sonicBlasts = [];
@@ -1444,7 +1444,7 @@ function labBattle_new(def) {
   d.x = W * 0.73; d.y = H * 0.55;
   d.vx = d.vy = 0;
   labHome = { x: d.x, y: d.y };
-  clearRmFx(); particles = []; shards = []; deathAnims = []; floaters = []; witherRings = []; slashFxList = []; ghosts = []; metaFx = []; ballTrail = []; metaDim = 0; sonicBlasts = []; shake = 0;
+  clearRmFx(); particles = []; shards = []; deathAnims = []; floaters = []; witherRings = []; slashFxList = []; illFx = []; ghosts = []; metaFx = []; ballTrail = []; metaDim = 0; sonicBlasts = []; shake = 0;
 }
 // ทุกเฟรมในห้องทดลอง: เลือดเต็มเสมอ, หุ่นอยู่กับที่, ให้ใช้เฉพาะสกิลที่เลือก
 function labTick(dt) {
@@ -1996,7 +1996,18 @@ function handleEvents(events) {
     } else if (e.type === "warn") {
       for (let i = 1; i <= 7; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 8, e.y + ((e.ty - e.y) * i) / 8, "#ff8a8a", 1, 50);
       metaRing(e.tx, e.ty, 80, "255,138,138", 0.3, 3, 0);
+    } else if (e.type === "projHit") {
+      if (e.shape === "arrow") { // ธนูปักโดนตัว: ประกายสาดกลับทางที่มา + เศษไม้ + วงกระแทกเล็ก
+        const ia = Math.atan2(e.dy, e.dx), ic = e.blind ? "150,170,255" : "255,190,110";
+        illSparks(e.x, e.y, "rgb(" + ic + ")", 14, 420, { ang: ia + Math.PI, spread: 0.7, life: 0.35, size: 3 });
+        illSparks(e.x, e.y, "#ffffff", 5, 300, { ang: ia + Math.PI, spread: 0.5, life: 0.22, size: 2 });
+        illSparks(e.x, e.y, "#8a6a3a", 6, 220, { ang: ia + Math.PI, spread: 1.2, g: 300, life: 0.5, size: 2.4, streak: false });
+        illRing(e.x, e.y, 38, "rgb(" + ic + ")", 0.25, 3);
+      }
     } else if (e.type === "guardBreak") {
+      illRing(e.x, e.y, 150, "200,235,255", 0.5, 6, { flat: 0.75 }); // การ์ดแตกโดน Ravager: คลื่นกระแทก + รอยแตกบนพื้น + ฝุ่น
+      illCrack(e.x, e.y + 10, 110, 1.3, "200,235,255");
+      illDust(e.x, e.y + 8, 7, 140);
       // การ์ดแตก: เศษสีฟ้าอ่อนกระจาย + วงแหวน + ข้อความ
       spawnParticles(e.x, e.y, "#bfe6ff", 16, 320);
       spawnParticles(e.x, e.y, "#ffffff", 8, 200);
@@ -2155,11 +2166,32 @@ function handleEvents(events) {
     } else if (e.type === "darkness") {
       floaters.push({ x: e.x, y: e.y - 70, text: "ความมืดปกคลุม!", life: 1.4, color: "#8fa0ff", size: 28 });
       spawnParticles(e.x, e.y, "#2a2f66", 18, 200);
+      illRune(e.x, e.y, 120, "130,150,255", 1.3, { spin: -1.2, pts: 7 }); // วงเวทมืด + คลื่นความมืดแผ่ออกทั้งสนาม
+      illRing(e.x, e.y, 620, "110,130,255", 0.9, 6, { flat: 0.75 });
+      illRing(e.x, e.y, 380, "180,190,255", 0.7, 3, { flat: 0.75, delay: 0.1 });
+      illSparks(e.x, e.y, "#9fb0ff", 22, 360, { life: 0.7, g: -40 });
+      shake = Math.max(shake, 6);
     } else if (e.type === "shadowWarp") {
       spawnParticles(e.x, e.y, e.ender ? "#7a2cc8" : "#3a4290", 12, 220);
       spawnParticles(e.tx, e.ty, e.ender ? "#d79bff" : "#9fe8ff", 12, 220);
+      // วาร์ป: สายฟ้าเชื่อมจุดเก่า -> ใหม่ + วงพอร์ทัลทั้งสองฝั่ง (จุดเก่าหดเข้า จุดใหม่ขยายออก) + ประกายพุ่งตามเส้นทาง
+      const wc = e.ender ? "190,100,255" : "120,170,255";
+      illBolt(e.x, e.y, e.tx, e.ty, wc, 0.32, 42);
+      illBolt(e.x, e.y, e.tx, e.ty, "230,240,255", 0.2, 22);
+      illRing(e.x, e.y, 70, wc, 0.35, 5, { flat: 0.8 });
+      illRing(e.tx, e.ty, 110, wc, 0.5, 5, { flat: 0.8 });
+      illRune(e.tx, e.ty, 62, wc, 0.6, { pts: 6 });
+      illSparks(e.tx, e.ty, "rgb(" + wc + ")", 18, 340, { life: 0.5 });
+      illSparks(e.x, e.y, "rgb(" + wc + ")", 10, 200, { life: 0.4, g: -60 });
+      shake = Math.max(shake, 4);
     } else if (e.type === "potionSplash") {
       const c = e.potion === "slow" ? "#4a4d57" : "#8be05a";
+      const pc = e.potion === "slow" ? "150,160,200" : "130,235,80";
+      illRing(e.x, e.y, (e.r || 80) * 1.05, "rgb(" + pc + ")", 0.5, 5, { flat: 0.7 }); // แอ่งยาค้างบนพื้นเป็นฟองๆ + หยดยากระเด็นตกลงพื้น + คลื่นสาด
+      illPuddle(e.x, e.y, (e.r || 80) * 0.95, pc, 1.7);
+      illSparks(e.x, e.y, "rgb(" + pc + ")", 20, 300, { g: 420, life: 0.7, size: 3.4, streak: false, drag: 1.2 });
+      illSparks(e.x, e.y, "#ffffff", 8, 220, { g: 300, life: 0.5, size: 2.2, streak: false });
+      shake = Math.max(shake, 3);
       spawnParticles(e.x, e.y, c, 22, 260);
       spawnParticles(e.x, e.y, e.potion === "slow" ? "#9a9ea8" : "#ffffff", 8, 160);
       if (e.potion === "slow") spawnParticles(e.x, e.y, "#1c1d22", 10, 200);
@@ -2169,6 +2201,10 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 48, text: "ติดพิษ!", life: 1.0, color: "#8be05a", size: 22 });
     } else if (e.type === "fang") {
       spawnParticles(e.x, e.y, "#e8e0b8", 4, 120);
+      illDust(e.x, e.y + 4, 4, 70); // เขี้ยวแทงขึ้นมา: ฝุ่นฟุ้ง + เศษดิน + รอยร้าว + คลื่นกระแทกบางๆ
+      illSparks(e.x, e.y, "#f2edc4", 8, 260, { ang: -Math.PI / 2, spread: 1.1, g: 520, life: 0.5, size: 2.6, streak: false, drag: 0.8 });
+      illCrack(e.x, e.y + 4, 46, 1.0);
+      illRing(e.x, e.y + 4, 44, "235,240,150", 0.3, 3, { flat: 0.55 });
     } else if (e.type === "explosion") {
       spawnParticles(e.x, e.y, "#ffb347", 30, 460);
       spawnParticles(e.x, e.y, "#6f6f6f", 22, 300);
@@ -2182,12 +2218,23 @@ function handleEvents(events) {
     } else if (e.type === "fangRing") {
       spawnParticles(e.x, e.y, "#e8e0b8", 16, 260);
       shake = Math.max(shake, 4);
+      illRune(e.x, e.y, 150, "225,235,130", 1.0, { pts: 7, spin: 2 }); // วงเวทใหญ่ใต้ตัว Evoker + คลื่นพลังแผ่ออกตามวงเขี้ยว 2 ชั้น
+      illRing(e.x, e.y, 135, "235,240,150", 0.55, 5, { flat: 0.7 });
+      illRing(e.x, e.y, 70, "255,255,210", 0.4, 3, { flat: 0.7, delay: 0.05 });
     } else if (e.type === "fangCast") {
       spawnParticles(e.x, e.y, "#d9d3a8", 8, 160);
+      illRune(e.x, e.y, 62, "225,235,130", 0.8, { pts: 5 }); // ร่ายเวท: วงรูนใต้เท้า + กระแสแสงพุ่งนำทางไปตามแนวเขี้ยว
+      illSparks(e.x, e.y, "#eaf29a", 14, 520, { ang: e.ang, spread: 0.18, life: 0.5, size: 2.4 });
+      illSparks(e.x, e.y, "#ffffff", 6, 300, { life: 0.3, g: -50 });
     } else if (e.type === "conjure") {
       spawnParticles(e.x, e.y, e.vanish ? "#9aa3c8" : (e.decoy ? "#7f93e0" : (e.color || "#8fb8e0")), e.vanish ? 6 : 10, 150);
+      const cc = e.decoy ? "127,147,224" : "140,205,255";
+      if (e.vanish) illSparks(e.x, e.y, "rgb(" + cc + ")", 10, 180, { life: 0.5, g: -50 });
+      else { illRune(e.x, e.y, 44, cc, 0.7, { pts: 5 }); illRing(e.x, e.y, 60, cc, 0.4, 3, { flat: 0.7 }); illSparks(e.x, e.y, "rgb(" + cc + ")", 12, 220, { ang: -Math.PI / 2, spread: 1.0, g: -80, life: 0.6, streak: false, size: 3 }); }
     } else if (e.type === "conjureCast") {
       spawnParticles(e.x, e.y, e.decoy ? "#7f93e0" : "#b8d4f0", 12, 200);
+      illRune(e.x, e.y, 100, e.decoy ? "127,147,224" : "150,210,255", 1.0, { pts: 6, spin: -1.8 }); // วงเวทเรียกสมุนใต้ตัวผู้ร่าย
+      illRing(e.x, e.y, 110, e.decoy ? "127,147,224" : "150,210,255", 0.5, 4, { flat: 0.7 });
     } else if (e.type === "drink") {
       spawnParticles(e.x, e.y, "#ff8fd0", 10, 120);
       floaters.push({ x: e.x, y: e.y - 44, text: "ดื่มยา", life: 0.9, color: "#ff8fd0", size: 20 });
@@ -2380,7 +2427,18 @@ function handleEvents(events) {
     } else if (e.type === "slashFx") {
       const key = Object.keys(CHARACTERS).find((k) => CHARACTERS[k] === e.owner.def);
       const rm = !!e.owner.def.fxStyle;
-      slashFxList.push({ x: e.x, y: e.y, ang: e.ang, arc: e.arc, reach: e.reach, color: e.color, owner: e.owner, img: key && fxImages[key] ? fxImages[key][e.fx] || null : null, t: 0, rm, fx: e.fx, life: rm ? (e.fx === "split" ? 0.6 : e.fx === "vertical" ? 0.55 : e.fx === "counter" ? 0.3 : 0.38) : 0.28 });
+      const ilNm = (e.owner.def && e.owner.def.name) || "", ill = !!e.owner.isEnemy && /Vindicator|Ravager/.test(ilNm), ilHeavy = /Ravager/.test(ilNm);
+      if (ill) { // ฟันขวาน/ทุบของ Illager: ประกายตามคมขวาน + (Ravager) ทุบพื้นแตก ฝุ่นฟุ้ง คลื่นกระแทก
+        const tx = e.x + Math.cos(e.ang) * e.reach * 0.8, ty = e.y + Math.sin(e.ang) * e.reach * 0.8;
+        illSparks(tx, ty, "#ffd2b8", ilHeavy ? 18 : 10, ilHeavy ? 520 : 400, { ang: e.ang, spread: 0.9, life: 0.35, size: 3 });
+        illSparks(tx, ty, "#ff4a3a", 8, 300, { ang: e.ang, spread: 1.2, life: 0.4, size: 2.4 });
+        if (ilHeavy) {
+          illRing(tx, ty, e.reach * 0.9, "255,120,80", 0.45, 7, { flat: 0.65 });
+          illCrack(tx, ty + 6, e.reach * 0.85, 1.3, "255,130,90");
+          illDust(tx, ty + 6, 9, 170);
+        }
+      }
+      slashFxList.push({ ill, heavy: ilHeavy, x: e.x, y: e.y, ang: e.ang, arc: e.arc, reach: e.reach, color: e.color, owner: e.owner, img: key && fxImages[key] ? fxImages[key][e.fx] || null : null, t: 0, rm, fx: e.fx, life: rm ? (e.fx === "split" ? 0.6 : e.fx === "vertical" ? 0.55 : e.fx === "counter" ? 0.3 : 0.38) : 0.28 });
       if (rm) rmSlashSparks(e);
       shake = Math.max(shake, e.arc >= 360 ? 10 : 6);
       sfx.slash();
@@ -2598,6 +2656,17 @@ function updateEffects(dt) {
       if (f.hp > 0 && fat > 0 && Math.random() < (0.08 + fat * 0.3) * dt * 60 * 0.5) {
         const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
         particles.push({ x: f.x + Math.cos(a) * f.r * 0.8, y: f.y - f.r * 0.6, vx: Math.cos(a) * 50, vy: Math.sin(a) * 60 - 20, life: 0.5, color: "#9fd8ff" });
+      }
+    }
+  }
+  if (battle) { // Ravager พุ่งชน: ฝุ่นตลบตามรอยเท้า + ประกายเส้นความเร็วด้านหลัง + หินเล็กๆ กระเด็น
+    for (const f of battle.fighters) {
+      if (f.hp <= 0 || !f.isEnemy || !f.cast || f.cast.sk.type !== "dash" || !/Ravager/.test((f.def && f.def.name) || "")) continue;
+      if (Math.random() < 0.75) {
+        const ba = Math.atan2(f.vy || 0, f.vx || 0) + Math.PI, fx = f.x + Math.cos(ba) * f.r * 0.5, fy = f.y + f.r * 0.8;
+        illDust(fx, fy, 1, 60);
+        illSparks(f.x + Math.cos(ba) * f.r * 0.8, f.y + Math.sin(ba) * f.r * 0.8, "#ffb089", 1, 420, { ang: ba, spread: 0.25, life: 0.25, size: 3 });
+        if (Math.random() < 0.3) illSparks(fx, fy, "#9a8a6a", 1, 180, { ang: -Math.PI / 2, spread: 1.0, g: 500, life: 0.45, size: 2.6, streak: false });
       }
     }
   }
@@ -4346,23 +4415,231 @@ function drawStuckPlunger(f) {
   ctx.restore();
 }
 
-// ลูกธนู (Pillager): ก้านไม้ ปลายเหล็ก ขนนกท้าย + เส้นความเร็วจางๆ ด้านหลัง
+// ================= เอฟเฟกต์โจมตีของ Illager (Pillager / Vindicator / Ravager / Witch / Evoker / Illusioner) =================
+// ระบบเอฟเฟกต์เบาๆ แยกเป็นของตัวเอง: ประกายเรืองแสง (spark) · คลื่นกระแทก (ring) · ฝุ่น (dust) · รอยแตกพื้น (crack)
+// · วงเวทรูน (rune) · สายฟ้า (bolt) · แอ่งยา (puddle)  ทุกอย่างวาดแบบ additive ("lighter") ให้เรืองในฉากมืด
+let illFx = [];
+function illAdd(o) {
+  if (illFx.length > 700) illFx.shift();
+  o.t = -(o.delay || 0);
+  illFx.push(o);
+  return o;
+}
+// ประกาย: ang+spread = พุ่งเป็นกรวยตามทิศ / ไม่ใส่ ang = พุ่งรอบทิศ  g = แรงโน้มถ่วง  streak=false = จุดกลม
+function illSparks(x, y, col, n, spd, o) {
+  o = o || {};
+  const dir = o.ang !== undefined, spread = dir ? (o.spread === undefined ? 0.6 : o.spread) : Math.PI;
+  for (let i = 0; i < n; i++) {
+    const a = (dir ? o.ang : 0) + (Math.random() * 2 - 1) * spread;
+    const s = spd * (0.35 + Math.random() * 0.85);
+    illAdd({ k: "spark", x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: o.g || 0, drag: o.drag === undefined ? 3 : o.drag, life: (o.life || 0.35) * (0.6 + Math.random() * 0.7), size: (o.size || 3) * (0.6 + Math.random() * 0.8), col, streak: o.streak !== false, delay: o.delay });
+  }
+}
+function illRing(x, y, r, col, life, lw, o) { illAdd(Object.assign({ k: "ring", x, y, r, col, life: life || 0.4, lw: lw || 4 }, o || {})); }
+function illDust(x, y, n, spread, col) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    illAdd({ k: "dust", x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 4, vx: Math.cos(a) * spread * (0.3 + Math.random() * 0.7), vy: Math.sin(a) * spread * 0.5 - 18, r: 6 + Math.random() * 9, col: col || "150,136,108", life: 0.55 + Math.random() * 0.4 });
+  }
+}
+function illCrack(x, y, r, life, col) {
+  const segs = [], n = 6 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    let a = (i / n) * Math.PI * 2 + Math.random() * 0.5, px = 0, py = 0;
+    const len = r * (0.5 + Math.random() * 0.6);
+    for (let s = 0; s < 3; s++) {
+      a += (Math.random() - 0.5) * 0.9;
+      const sl = len / 3;
+      segs.push({ x1: px, y1: py, x2: px + Math.cos(a) * sl, y2: py + Math.sin(a) * sl * 0.7 });
+      px += Math.cos(a) * sl; py += Math.sin(a) * sl * 0.7;
+    }
+  }
+  illAdd({ k: "crack", x, y, segs, life: life || 1.1, col: col || "255,236,150" });
+}
+function illRune(x, y, r, col, life, o) { illAdd(Object.assign({ k: "rune", x, y, r, col, life: life || 0.9, rot: Math.random() * 6.283, spin: 1.6, pts: 5 }, o || {})); }
+function illBolt(x1, y1, x2, y2, col, life, jit) {
+  const L = Math.hypot(x2 - x1, y2 - y1) || 1, n = Math.max(4, Math.round(L / 26)), nx = -(y2 - y1) / L, ny = (x2 - x1) / L, pts = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, j = i === 0 || i === n ? 0 : (Math.random() - 0.5) * (jit || 36);
+    pts.push({ x: x1 + (x2 - x1) * f + nx * j, y: y1 + (y2 - y1) * f + ny * j });
+  }
+  illAdd({ k: "bolt", pts, col, life: life || 0.3 });
+}
+function illPuddle(x, y, r, col, life) {
+  const bubbles = [];
+  for (let i = 0; i < 9; i++) bubbles.push({ a: Math.random() * 6.283, d: Math.random() * r * 0.8, ph: Math.random(), sz: 2 + Math.random() * 4 });
+  illAdd({ k: "puddle", x, y, r, col, life: life || 1.6, bubbles });
+}
+
+function drawIllagerFx(dt) {
+  if (!illFx.length) return;
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const e of illFx) {
+    e.t += dt;
+    if (e.t < 0) continue;
+    const k = Math.min(1, e.t / e.life), inv = 1 - k;
+    ctx.shadowBlur = 0;
+    if (e.k === "spark") {
+      const dd = Math.exp(-e.drag * dt);
+      e.vx *= dd; e.vy = e.vy * dd + e.g * dt;
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = Math.min(1, inv * 1.5);
+      if (e.streak) {
+        ctx.strokeStyle = e.col; ctx.lineWidth = e.size * inv + 0.6;
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x - e.vx * 0.05, e.y - e.vy * 0.05); ctx.stroke();
+      } else {
+        ctx.fillStyle = e.col;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.size * (0.4 + 0.6 * inv), 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (e.k === "ring") {
+      const ease = 1 - Math.pow(1 - k, 3), rr = Math.max(1, e.r * ease), fl = e.flat || 1;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = inv * 0.16; ctx.fillStyle = e.col;
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, rr, rr * fl, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = inv * 0.95; ctx.strokeStyle = e.col; ctx.lineWidth = e.lw * inv + 0.6;
+      ctx.shadowColor = e.col; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, rr, rr * fl, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (e.k === "dust") {
+      e.vx *= Math.exp(-2.2 * dt); e.vy *= Math.exp(-2.2 * dt);
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 0.42 * inv;
+      ctx.fillStyle = "rgb(" + e.col + ")";
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.6 + 0.9 * k), 0, Math.PI * 2); ctx.fill();
+    } else if (e.k === "crack") {
+      ctx.save(); ctx.translate(e.x, e.y);
+      const grow = Math.min(1, e.t / 0.12), fade = Math.min(1, inv * 2.2);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 0.65 * fade; ctx.strokeStyle = "#17120c"; ctx.lineWidth = 3.4;
+      ctx.beginPath(); for (const s of e.segs) { ctx.moveTo(s.x1 * grow, s.y1 * grow); ctx.lineTo(s.x2 * grow, s.y2 * grow); } ctx.stroke();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.8 * Math.max(0, 1 - k * 1.6); ctx.strokeStyle = "rgb(" + e.col + ")"; ctx.lineWidth = 1.3;
+      ctx.beginPath(); for (const s of e.segs) { ctx.moveTo(s.x1 * grow, s.y1 * grow); ctx.lineTo(s.x2 * grow, s.y2 * grow); } ctx.stroke();
+      ctx.restore();
+    } else if (e.k === "rune") {
+      const appear = Math.min(1, e.t / 0.18), a = Math.pow(Math.sin(Math.PI * Math.min(1, k)), 0.5);
+      ctx.save(); ctx.translate(e.x, e.y); ctx.scale(1, 0.62); ctx.rotate(e.rot + e.t * e.spin);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = a * 0.9; ctx.strokeStyle = "rgb(" + e.col + ")"; ctx.lineWidth = 2.2;
+      ctx.shadowColor = "rgb(" + e.col + ")"; ctx.shadowBlur = 14;
+      const R = e.r * (0.55 + 0.45 * appear);
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.8, 0, Math.PI * 2); ctx.stroke();
+      const n = e.pts; // ดาว n แฉก (เว้นจุดข้าม 2) + ขีดเล็กบนขอบวง
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) { const an = ((i * 2) % n) / n * Math.PI * 2 - Math.PI / 2; const px = Math.cos(an) * R * 0.8, py = Math.sin(an) * R * 0.8; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.stroke();
+      for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(an) * R, Math.sin(an) * R); ctx.lineTo(Math.cos(an) * R * 1.09, Math.sin(an) * R * 1.09); ctx.stroke(); }
+      ctx.globalAlpha = a * 0.12; ctx.fillStyle = "rgb(" + e.col + ")";
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (e.k === "bolt") {
+      ctx.globalCompositeOperation = "lighter";
+      const fl = 0.6 + 0.4 * Math.random();
+      ctx.globalAlpha = inv * fl;
+      ctx.shadowColor = "rgb(" + e.col + ")"; ctx.shadowBlur = 18;
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass === 0 ? "rgb(" + e.col + ")" : "#ffffff";
+        ctx.lineWidth = pass === 0 ? 7 * inv + 1 : 2.4 * inv + 0.6;
+        ctx.beginPath(); e.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+      }
+    } else if (e.k === "puddle") {
+      ctx.globalCompositeOperation = "source-over";
+      const fade = Math.min(1, inv * 2.5), grow = Math.min(1, e.t / 0.2);
+      const g = ctx.createRadialGradient(e.x, e.y, 2, e.x, e.y, e.r);
+      g.addColorStop(0, "rgba(" + e.col + ",0.55)"); g.addColorStop(0.7, "rgba(" + e.col + ",0.28)"); g.addColorStop(1, "rgba(" + e.col + ",0)");
+      ctx.globalAlpha = fade; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * grow, e.r * grow * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = "rgba(" + e.col + ",0.9)"; ctx.lineWidth = 1.6;
+      for (const b of e.bubbles) { // ฟองผุดขึ้นมาแตก
+        const bk = (e.t * 0.9 + b.ph) % 1;
+        ctx.globalAlpha = fade * (1 - bk) * 0.9;
+        ctx.beginPath(); ctx.arc(e.x + Math.cos(b.a) * b.d, e.y + Math.sin(b.a) * b.d * 0.7 - bk * 26, b.sz * (0.5 + bk * 0.7), 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+  illFx = illFx.filter((e) => e.t < e.life);
+}
+
+// รอยฟันขวานของ Vindicator / Ravager: เสี้ยวพระจันทร์เรียวแหลม ไล่สีขาวเหล็ก -> แดงเลือด เรืองแสง + ประกายที่ปลายคม (Ravager ตัวใหญ่ซ้อน 2 ชั้น)
+function drawIllagerSlash(s, k) {
+  const full = s.arc >= 360, half = (s.arc * Math.PI) / 360;
+  const a0 = full ? s.ang - Math.PI : s.ang - half, a1 = full ? s.ang + Math.PI : s.ang + half;
+  const head = Math.min(1, k * 2.4), tail = Math.max(0, Math.min(1, (k - 0.1) * 1.9));
+  const aH = a0 + (a1 - a0) * head, aT = a0 + (a1 - a0) * tail * 0.93;
+  const th = s.heavy ? 50 : 32;
+  ctx.globalCompositeOperation = "lighter";
+  const layers = s.heavy ? [[0.8, 1, 1], [0.97, 0.55, 0.6]] : [[0.82, 1, 1]];
+  for (const [rk, wk, ak] of layers) {
+    const R = s.reach * rk;
+    for (let pass = 0; pass < 2; pass++) {
+      const w2 = pass === 0 ? wk : wk * 0.42, N = 26;
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) { // ขอบนอกไล่ไปข้างหน้า
+        const f = i / N, a = aT + (aH - aT) * f, w = th * w2 * Math.sin(Math.PI * Math.pow(f, 0.75));
+        const rr = R + w * 0.4;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      for (let i = N; i >= 0; i--) { // ขอบในไล่กลับ
+        const f = i / N, a = aT + (aH - aT) * f, w = th * w2 * Math.sin(Math.PI * Math.pow(f, 0.75));
+        const rr = R - w * 0.6;
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      if (pass === 0) {
+        const g = ctx.createRadialGradient(0, 0, R - th * 0.6, 0, 0, R + th * 0.4);
+        g.addColorStop(0, "rgba(170,10,25,0)"); g.addColorStop(0.5, "rgba(255,60,45," + (0.8 * ak) + ")"); g.addColorStop(1, "rgba(255,225,205," + (0.95 * ak) + ")");
+        ctx.fillStyle = g; ctx.shadowColor = "#ff3b30"; ctx.shadowBlur = 22;
+      } else { ctx.fillStyle = "rgba(255,255,255," + (0.95 * ak) + ")"; ctx.shadowBlur = 0; }
+      ctx.fill();
+    }
+  }
+  ctx.shadowBlur = 0;
+  if (head < 1 || k < 0.55) { // ประกายวาบที่ปลายคม + เส้นความเร็วเล็กๆ ตามหลัง
+    const R = s.reach * 0.82, tx = Math.cos(aH) * R, ty = Math.sin(aH) * R;
+    const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, th * 0.9);
+    g.addColorStop(0, "rgba(255,255,255,0.95)"); g.addColorStop(0.4, "rgba(255,120,90,0.45)"); g.addColorStop(1, "rgba(255,60,40,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, th * 0.9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,230,215,0.7)"; ctx.lineWidth = 2;
+    for (let i = 1; i <= 4; i++) {
+      const a = aH - (aH - aT) * (i * 0.07), r0 = R + 10 + i * 5, r1 = r0 + 16 + i * 6;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.stroke();
+    }
+  }
+}
+
+// ลูกธนู: หางเรืองแสงไล่สี + ปลายเหล็กวาววับ + ประกายหลุดตามทาง (ธนูมืดบอดของ Illusioner เป็นสีน้ำเงินม่วง)
 function drawArrow(p) {
-  const a = Math.atan2(p.dy, p.dx);
+  const a = Math.atan2(p.dy, p.dx), blind = !!p.mindDamage;
+  const core = blind ? "150,170,255" : "255,170,80";
+  if (Math.random() < 0.55) {
+    const bx = p.x - Math.cos(a) * 34, by = p.y - Math.sin(a) * 34;
+    illSparks(bx, by, "rgb(" + core + ")", 1, 60, { ang: a + Math.PI, spread: 0.7, life: 0.28, size: 2.2, streak: false });
+  }
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(a);
-  ctx.strokeStyle = "rgba(235,228,205,0.30)";
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-86, 0); ctx.lineTo(-34, 0); ctx.stroke();
-  ctx.strokeStyle = "#8a6a3a"; // ก้านไม้
-  ctx.lineWidth = 3;
+  ctx.globalCompositeOperation = "lighter";
+  const tr = ctx.createLinearGradient(-130, 0, 0, 0);
+  tr.addColorStop(0, "rgba(" + core + ",0)"); tr.addColorStop(0.7, "rgba(" + core + ",0.28)"); tr.addColorStop(1, "rgba(255,245,225,0.75)");
+  ctx.fillStyle = tr; // หางเป็นลิ่มเรียว
+  ctx.beginPath(); ctx.moveTo(-130, 0); ctx.lineTo(-6, -4.5); ctx.lineTo(-6, 4.5); ctx.closePath(); ctx.fill();
+  const gl = ctx.createRadialGradient(18, 0, 0, 18, 0, 20); // แสงวาบที่ปลายเหล็ก
+  gl.addColorStop(0, "rgba(255,255,255,0.8)"); gl.addColorStop(0.4, "rgba(" + core + ",0.35)"); gl.addColorStop(1, "rgba(" + core + ",0)");
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(18, 0, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = 3; // ก้านไม้
   ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(12, 0); ctx.stroke();
-  ctx.fillStyle = "#e8e4d6"; // ขนนก 2 ใบท้ายก้าน
-  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-38, -6); ctx.lineTo(-24, -6); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-38, 6); ctx.lineTo(-24, 6); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "#aab0b6"; // ปลายเหล็ก
-  ctx.beginPath(); ctx.moveTo(10, -4.5); ctx.lineTo(22, 0); ctx.lineTo(10, 4.5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = blind ? "#b9c4ff" : "#e8e4d6"; // ขนนก 2 ใบท้ายก้าน
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-39, -6.5); ctx.lineTo(-23, -6.5); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-39, 6.5); ctx.lineTo(-23, 6.5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#cfd6dc"; // ปลายเหล็ก
+  ctx.beginPath(); ctx.moveTo(9, -5); ctx.lineTo(24, 0); ctx.lineTo(9, 5); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 1; ctx.stroke();
   ctx.restore();
 }
 
@@ -4461,6 +4738,7 @@ function drawPotion(p) {
   }
   p = Object.assign({}, p, { x: p.x, y: p.y - lift });
   const col = p.potion === "slow" ? "#4d505b" : "#8be05a";
+  if (Math.random() < 0.6) illSparks(p.x, p.y + 4, p.potion === "slow" ? "#aab4d8" : "#b6ff7a", 1, 40, { g: 90, life: 0.45, size: 2.6, streak: false }); // ประกายหยดยาร่วงตามทาง
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.t * 9);
@@ -4477,53 +4755,92 @@ function drawPotion(p) {
   ctx.restore();
 }
 
-// เขี้ยวของ Evoker: ช่วงเตือนเป็นวงรอยแตกบนพื้น แล้วเขี้ยวแหลมพุ่งขึ้นมา
+// เขี้ยวของ Evoker: ช่วงเตือน = วงรูนเรืองเหลืองเขียวกะพริบเร็วขึ้น + รอยร้าวบนพื้น แล้วเขี้ยว 2 ซี่ (ขากรรไกร) พุ่งขึ้นมางับปิด พร้อมฝุ่น/คลื่นกระแทก (event "fang")
 function drawFangs() {
   for (const g of battle.fangs || []) {
     ctx.save();
     ctx.translate(g.x, g.y);
     if (g.t < 0) {
-      const k = Math.max(0, 1 + g.t / 0.7);
-      ctx.globalAlpha = 0.15 + 0.4 * k;
-      ctx.strokeStyle = "#e8e0b8";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath(); ctx.ellipse(0, 0, g.r * 0.8, g.r * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
-    } else {
-      const up = Math.min(1, g.t / 0.08), fade = Math.min(1, (0.5 - g.t) / 0.2);
-      ctx.globalAlpha = Math.max(0, fade);
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      ctx.beginPath(); ctx.ellipse(0, 4, g.r * 0.7, g.r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-      const h = g.r * 1.7 * up;
-      for (const dx of [-g.r * 0.42, 0, g.r * 0.42]) { // เขี้ยว 3 ซี่
-        const hh = dx === 0 ? h : h * 0.7;
-        ctx.fillStyle = "#f1ecd2";
-        ctx.beginPath(); ctx.moveTo(dx - 7, 2); ctx.lineTo(dx, 2 - hh); ctx.lineTo(dx + 7, 2); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = "#8d8666"; ctx.lineWidth = 1.5; ctx.stroke();
+      const k = Math.max(0, Math.min(1, 1 + g.t / 0.7)); // 0 -> 1 เข้าใกล้จังหวะโผล่
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / (150 - 100 * k));
+      ctx.globalCompositeOperation = "lighter";
+      const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, g.r);
+      gl.addColorStop(0, "rgba(235,240,150," + (0.1 + 0.3 * k) + ")"); gl.addColorStop(1, "rgba(235,240,150,0)");
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.ellipse(0, 0, g.r, g.r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.25 + 0.6 * k * (0.6 + 0.4 * pulse);
+      ctx.strokeStyle = "#ecf08a"; ctx.lineWidth = 2;
+      ctx.shadowColor = "#d9e86a"; ctx.shadowBlur = 10;
+      ctx.setLineDash([5, 5]); ctx.lineDashOffset = -performance.now() / 40;
+      ctx.beginPath(); ctx.ellipse(0, 0, g.r * (0.75 + 0.15 * k), g.r * (0.45 + 0.1 * k), 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < 4; i++) { // รอยร้าวสั้นๆ ผุดตามเวลา
+        const an = i * Math.PI / 2 + 0.6, l = g.r * 0.5 * k;
+        ctx.beginPath(); ctx.moveTo(Math.cos(an) * g.r * 0.3, Math.sin(an) * g.r * 0.2); ctx.lineTo(Math.cos(an) * (g.r * 0.3 + l), Math.sin(an) * (g.r * 0.2 + l * 0.6)); ctx.stroke();
       }
+    } else {
+      const up = Math.min(1, g.t / 0.07), close = Math.max(0, Math.min(1, (g.t - 0.09) / 0.09)), fade = Math.max(0, Math.min(1, (0.5 - g.t) / 0.2));
+      const sink = g.t > 0.3 ? (g.t - 0.3) * 40 : 0; // ท้ายๆ ค่อยจมลงพื้น
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = "rgba(0,0,0,0.32)";
+      ctx.beginPath(); ctx.ellipse(0, 5, g.r * 0.75, g.r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      if (g.t < 0.2) { // แสงวาบตอนงับ
+        ctx.globalCompositeOperation = "lighter";
+        const fl = ctx.createRadialGradient(0, -10, 0, 0, -10, g.r * 1.3);
+        fl.addColorStop(0, "rgba(255,255,200," + (0.5 * (1 - g.t / 0.2)) + ")"); fl.addColorStop(1, "rgba(235,240,150,0)");
+        ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(0, -10, g.r * 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
+      }
+      const H = g.r * 1.8 * up;
+      const tooth = (bx, h, lean, w) => { // ฟันโค้ง: ฐานกว้าง ปลายแหลมเอนเข้าหากัน
+        const tx = bx + lean, ty = 4 - h - sink;
+        const gr = ctx.createLinearGradient(0, 4, 0, ty);
+        gr.addColorStop(0, "#a79f78"); gr.addColorStop(0.55, "#efe9c9"); gr.addColorStop(1, "#ffffff");
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.moveTo(bx - w, 4 - sink);
+        ctx.quadraticCurveTo(bx - w * 0.5 + lean * 0.2, 4 - h * 0.55 - sink, tx, ty);
+        ctx.quadraticCurveTo(bx + w * 0.7 + lean * 0.6, 4 - h * 0.5 - sink, bx + w, 4 - sink);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#7f785a"; ctx.lineWidth = 1.6; ctx.stroke();
+      };
+      const lean = g.r * 0.42 * close; // งับปิด: ปลายฟันเอนเข้าหากลาง
+      tooth(-g.r * 0.46, H, lean, 9);
+      tooth(g.r * 0.46, H, -lean, 9);
+      tooth(-g.r * 0.15, H * 0.62, lean * 0.4, 6);
+      tooth(g.r * 0.15, H * 0.62, -lean * 0.4, 6);
     }
     ctx.restore();
   }
 }
 
-// เส้นเล็งตอน Pillager ง้างหน้าไม้ (ก่อนปล่อยลูกธนู): จางๆ แล้วเข้มขึ้นจนถึงจังหวะยิง ผู้เล่นพอมีเวลาเห็น
+// เส้นเล็งตอน Pillager / Illusioner ง้างธนู: เส้นไล่แสงเข้มขึ้น + กรอบเล็งหมุนหุบเข้าหาเป้าจนถึงจังหวะยิง
 function drawArrowTelegraph() {
+  const now = performance.now() / 1000;
   for (const f of battle.fighters) {
     const c = f.cast;
     if (f.hp <= 0 || !c || !c.sk || c.sk.shape !== "arrow" || c.shots > 0) continue;
     const e = battle._target(f);
     if (!e || e === f || e.team === f.team) continue;
     const k = Math.min(1, c.t / Math.max(0.01, c.sk.fireDelay || 0.5));
-    const a = Math.atan2(e.y - f.y, e.x - f.x);
+    const a = Math.atan2(e.y - f.y, e.x - f.x), blind = !!c.sk.mindDamage;
+    const col = blind ? "130,150,255" : "255,90,70";
+    const x0 = f.x + Math.cos(a) * (f.r + 4), y0 = f.y + Math.sin(a) * (f.r + 4);
+    const d = Math.hypot(e.x - f.x, e.y - f.y), x1 = f.x + Math.cos(a) * Math.max(d, 520), y1 = f.y + Math.sin(a) * Math.max(d, 520);
     ctx.save();
-    ctx.globalAlpha = 0.12 + 0.5 * k;
-    ctx.strokeStyle = "#ff6a5a";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([9, 9]);
-    ctx.beginPath();
-    ctx.moveTo(f.x + Math.cos(a) * (f.r + 4), f.y + Math.sin(a) * (f.r + 4));
-    ctx.lineTo(f.x + Math.cos(a) * 520, f.y + Math.sin(a) * 520);
-    ctx.stroke();
+    ctx.globalCompositeOperation = "lighter";
+    const lg = ctx.createLinearGradient(x0, y0, x1, y1);
+    lg.addColorStop(0, "rgba(" + col + "," + (0.25 + 0.6 * k) + ")"); lg.addColorStop(1, "rgba(" + col + ",0)");
+    ctx.strokeStyle = lg; ctx.lineWidth = 1.5 + 2.2 * k;
+    ctx.setLineDash([10, 8]); ctx.lineDashOffset = -now * 120;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.setLineDash([]);
+    // กรอบเล็งที่เป้า: 4 มุมหมุนช้าๆ แล้วหุบเข้าหากลางตามเวลา
+    ctx.translate(e.x, e.y); ctx.rotate(now * 1.6);
+    const R = e.r + 34 - 22 * k;
+    ctx.globalAlpha = 0.35 + 0.6 * k; ctx.strokeStyle = "rgb(" + col + ")"; ctx.lineWidth = 2.4;
+    ctx.shadowColor = "rgb(" + col + ")"; ctx.shadowBlur = 10;
+    for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.arc(0, 0, R, -0.38, 0.38); ctx.stroke(); ctx.beginPath(); ctx.moveTo(R - 7, 0); ctx.lineTo(R + 7, 0); ctx.stroke(); }
+    if (k > 0.8) { ctx.globalAlpha = (k - 0.8) * 5 * 0.5; ctx.fillStyle = "rgb(" + col + ")"; ctx.beginPath(); ctx.arc(0, 0, e.r * 0.5, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
 }
@@ -5411,7 +5728,9 @@ function drawSlashFx(dt) {
     ctx.save();
     ctx.translate(o.x, o.y); // รอยฟันตามตัวคนฟัน
     ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.35) / 0.65);
-    if (s.rm && !s.img) {
+    if (s.ill) {
+      drawIllagerSlash(s, k);
+    } else if (s.rm && !s.img) {
       drawRmSlash(s, k);
     } else if (s.img) {
       if (full) {
@@ -6388,6 +6707,7 @@ function render() {
     drawFangs();
     drawSplashRings(1 / 60);
     drawDeathAnims(1 / 60);
+    drawIllagerFx(1 / 60);
     for (const p of battle.projectiles) {
       gray(battle.isDazed(p.owner));
       if (p.shape === "note") { drawNote(p); gray(false); continue; }
