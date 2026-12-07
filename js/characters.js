@@ -158,7 +158,7 @@ const CHARACTERS = {
   shielder: {
     name: "Shielder",
     color: "#5b7fa8",
-    hp: 170,
+    hp: 155,
     speed: 160,
     radius: 42,
     seek: 1.5, // เลี้ยวเข้าหาศัตรูเอง (สายประชิด) ไม่งั้นโดนยิงไกลอย่างเดียว
@@ -190,7 +190,7 @@ const CHARACTERS = {
         duration: 0.55,
         speedMult: 3.0,
         homing: 3.2,
-        damage: 20,
+        damage: 10,
         knockback: 520,
       },
     ],
@@ -223,7 +223,7 @@ const CHARACTERS = {
         arm: 0.9, // วินาทีก่อนทุ่นเริ่มทำงาน
         triggerR: 62, // ศัตรูเข้าใกล้ทุ่นเท่านี้ = ระเบิด
         radius: 125, // รัศมีระเบิด
-        damage: 22,
+        damage: 7,
         knockback: 420,
         life: 25, // ทุ่นหายเองหลังกี่วินาที
       },
@@ -237,7 +237,7 @@ const CHARACTERS = {
         frame: "throw",
         duration: 0.45,
         fireDelay: 0.2,
-        damage: 16,
+        damage: 8,
         projectileSpeed: 430,
         projectileRadius: 13,
         splashR: 105,
