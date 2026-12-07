@@ -1763,6 +1763,48 @@ class Battle {
       && ((ks.passTo && ks.passTo.includes(g.def.name)) || (ks.passOnRequest && g !== except && ks.passOnRequest.includes(g.def.name) && g.wantPass > 0))) || null;
   }
 
+  // ---------- เล็งโดยคำนึงถึงกำแพงแมพ ----------
+  // จำลองลูกที่เตะออกไปทางมุม ang: เด้งกำแพงแมพ/ขอบสนามได้ไม่เกิน maxB ครั้ง แล้วดูว่าโดนเป้าหมายไหม -> {hit, bounces, len}
+  _simShot(x, y, ang, target, rad, maxB) {
+    let dx = Math.cos(ang), dy = Math.sin(ang), bounces = 0, len = 0;
+    const W = this.w, H = this.h, hitR = target.r + rad * 0.5;
+    for (let s = 0; s < 360; s++) {
+      x += dx * 8; y += dy * 8; len += 8;
+      if (Math.hypot(x - target.x, y - target.y) <= hitR) return { hit: true, bounces, len };
+      let b = false;
+      if (x < rad) { x = rad; dx = Math.abs(dx); b = true; } else if (x > W - rad) { x = W - rad; dx = -Math.abs(dx); b = true; }
+      if (y < rad) { y = rad; dy = Math.abs(dy); b = true; } else if (y > H - rad) { y = H - rad; dy = -Math.abs(dy); b = true; }
+      if (this.map && this._pointInWall(x, y, rad)) { // ชนกำแพงแมพ: ถอยกลับครึ่งก้าวแล้วสะท้อนตามแกนที่ชน
+        x -= dx * 8; y -= dy * 8;
+        if (this._pointInWall(x + dx * 8, y, rad)) dx = -dx;
+        if (this._pointInWall(x, y + dy * 8, rad)) dy = -dy;
+        if (this._pointInWall(x + dx * 8, y + dy * 8, rad)) { dx = -dx; dy = -dy; }
+        b = true;
+      }
+      if (b && ++bounces > maxB) return { hit: false, bounces, len };
+    }
+    return { hit: false, bounces, len };
+  }
+
+  // มุมเตะที่ไม่ใส่กำแพง: ถ้ามุม ang (ที่เล็งไว้) ถึงเป้าได้อยู่แล้วก็ใช้เลย ไม่งั้นสแกนหามุมที่เด้งกำแพงแล้วถึงเป้า (เด้งน้อยที่สุด/สั้นที่สุด)
+  // ไม่มีเลย = เตะไปทางจุดผ่านทางที่ _navPoint คำนวณ (อ้อมกำแพง) ไม่เตะใส่กำแพงตรงๆ
+  _wallSafeAngle(b, target, ang, maxB) {
+    if (!this.map) return ang;
+    const rad = b.r;
+    if (this.map && this.map.walls && this._simShot(b.x, b.y, ang, target, rad, maxB).hit) return ang;
+    let best = null;
+    for (let k = 0; k < 180; k++) {
+      const a = (k / 180) * Math.PI * 2;
+      const r = this._simShot(b.x, b.y, a, target, rad, maxB);
+      if (!r.hit) continue;
+      const sc = r.bounces * 1000 + r.len;
+      if (!best || sc < best.sc) best = { a, sc };
+    }
+    if (best) return best.a;
+    const np = this._navPoint(b, { x: target.x, y: target.y });
+    return Math.atan2(np.y - b.y, np.x - b.x);
+  }
+
   _kickBall(f, enemy, ks, speedMult, dmgMult, knockMult, meta) {
     const b = this.balls[0];
     if (!b) return;
@@ -1784,7 +1826,7 @@ class Battle {
     if (mate) {
       const psp = ks.passSpeed || 640;
       const pa = this._leadPoint(b, mate, psp);
-      const pang = Math.atan2(pa.y - b.y, pa.x - b.x);
+      const pang = this._wallSafeAngle(b, mate, Math.atan2(pa.y - b.y, pa.x - b.x), 2); // ส่งบอลไม่ใส่กำแพง
       b.vx = Math.cos(pang) * psp;
       b.vy = Math.sin(pang) * psp;
       b.hot = true;
@@ -1824,6 +1866,7 @@ class Battle {
       const ba = this._bankAim(b, enemy, ks.bank, b.r);
       if (ba !== null) ang = ba;
     }
+    ang = this._wallSafeAngle(b, enemy, ang, ks.bank ? 3 : 2); // มีกำแพงขวาง: เตะชิ่งกำแพงให้ถึงศัตรู หรือเตะอ้อม ไม่เตะใส่กำแพงตรงๆ
     b.vx = Math.cos(ang) * speed;
     b.vy = Math.sin(ang) * speed;
     b.hot = true;
