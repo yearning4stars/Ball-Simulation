@@ -2788,16 +2788,28 @@ function updateEffects(dt) {
 
 // ---------- วาด ----------
 // ---------- ป้อม Raid (แผนที่ใหญ่ + กล้องตามผู้เล่น): วาดพื้น/กำแพง/ประตูลงแคนวาสใหญ่ครั้งเดียวแล้วตัดเฉพาะส่วนที่กล้องเห็น ----------
-let cam = { x: 0, y: 0, on: false };
+let cam = { x: 0, y: 0, on: false, mode: "auto" }; // mode: "auto" (ตามกลุ่ม) | "free" (เลื่อนเอง) | เลข = โฟกัสผู้เล่นคนนั้น (idx)
+const camKeys = {};
+let camChips = [];
 let raidArt = null; // { map, cv, torches }
 let roomFlash = []; // ห้องที่เพิ่งมีศัตรูโผล่: แสงแดงวาบ {room, t}
 function camSnap() {
   cam.on = !!(battle && battle.map);
+  cam.mode = "auto";
   if (cam.on) camUpdate(1);
 }
 function camUpdate(k) {
   const m = battle.map;
-  const hs = battle.fighters.filter((f) => f.team === 0 && f.hp > 0);
+  const clampCam = () => { cam.x = Math.max(0, Math.min(m.w - W, cam.x)); cam.y = Math.max(0, Math.min(m.h - H, cam.y)); };
+  const kx = (camKeys.ArrowRight ? 1 : 0) - (camKeys.ArrowLeft ? 1 : 0), ky = (camKeys.ArrowDown ? 1 : 0) - (camKeys.ArrowUp ? 1 : 0);
+  if (kx || ky) { cam.mode = "free"; cam.x += kx * 11; cam.y += ky * 11; clampCam(); return; } // ลูกศร = เลื่อนกล้องเอง
+  if (cam.mode === "free") { clampCam(); return; }
+  let hs = battle.fighters.filter((f) => f.team === 0 && f.hp > 0);
+  if (typeof cam.mode === "number") {
+    const one = hs.filter((f) => f.idx === cam.mode);
+    if (one.length) { const f = one[0]; cam.x += (Math.max(0, Math.min(m.w - W, f.x - W / 2)) - cam.x) * k; cam.y += (Math.max(0, Math.min(m.h - H, f.y - H / 2)) - cam.y) * k; return; }
+    cam.mode = "auto"; // คนที่โฟกัสตายแล้ว: กลับโหมดอัตโนมัติ
+  }
   if (!hs.length) return;
   let sx = 0, sy = 0;
   for (const f of hs) { sx += f.x; sy += f.y; }
@@ -2806,6 +2818,59 @@ function camUpdate(k) {
   const tx = Math.max(0, Math.min(m.w - W, sx - W / 2)), ty = Math.max(0, Math.min(m.h - H, sy - H / 2));
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
 }
+function drawCamChips() { // ปุ่มเลือกโฟกัสกล้อง (มุมซ้ายล่าง) กดได้ / ลากเมาส์หรือกดลูกศรเพื่อเลื่อนเอง
+  camChips = [];
+  const items = [{ mode: "auto", t: "อัตโนมัติ" }];
+  for (const f of battle.fighters) if (f.team === 0 && f.idx >= 0) items.push({ mode: f.idx, t: "P" + (f.idx + 1), dead: f.hp <= 0 });
+  ctx.save();
+  ctx.font = "700 15px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  let x = 10;
+  const y = H - 34, h = 26;
+  ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(x - 4, y - 18, 24 + items.reduce((a, it) => a + (it.mode === "auto" ? 86 : 46), 0), 20);
+  ctx.fillStyle = "#e8d9b0"; ctx.textAlign = "left"; ctx.font = "600 12px " + FONT;
+  ctx.fillText("🎥 กล้อง (ลากเพื่อเลื่อน)", x, y - 8);
+  ctx.textAlign = "center"; ctx.font = "700 15px " + FONT;
+  for (const it of items) {
+    const w = it.mode === "auto" ? 80 : 40, on = cam.mode === it.mode;
+    ctx.globalAlpha = it.dead ? 0.4 : 1;
+    ctx.fillStyle = on ? "#f2b53a" : "rgba(20,16,14,0.8)"; ctx.fillRect(x, y + 4, w, h);
+    ctx.strokeStyle = "rgba(242,181,58,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x, y + 4, w, h);
+    ctx.fillStyle = on ? "#1a1208" : "#f2e6c4"; ctx.fillText(it.t, x + w / 2, y + 4 + h / 2 + 1);
+    camChips.push({ x, y: y + 4, w, h, mode: it.mode, dead: it.dead });
+    x += w + 6;
+  }
+  ctx.restore();
+}
+(function setupCamInput() {
+  const cvs = canvas;
+  const pos = (e) => { const r = cvs.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, sx: W / r.width }; };
+  let drag = null;
+  cvs.addEventListener("pointerdown", (e) => {
+    if (!cam.on || !battle || !battle.map) return;
+    const p = pos(e);
+    const chip = camChips.find((c) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h);
+    if (chip) { if (!chip.dead) cam.mode = chip.mode; return; }
+    drag = { x: e.clientX, y: e.clientY, sx: p.sx };
+    try { cvs.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  cvs.addEventListener("pointermove", (e) => {
+    if (!drag || !battle || !battle.map) return;
+    cam.mode = "free";
+    cam.x -= (e.clientX - drag.x) * drag.sx; cam.y -= (e.clientY - drag.y) * drag.sx;
+    drag.x = e.clientX; drag.y = e.clientY;
+    cam.x = Math.max(0, Math.min(battle.map.w - W, cam.x)); cam.y = Math.max(0, Math.min(battle.map.h - H, cam.y));
+  });
+  const end = () => { drag = null; };
+  cvs.addEventListener("pointerup", end); cvs.addEventListener("pointercancel", end);
+  window.addEventListener("keydown", (e) => {
+    const tg = e.target && e.target.tagName;
+    if (tg === "INPUT" || tg === "SELECT" || tg === "TEXTAREA") return;
+    if (e.key.startsWith("Arrow") && cam.on) { camKeys[e.key] = true; e.preventDefault(); }
+    else if (cam.on && e.key === "0") cam.mode = "auto";
+    else if (cam.on && /^[1-4]$/.test(e.key) && battle && battle.fighters.some((f) => f.idx === +e.key - 1 && f.hp > 0)) cam.mode = +e.key - 1;
+  });
+  window.addEventListener("keyup", (e) => { delete camKeys[e.key]; });
+})();
 function screenSpace(fn) { // วาดในพิกัดหน้าจอ (ยกเลิกการเลื่อนของกล้องชั่วคราว) เช่น HUD
   if (!cam.on) return fn();
   ctx.save(); ctx.translate(cam.x, cam.y); fn(); ctx.restore();
@@ -7246,7 +7311,7 @@ function render() {
     if (battle.eraser && battle.eraser.cast) drawEraseLabel(battle);
     drawMetaVignette();
     drawWaveHud(battle);
-    if (battle.map) drawRaidMinimap();
+    if (battle.map) { drawRaidMinimap(); drawCamChips(); }
     for (const f of battle.fighters) {
       if (!f.cast || f.hp <= 0) continue;
       const c = f.cast;
