@@ -2307,11 +2307,11 @@ function handleEvents(events) {
     } else if (e.type === "enchant") { // Enchanter เสกมนตร์: วงเวทใต้เท้า + สายแสงม่วงพุ่งไปหาพวกที่ถูกเสริม
       illRune(e.x, e.y, 84, "150,130,255", 0.9, { pts: 6, spin: 2.2 });
       illRing(e.x, e.y, 90, "170,150,255", 0.45, 4, { flat: 0.7 });
-      illSparks(e.x, e.y, "#cfc4ff", 14, 260, { life: 0.5, g: -60 });
+      illSparks(e.x, e.y, "#cfc4ff", 8, 260, { life: 0.5, g: -60 });
       for (const t of e.targets || []) {
         illBolt(e.x, e.y, t.x, t.y, "150,130,255", 0.4, 30);
         illRing(t.x, t.y, 70, "190,170,255", 0.5, 4, { flat: 0.7, delay: 0.12 });
-        illSparks(t.x, t.y, "#e0d8ff", 12, 300, { life: 0.55, g: -80, delay: 0.12 });
+        illSparks(t.x, t.y, "#e0d8ff", 6, 300, { life: 0.55, g: -80, delay: 0.12 });
         floaters.push({ x: t.x, y: t.y - 52, text: "เสริมพลัง!", life: 1.0, color: "#c8b8ff", size: 20 });
       }
       sfx.dash();
@@ -4923,7 +4923,8 @@ function drawStuckPlunger(f) {
 // · วงเวทรูน (rune) · สายฟ้า (bolt) · แอ่งยา (puddle)  ทุกอย่างวาดแบบ additive ("lighter") ให้เรืองในฉากมืด
 let illFx = [];
 function illAdd(o) {
-  if (illFx.length > 700) illFx.shift();
+  if (o.k === "spark" && illFx.length > 260) return o; // เอฟเฟกต์เยอะแล้ว: ข้ามประกายเล็กๆ กันแลค
+  if (illFx.length > 450) illFx.shift();
   o.t = -(o.delay || 0);
   illFx.push(o);
   return o;
@@ -5001,9 +5002,11 @@ function drawIllagerFx(dt) {
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = inv * 0.16; ctx.fillStyle = e.col;
       ctx.beginPath(); ctx.ellipse(e.x, e.y, rr, rr * fl, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = inv * 0.95; ctx.strokeStyle = e.col; ctx.lineWidth = e.lw * inv + 0.6;
-      ctx.shadowColor = e.col; ctx.shadowBlur = 14;
+      ctx.strokeStyle = e.col; // เรืองแสงด้วยเส้นกว้างจางๆ ซ้อนใต้เส้นหลัก (แทน shadowBlur ที่หนักมาก)
+      ctx.globalAlpha = inv * 0.3; ctx.lineWidth = e.lw * inv * 2.8 + 3;
       ctx.beginPath(); ctx.ellipse(e.x, e.y, rr, rr * fl, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = inv * 0.95; ctx.lineWidth = e.lw * inv + 0.6;
+      ctx.stroke();
     } else if (e.k === "dust") {
       e.vx *= Math.exp(-2.2 * dt); e.vy *= Math.exp(-2.2 * dt);
       e.x += e.vx * dt; e.y += e.vy * dt;
@@ -5026,15 +5029,19 @@ function drawIllagerFx(dt) {
       ctx.save(); ctx.translate(e.x, e.y); ctx.scale(1, 0.62); ctx.rotate(e.rot + e.t * e.spin);
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = a * 0.9; ctx.strokeStyle = "rgb(" + e.col + ")"; ctx.lineWidth = 2.2;
-      ctx.shadowColor = "rgb(" + e.col + ")"; ctx.shadowBlur = 14;
       const R = e.r * (0.55 + 0.45 * appear);
+      ctx.globalAlpha = a * 0.25; ctx.lineWidth = 7; // รัศมีเรืองแทน shadowBlur
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = a * 0.9; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, R * 0.8, 0, Math.PI * 2); ctx.stroke();
       const n = e.pts; // ดาว n แฉก (เว้นจุดข้าม 2) + ขีดเล็กบนขอบวง
       ctx.beginPath();
       for (let i = 0; i <= n; i++) { const an = ((i * 2) % n) / n * Math.PI * 2 - Math.PI / 2; const px = Math.cos(an) * R * 0.8, py = Math.sin(an) * R * 0.8; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
       ctx.stroke();
-      for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(an) * R, Math.sin(an) * R); ctx.lineTo(Math.cos(an) * R * 1.09, Math.sin(an) * R * 1.09); ctx.stroke(); }
+      ctx.beginPath(); // ขีดเล็กบนขอบวง: รวมเป็นเส้นเดียวแล้ววาดทีเดียว
+      for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2; ctx.moveTo(Math.cos(an) * R, Math.sin(an) * R); ctx.lineTo(Math.cos(an) * R * 1.09, Math.sin(an) * R * 1.09); }
+      ctx.stroke();
       ctx.globalAlpha = a * 0.12; ctx.fillStyle = "rgb(" + e.col + ")";
       ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
@@ -5042,11 +5049,12 @@ function drawIllagerFx(dt) {
       ctx.globalCompositeOperation = "lighter";
       const fl = 0.6 + 0.4 * Math.random();
       ctx.globalAlpha = inv * fl;
-      ctx.shadowColor = "rgb(" + e.col + ")"; ctx.shadowBlur = 18;
-      for (let pass = 0; pass < 2; pass++) {
-        ctx.strokeStyle = pass === 0 ? "rgb(" + e.col + ")" : "#ffffff";
-        ctx.lineWidth = pass === 0 ? 7 * inv + 1 : 2.4 * inv + 0.6;
-        ctx.beginPath(); e.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+      ctx.beginPath(); e.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); // สร้างเส้นครั้งเดียว วาด 3 ชั้น (เรือง/สี/ขาว) แทน shadowBlur
+      for (let pass = 0; pass < 3; pass++) {
+        ctx.strokeStyle = pass === 2 ? "#ffffff" : "rgb(" + e.col + ")";
+        ctx.globalAlpha = inv * fl * (pass === 0 ? 0.28 : 1);
+        ctx.lineWidth = pass === 0 ? 16 * inv + 2 : pass === 1 ? 7 * inv + 1 : 2.4 * inv + 0.6;
+        ctx.stroke();
       }
     } else if (e.k === "puddle") {
       ctx.globalCompositeOperation = "source-over";
@@ -5069,18 +5077,27 @@ function drawIllagerFx(dt) {
 }
 
 // ออร่ามนตร์ของ Enchanter: แสงม่วงใต้เท้า + วงประหมุน + ประกายลอยขึ้น
+let enchantAuraSprite = null; // ภาพออร่าที่วาดไว้ครั้งเดียว (ไม่สร้าง gradient ใหม่ทุกเฟรมทุกตัว)
+function getEnchantAuraSprite() {
+  if (enchantAuraSprite) return enchantAuraSprite;
+  const c = document.createElement("canvas"); c.width = 128; c.height = 64;
+  const x = c.getContext("2d");
+  x.translate(64, 32); x.scale(1, 0.5);
+  const g = x.createRadialGradient(0, 0, 2, 0, 0, 62);
+  g.addColorStop(0, "rgba(140,120,255,0.5)"); g.addColorStop(1, "rgba(140,120,255,0)");
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, 62, 0, Math.PI * 2); x.fill();
+  return (enchantAuraSprite = c);
+}
 function drawEnchantAura(f) {
   const t = performance.now() / 1000, fy = f.y + f.r * 0.9;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  const g = ctx.createRadialGradient(f.x, fy, 2, f.x, fy, f.r * 1.7);
-  g.addColorStop(0, "rgba(140,120,255,0.5)"); g.addColorStop(1, "rgba(140,120,255,0)");
-  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(f.x, fy, f.r * 1.7, f.r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(getEnchantAuraSprite(), f.x - f.r * 1.7, fy - f.r * 0.85, f.r * 3.4, f.r * 1.7);
   ctx.strokeStyle = "rgba(200,185,255," + (0.55 + 0.3 * Math.sin(t * 6)).toFixed(2) + ")"; ctx.lineWidth = 2;
   ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 40;
   ctx.beginPath(); ctx.ellipse(f.x, fy, f.r * 1.2, f.r * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
-  if (Math.random() < 0.3) illSparks(f.x + (Math.random() - 0.5) * f.r * 1.4, fy - 4, "#d9ceff", 1, 40, { ang: -Math.PI / 2, spread: 0.3, life: 0.6, size: 2.4, streak: false, drag: 0.5 });
+  if (Math.random() < 0.12) illSparks(f.x + (Math.random() - 0.5) * f.r * 1.4, fy - 4, "#d9ceff", 1, 40, { ang: -Math.PI / 2, spread: 0.3, life: 0.6, size: 2.4, streak: false, drag: 0.5 });
 }
 
 // สมุดเวท Enchanter: ลอยข้างตัวเรืองม่วง ตอนเสกมนตร์เปิดออกสว่างวาบ ตอนฟาดแกว่งเป็นเสี้ยวไปข้างหน้า

@@ -405,9 +405,10 @@ class Battle {
         if (!f.cast && !this._chaseHamster(f, fdt) && !this._chaseFlowers(f, enemy, fdt)) this._approach(f, enemy, fdt); // ว่างๆ: วิ่งไปเก็บดอกไม้ของตัวเอง ไม่งั้นเข้าหาศัตรูให้อยู่ในระยะสกิล
         // ไม่มีศัตรูจริง (เช่นช่วงพักระหว่างคลื่น) _target จะถอยไปเลือกเพื่อน/ตัวเอง: ห้ามเริ่มสกิลใส่เพื่อนเด็ดขาด
         const hasFoe = enemy.team !== f.team && enemy !== f;
-        if (f.def.kite && hasFoe && !f.cast) this._kite(f, fdt); // รักษาระยะ
+        if (f.def.followAllies && !f.cast) this._followAllies(f, fdt); // Enchanter: วิ่งหาเพื่อน (หนีศัตรูเฉพาะตอนถูกประชิด)
+        else if (f.def.kite && hasFoe && !f.cast) this._kite(f, fdt); // รักษาระยะ
         if (f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
-        if (this.map && hasFoe && !f.cast && !f.def.blind) { if (!this._tactic(f, enemy, fdt)) this._hunt(f, enemy, fdt); } // แผนที่ใหญ่: เดินเข้าหาเป้า/อ้อมกำแพง
+        if (this.map && hasFoe && !f.cast && !f.def.blind && !f.def.followAllies) { if (!this._tactic(f, enemy, fdt)) this._hunt(f, enemy, fdt); } // แผนที่ใหญ่: เดินเข้าหาเป้า/อ้อมกำแพง
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
       }
       // มองเห็นอนาคตตลอดเวลา (Glitchmobile: แบบ Isagi แต่ไม่มีหมดเวลา) ระหว่างพุ่ง Blitz ไม่หลบ (ไม่งั้นท่าเพี้ยน)
@@ -2747,6 +2748,29 @@ class Battle {
     ax += Math.max(0, (m - f.x) / m) - Math.max(0, (f.x - (this.w - m)) / m);
     ay += Math.max(0, (m - f.y) / m) - Math.max(0, (f.y - (this.h - m)) / m);
     return { x: ax, y: ay };
+  }
+
+  // Enchanter: วิ่งเข้าหาเพื่อนร่วมทีมแทนศัตรู (เสกมนตร์ต้องอยู่ใกล้เพื่อน) เลือกเพื่อนที่ยังไม่ได้รับมนตร์และใกล้ที่สุดก่อน
+  // ศัตรูเข้าประชิดเกิน fleeDist ถึงจะหนี (ใช้ _kite) / ถึงระยะ stay แล้วเดินตามเพื่อนช้าๆ ไม่ยืนนิ่ง
+  _followAllies(f, dt) {
+    const cfg = f.def.followAllies, k = f.def.kite;
+    if (f.stun > 0) return;
+    let nd = Infinity;
+    for (const g of this._foes(f)) if (g.hp > 0) nd = Math.min(nd, Math.hypot(g.x - f.x, g.y - f.y));
+    if (k && nd < (cfg.fleeDist || 170)) { this._kite(f, dt); return; } // ถูกประชิด: หนีก่อน
+    const mates = this.fighters.filter((g) => g !== f && g.team === f.team && g.hp > 0 && !g.def.decoy && g.def.squadRole !== "support");
+    if (!mates.length) { if (k && nd < Infinity) this._kite(f, dt); return; }
+    let best = null, bs = Infinity;
+    for (const g of mates) {
+      const d = Math.hypot(g.x - f.x, g.y - f.y);
+      const sc = d + (g.enchantT > 1.5 ? 400 : 0) + (g.minion ? 150 : 0); // ยังไม่ได้มนตร์ก่อน / ตัวหลักก่อนตัวเรียก
+      if (sc < bs) { bs = sc; best = g; }
+    }
+    const d = Math.hypot(best.x - f.x, best.y - f.y), stay = cfg.stay || 110;
+    if (d > stay) {
+      this._steer(f, best, (cfg.turn || 7) * dt);
+      if (d > stay * 2.4) { f.dashTimer = Math.max(f.dashTimer, 0.1); f.dashMult = cfg.run || 1.5; }
+    }
   }
 
   _kite(f, dt) {

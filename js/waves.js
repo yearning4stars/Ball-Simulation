@@ -179,7 +179,8 @@ ENEMY_CATEGORIES.mc_pillager = {
     enchanter: {
       name: "Enchanter", color: "#5b6fd6", hp: 14, speed: 72, book: true,
       squadRole: "support", // สื่อสารกับกอง: ตอบสัญญาณบุกด้วยการเสริมมนตร์ / โดนประชิดแล้วร้องเรียกให้พวกมาช่วย (battle.js _squad)
-      kite: { keep: 340, flee: 9, strafe: 1.0, behind: true, maxDist: 430 }, // หลบอยู่หลังกองทัพเสมอ
+      kite: { keep: 340, flee: 9, strafe: 1.0, behind: true, maxDist: 430 }, // ใช้ตอนถูกประชิดเท่านั้น (หนี)
+      followAllies: { stay: 110, fleeDist: 170, run: 1.5 }, // วิ่งเข้าหาเพื่อนร่วมทีม (ไม่วิ่งหาศัตรู) หนีเมื่อศัตรูเข้าใกล้ไม่เกิน 170px
       skills: [
         { type: "enchant", name: "มนตร์เสริมพลัง", cooldown: 7, initialCooldown: 1.8, frame: "idle", duration: 1.0, fireDelay: 0.5, count: 3, range: 560, dur: 8, dmgMult: 1.4, takenMult: 0.7, speedMult: 1.25 },
         // ไม่ยิงเวท: ถูกประชิดแล้วใช้สมุดเวทฟาดระยะใกล้ (ผลักศัตรูออกไป)
@@ -278,6 +279,8 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     speed: Math.round((ov.speed || tpl.speed) * spM), // หมวดกำหนดความเร็วเองได้ (ov.speed)
     radius: ov.radius || tpl.radius, // หมวดกำหนดขนาดเองได้ (ov.radius)
     kite: ov.kite || null, // รักษาระยะ (ถอย/วนรอบเป้า) ดู battle.js _kite
+    book: !!ov.book, // Enchanter: วาดสมุดเวทลอยข้างตัว
+    followAllies: ov.followAllies || null, // วิ่งเข้าหาเพื่อนร่วมทีมแทนศัตรู (Enchanter) ดู battle.js _followAllies
     evade: ov.evade || null, // หลบเมื่อโดนตี (ใช้ระบบ def.evade เดิม)
     skin: cat.skin,
     boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
