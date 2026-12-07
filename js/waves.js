@@ -65,7 +65,7 @@ const ENEMY_CATEGORIES = {
   zombie: {
     name: "ซอมบี้",
     icon: "🧟",
-    desc: "ฝูงเดินช้า มีตัวพุ่งและตัวถ่มกรด ซอมบี้ยักษ์เป็นมินิบอสตอนเปิดตัว แล้วเป็นตัวอึดธรรมดา",
+    desc: "ซอมบี้เดินเป็นฝูง มีตัวพุ่งและตัวถ่มกรด มินิบอสเป็นซอมบี้ยักษ์",
     skin: "ball", // วาดด้วยโค้ด (ไม่ต้องมีรูป)
     roles: {
       walker: { name: "ซอมบี้", color: "#7fae5a" },
@@ -77,7 +77,7 @@ const ENEMY_CATEGORIES = {
   skibidi: {
     name: "สกิบิดี้",
     icon: "🚽",
-    desc: "Normal / Mini / Police / Large Toilet · ใส่รูปของคุณเองที่ assets/enemies/skibidi/ (walker, runner, spitter, brute .png)",
+    desc: "Skibidi หลายแบบ: Normal / Mini / Police / Large Toilet",
     skin: "sprite", // ตัวละครนี้มีลิขสิทธิ์ ผมไม่ได้วาดให้ ใส่ PNG ของคุณเอง
     imageDir: "assets/enemies/skibidi/",
     roles: {
@@ -95,7 +95,7 @@ ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
   mcDeath: true,
   icon: "🏹",
-  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ร่างเงา+ความมืด+วาร์ป+แดช+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : Enchanter 4 : ขี่ Ravager 1 : Illusioner 1) · Enchanter เสกมนตร์เสริมพลังให้พวกเดียวกัน · Pillager ที่ลงมาจาก Ravager เป็นกัปตัน ตายแล้วเรียกกองเสริมที่แกร่งกว่า (ในป้อมจะโผล่ห้องที่ไกลที่สุด) · ใส่รูปที่ assets/enemies/mc_pillager/ (enchanter.png / ต้องมี captain.png)",
+  desc: "กองโจมตีหมู่บ้าน: Pillager ยิงหน้าไม้ · Vindicator ถือขวาน · Vex บินพุ่ง · Ravager มินิบอส · Witch · Evoker · Enchanter · Illusioner บอสคลื่น 10",
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.4, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย (Vex 1 รายการ = 3 ตัว เลยลดจำนวนรายการลง)
@@ -214,7 +214,7 @@ ENEMY_CATEGORIES.mc_monster = {
   name: "Minecraft · Monster",
   mcDeath: true,
   icon: "🕷️",
-  desc: "มอนสเตอร์กลางคืน: Zombie เดินเป็นฝูง · Spider วิ่งไว · Skeleton ยิงธนู · Creeper วิ่งเข้าไประเบิด (คลื่น 3+) · Enderman วาร์ปไปมา เป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Zombie 30 : Skeleton 13 : Spider 10 : Creeper 8 : Enderman 1) · ใส่รูปที่ assets/enemies/mc_monster/",
+  desc: "มอนสเตอร์กลางคืน: Zombie · Spider · Skeleton · Creeper · Enderman บอสคลื่น 10",
   skin: "sprite",
   imageDir: "assets/enemies/mc_monster/",
   // ตารางรายคลื่น รวม 10 คลื่น: Zombie (walker) 30 · Skeleton (spitter) 13 · Spider (runner) 10 · Creeper 8 (คลื่น 3-10 คลื่นละ 1) · Enderman (brute) 1 = บอสท้ายคลื่น 10

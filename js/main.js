@@ -1329,26 +1329,26 @@ function skillDetail(sk) {
   const d = skillDamage(sk);
   if (d) {
     let t = "ดาเมจ " + sk.damage + (sk.count > 1 ? " ×" + sk.count : "");
-    if (sk.damageFar !== undefined && sk.damageFar !== sk.damage) t += " → " + sk.damageFar + " (ที่ปลายระยะ)";
+    if (sk.damageFar !== undefined && sk.damageFar !== sk.damage) t += " → " + sk.damageFar + " (ไกลสุด)";
     parts.push(t);
   }
   if (sk.stunNear) parts.push("สตั้น " + sk.stunNear + " วิ");
   if (sk.mindDamage || sk.waveMind) parts.push("สติ −" + (sk.waveMind || sk.mindDamage));
   if (sk.type === "squeeze") {
-    parts.push("ฟื้น " + sk.healPerSec + " HP/วิ (ใช้เมื่อเลือด < " + Math.round((sk.useBelow || 0.85) * 100) + "%)");
-    parts.push("โดนดาเมจ = ยกเลิก แฮมสเตอร์หลุดวิ่งหนี ล่อศัตรูให้ไล่ ชนศัตรู สติ −" + (sk.hamsterMind || 25) + " เลือด −" + (sk.hamsterDamage !== undefined ? sk.hamsterDamage : 1));
+    parts.push("ฟื้น " + sk.healPerSec + " HP/วิ (เมื่อเลือด < " + Math.round((sk.useBelow || 0.85) * 100) + "%)");
+    parts.push("โดนตี = หยุดฟื้น แฮมสเตอร์วิ่งหนีและล่อศัตรู ถ้าชนศัตรู สติ −" + (sk.hamsterMind || 25) + " เลือด −" + (sk.hamsterDamage !== undefined ? sk.hamsterDamage : 1));
   }
   if (sk.knockback) parts.push("ผลัก " + sk.knockback);
   if (sk.bleed) parts.push("เลือดไหล " + sk.bleed + " วิ");
-  if (sk.guard) parts.push("ตั้งการ์ดลดดาเมจ " + Math.round(sk.guard.reduce * 100) + "%");
-  if (sk.strength) parts.push("โดนแล้วได้ Strength +" + sk.strength.add + " ชั้น (ดาเมจ +" + Math.round(sk.strength.pct * 100) + "%/ชั้น สูงสุด " + sk.strength.max + ")");
-  if (sk.strongAt) parts.push("โดนแรง (ดาเมจ ≥ " + sk.strongAt + ") = คูลดาวน์ −" + sk.strongCdCut + " วิ");
-  if (sk.breakOne) parts.push("ทำลายสกิลเดียวของศัตรู (+" + sk.breakOne + " วิ)");
+  if (sk.guard) parts.push("การ์ดลดดาเมจ " + Math.round(sk.guard.reduce * 100) + "%");
+  if (sk.strength) parts.push("โดนแล้ว Strength +" + sk.strength.add + " ชั้น (ดาเมจ +" + Math.round(sk.strength.pct * 100) + "%/ชั้น สูงสุด " + sk.strength.max + ")");
+  if (sk.strongAt) parts.push("โดนแรง (≥ " + sk.strongAt + ") คูลดาวน์ −" + sk.strongCdCut + " วิ");
+  if (sk.breakOne) parts.push("ทำลายสกิลศัตรู 1 อัน (" + sk.breakOne + " วิ)");
   if (sk.slowDuration) parts.push("ชะลอ " + sk.slowDuration + " วิ");
   if (sk.silence) parts.push("ใบ้สกิล " + sk.silence + " วิ");
   if (["timeerase", "timeaccel", "timeslow", "rewind"].includes(sk.type) && sk.duration) parts.push("นาน " + sk.duration + " วิ");
   if (sk.type === "shockwave" && sk.waveArcDeg) parts.push(sk.waveArcDeg >= 360 ? "วงกว้างรอบตัว" : "มุม " + sk.waveArcDeg + "°");
-  if (sk.requires === "ego") parts.push("ปลดล็อกเมื่อ E.G.O. ปรากฏ");
+  if (sk.requires === "ego") parts.push("ใช้ได้เมื่อ E.G.O. ออก");
   return (sk.desc ? sk.desc + " · " : "") + parts.join(" · ");
 }
 
