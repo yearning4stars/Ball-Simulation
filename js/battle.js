@@ -111,7 +111,8 @@ class Battle {
     let hidden = false;
     for (const g of this._foes(f)) {
       if (this._shadowed(g, f)) { hidden = true; continue; } // อยู่ในเงา ไกลเกิน: ล็อกเป้าไม่ได้
-      const d = Math.hypot(g.x - f.x, g.y - f.y);
+      let d = Math.hypot(g.x - f.x, g.y - f.y);
+      if (this.map && !this._los(f, g)) d = d * 1.6 + 120; // อีกฝั่งกำแพงบังอยู่: ให้ความสำคัญกับคนที่เห็นกันตรงๆ ก่อน
       if (d < bd) { bd = d; best = g; }
     }
     // ทีมเวิร์ก: โฟกัสศัตรูคนเดียวกับเพื่อน (คนที่อยู่ใกล้จุดกึ่งกลางของคู่ที่สุด) ถ้าไม่ไกลเกินกว่าที่ใกล้สุดมากนัก
@@ -406,7 +407,7 @@ class Battle {
         const hasFoe = enemy.team !== f.team && enemy !== f;
         if (f.def.kite && hasFoe && !f.cast) this._kite(f, fdt); // รักษาระยะ
         if (f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
-        if (this.map && hasFoe && !f.cast && !f.def.blind) this._hunt(f, enemy, fdt); // แผนที่ใหญ่: เดินเข้าหาเป้า/อ้อมกำแพง
+        if (this.map && hasFoe && !f.cast && !f.def.blind) { if (!this._tactic(f, enemy, fdt)) this._hunt(f, enemy, fdt); } // แผนที่ใหญ่: เดินเข้าหาเป้า/อ้อมกำแพง
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
       }
       // มองเห็นอนาคตตลอดเวลา (Glitchmobile: แบบ Isagi แต่ไม่มีหมดเวลา) ระหว่างพุ่ง Blitz ไม่หลบ (ไม่งั้นท่าเพี้ยน)
@@ -775,6 +776,8 @@ class Battle {
       if (s2.energyCost && f.energy < s2.energyCost) continue; // พลังงานไม่พอ
       if (s2.staminaCost && f.def.staminaMax && f.exhausted) continue; // หมดแรง: ใช้สกิลไม่ได้จนกว่าจะฟื้น
       if (s2.maxRange && Math.hypot(enemy.x - f.x, enemy.y - f.y) > s2.maxRange) continue; // ศัตรูไกลเกินระยะ
+      // แผนที่มีกำแพง: ไม่ยิง/ฟัน/เรียกเขี้ยว/พุ่งใส่กำแพง ต้องเห็นเป้าตรงๆ ก่อน (ขวดยาที่ลอยสูงข้ามกำแพงได้)
+      if (this.map && enemy !== f && !s2.lob && (s2.type === "projectile" || s2.type === "fangs" || s2.type === "slash" || s2.type === "dash") && !this._los(f, enemy)) continue;
       // เตะบอลได้เมื่อมีบอลเปล่าให้เตะ (ถ้าบอลกำลังลอยเป็นอันตรายอยู่ ต้องรอ)
       if ((s2.type === "ballkick" || s2.type === "feintkick") && f.yield) continue; // ปล่อยบอลให้เพื่อน (ผู้ส่ง) จัดการ
       if ((s2.type === "ballkick" || s2.type === "feintkick") && (!this.balls.length || (this.balls[0].hot && !this._volleyable(f, this.balls[0], s2)))) continue; // บอลลอยอยู่ต้องรอ ยกเว้นพุ่งเข้าหาแรงพอ = เตะวอลเลย์สวนได้
@@ -2564,7 +2567,7 @@ class Battle {
 
   // หมุนทิศความเร็วของ f เข้าหาศัตรู ไม่เกิน maxTurn เรเดียน
   _steer(f, enemy, maxTurn) {
-    if (this.map && enemy !== f && enemy.hp !== undefined) enemy = this._navPoint(f, enemy); // แผนที่มีกำแพง: เล็งไปจุดผ่านทางแทน
+    if (this.map && enemy !== f && (enemy.hp !== undefined || enemy.nav)) enemy = this._navPoint(f, enemy); // แผนที่มีกำแพง: เล็งไปจุดผ่านทางแทน
     const want = Math.atan2(enemy.y - f.y, enemy.x - f.x);
     const cur = Math.atan2(f.vy, f.vx);
     let diff = want - cur;
@@ -3174,11 +3177,75 @@ class Battle {
     return res;
   }
 
+  // เห็นกันตรงๆ ไหม (แคช 0.1 วิ ต่อคู่)
+  _los(a, b) {
+    const c = a._losC || (a._losC = new Map());
+    const e = c.get(b);
+    if (e && this.time - e.t < 0.1) return e.v;
+    const v = !this._segBlocked(a.x, a.y, b.x, b.y, 0);
+    c.set(b, { t: this.time, v });
+    return v;
+  }
+
+  // ยุทธวิธีใช้กำแพงของฝั่งศัตรูสายยิง (Pillager/Evoker/Witch/Illusioner/กัปตัน): คืน true = จัดการการเดินเองแล้ว
+  //   ใกล้พร้อมยิง (คูลดาวน์เหลือน้อย) -> "โผล่" ไปจุดที่เห็นเป้าในระยะ โดยชอบจุดที่มีหลังกำแพงอยู่ใกล้ๆ
+  //   ยิงเสร็จ/เลือดน้อย/ถูกเข้าประชิด -> "หลบ" ไปจุดที่ผู้เล่นทุกคนมองไม่เห็น (หลังกำแพง/เสา) รอรีโหลด
+  //   พวกขว้างขวดยา (Witch) ยืนหลังกำแพงแล้วขว้างข้ามกำแพงได้เลย
+  _tactic(f, enemy, dt) {
+    if (f.team !== 1 || f.minion && !f.reinforce || f.def.squadRole === "support" || f.def.name === "Vex") return false;
+    const shoot = f.skills.map((k, i) => ({ k, i })).filter((o) => o.k.type === "projectile" || o.k.type === "fangs");
+    if (!shoot.length) return false;
+    if (f.stun > 0) return true;
+    const heroes = this._foes(f).filter((g) => g.hp > 0);
+    if (!heroes.length) return false;
+    const T = f._tac || (f._tac = { t: 0, goal: null, mode: "peek" });
+    T.t -= dt;
+    if (T.t <= 0 || !T.goal) {
+      T.t = 0.4 + this.rng() * 0.2;
+      const lobOnly = shoot.every((o) => o.k.lob);
+      const ready = shoot.some((o) => f.cds[o.i] <= 0.9 && !(o.k.energyCost && f.energy < o.k.energyCost));
+      const nd = this._nearestFoeDist(f);
+      const threatened = f.hp < f.maxHp * 0.45 || nd < 170;
+      const rng = Math.max(...shoot.map((o) => o.k.maxRange || (o.k.lob ? 340 : 520)));
+      const ideal = f.def.kite ? Math.min(rng, f.def.kite.keep * 1.2) : Math.min(rng, 380);
+      T.mode = lobOnly ? "lob" : ready && !threatened ? "peek" : "cover";
+      const hide = (x, y) => heroes.every((g) => this._segBlocked(x, y, g.x, g.y, 4)); // ทุกคนมองไม่เห็นจุดนี้
+      const cands = [];
+      for (let k = 0; k < 14; k++) for (const r of [90, 200, 320]) cands.push({ x: f.x + Math.cos((k / 14) * 6.283) * r, y: f.y + Math.sin((k / 14) * 6.283) * r });
+      for (let k = 0; k < 12; k++) cands.push({ x: enemy.x + Math.cos((k / 12) * 6.283) * ideal, y: enemy.y + Math.sin((k / 12) * 6.283) * ideal });
+      let best = null, bs = Infinity;
+      for (const c of cands) {
+        if (c.x < 70 || c.y < 70 || c.x > this.w - 70 || c.y > this.h - 70 || this._pointInWall(c.x, c.y, f.r + 10)) continue;
+        const travel = Math.hypot(c.x - f.x, c.y - f.y) * (this._segBlocked(f.x, f.y, c.x, c.y, f.r * 0.9) ? 1.7 : 1);
+        const d = Math.hypot(c.x - enemy.x, c.y - enemy.y);
+        let sc = travel;
+        if (T.mode === "peek") {
+          if (this._segBlocked(c.x, c.y, enemy.x, enemy.y, 4)) continue; // ต้องเห็นเป้า
+          sc += Math.abs(d - ideal) * 0.7;
+          if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => this._pointInWall(c.x + dx * 70, c.y + dy * 70, 0))) sc -= 60; // มีกำแพงอยู่ข้างๆ ไว้หลบต่อ
+        } else if (T.mode === "lob") {
+          if (!hide(c.x, c.y) || d > rng * 0.9 || d < 120) continue; // ซ่อนหลังกำแพง แต่ยังขว้างถึง
+          sc += Math.abs(d - ideal) * 0.4;
+        } else {
+          if (!hide(c.x, c.y)) continue;
+          if (threatened) sc -= Math.min(d, 400) * 0.5; // โดนบี้อยู่: ยิ่งไกลศัตรูยิ่งดี
+        }
+        if (sc < bs) { bs = sc; best = c; }
+      }
+      T.goal = best || null;
+    }
+    if (!T.goal) return false; // ไม่เจอจุดดีๆ: ใช้การเดินเข้าหาเป้าแบบเดิม
+    const gd = Math.hypot(T.goal.x - f.x, T.goal.y - f.y);
+    if (gd > 36) this._steer(f, { x: T.goal.x, y: T.goal.y, nav: true }, 5 * dt);
+    else if (T.mode === "peek" && this._los(f, enemy)) this._steer(f, { x: f.x - (enemy.y - f.y), y: f.y + (enemy.x - f.x) }, 2 * dt); // ถึงที่แล้วขยับข้างๆ ไม่ยืนนิ่งให้โดนเล็ง
+    return true;
+  }
+
   // แผนที่ใหญ่: ตัวที่อยู่ไกล/ถูกกำแพงบังต้องเดินเข้าหาเป้าเอง (ไม่งั้นเด้งไปมาไม่เจอกัน)
   _hunt(f, enemy, dt) {
     if (f.stun > 0 || enemy === f) return;
     const d = Math.hypot(enemy.x - f.x, enemy.y - f.y);
-    const los = !this._segBlocked(f.x, f.y, enemy.x, enemy.y, 0);
+    const los = this._los(f, enemy);
     const k = f.def.kite;
     if (!los || (!k && d > f.r + enemy.r + 230) || (k && d > k.keep * 1.7)) this._steer(f, enemy, 4 * dt);
   }
