@@ -1013,13 +1013,17 @@ function startBattle() {
   musicState = { team: null, since: 0 };
   sfx.start();
   const defs = playerSels.map((sel) => CHARACTERS[sel.value]);
-  battle = new Battle(W, H, defs, Math.random, layout.teams);
+  const raidMap = layout.mode === "waves" && waveCfg.cat === "mc_pillager" && waveCfg.arena !== "normal" ? buildRaidMap() : null; // ด่านประจำคลื่น: ป้อม Raid
+  battle = new Battle(raidMap ? raidMap.w : W, raidMap ? raidMap.h : H, defs, Math.random, layout.teams);
+  if (raidMap) battle.setMap(raidMap);
+  roomFlash = [];
   battle.layout = layout;
   waveBanner = null;
   if (layout.mode === "waves") {
     battle.startSurvival(surviveConfig(waveCfg.cat, waveCfg.total, layout.n));
     waveMusicSet({ state: "break", n: 0, total: waveCfg.total, boss: false, category: waveCfg.cat });
   }
+  camSnap();
   battle.fighters.forEach((f, i) => { f.trailHp = f.hp; f.skin = (playerSels[i] && playerSels[i].skin) || DEFAULT_SKIN; }); // แถบเลือดที่ค่อยๆ ลดตามหลัง
   clearRmFx();
   particles = [];
@@ -1483,6 +1487,7 @@ function startLab() {
 }
 function labBattle_new(def) {
   battle = new Battle(W, H, [def, DUMMY_DEF], Math.random, [0, 1]);
+  cam.on = false;
   battle.layout = { mode: "1v1", n: 2, teams: [0, 1], labels: ["", ""], colors: null };
   const [f, d] = battle.fighters;
   f.skin = playerSels[labSel.slot] ? playerSels[labSel.slot].skin : DEFAULT_SKIN; d.skin = "sprite";
@@ -1634,7 +1639,8 @@ function killZoom() {
 function applyKillZoom() {
   const z = killZoom();
   if (!killCam || z <= 1.001) return;
-  let tx = W / 2 - killCam.fx * z, ty = H / 2 - killCam.fy * z;
+  const kfx = killCam.fx - (cam.on ? cam.x : 0), kfy = killCam.fy - (cam.on ? cam.y : 0);
+  let tx = W / 2 - kfx * z, ty = H / 2 - kfy * z;
   tx = Math.min(0, Math.max(W - W * z, tx));
   ty = Math.min(0, Math.max(H - H * z, ty));
   ctx.translate(tx, ty);
@@ -2309,7 +2315,10 @@ function handleEvents(events) {
         floaters.push({ x: t.x, y: t.y - 52, text: "เสริมพลัง!", life: 1.0, color: "#c8b8ff", size: 20 });
       }
       sfx.dash();
+    } else if (e.type === "projWall") {
+      spawnParticles(e.x, e.y, "#b9b1a6", 4, 120);
     } else if (e.type === "enemySpawn") {
+      if (e.room) roomFlash.push({ room: e.room, t: 1.1 });
       spawnParticles(e.x, e.y, e.boss ? "#ff6a5a" : "#9fbf7a", e.boss ? 18 : 5, e.boss ? 260 : 110);
       if (e.boss) shake = Math.max(shake, 8);
     } else if (e.type === "waveStart") {
@@ -2778,6 +2787,151 @@ function updateEffects(dt) {
 }
 
 // ---------- วาด ----------
+// ---------- ป้อม Raid (แผนที่ใหญ่ + กล้องตามผู้เล่น): วาดพื้น/กำแพง/ประตูลงแคนวาสใหญ่ครั้งเดียวแล้วตัดเฉพาะส่วนที่กล้องเห็น ----------
+let cam = { x: 0, y: 0, on: false };
+let raidArt = null; // { map, cv, torches }
+let roomFlash = []; // ห้องที่เพิ่งมีศัตรูโผล่: แสงแดงวาบ {room, t}
+function camSnap() {
+  cam.on = !!(battle && battle.map);
+  if (cam.on) camUpdate(1);
+}
+function camUpdate(k) {
+  const m = battle.map;
+  const hs = battle.fighters.filter((f) => f.team === 0 && f.hp > 0);
+  if (!hs.length) return;
+  let sx = 0, sy = 0;
+  for (const f of hs) { sx += f.x; sy += f.y; }
+  sx /= hs.length; sy /= hs.length;
+  if (hs.some((f) => Math.hypot(f.x - sx, f.y - sy) > 300)) { sx = hs[0].x; sy = hs[0].y; } // แยกกันไกลเกินจอ: ตามคนแรกที่ยังรอด
+  const tx = Math.max(0, Math.min(m.w - W, sx - W / 2)), ty = Math.max(0, Math.min(m.h - H, sy - H / 2));
+  cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+}
+function screenSpace(fn) { // วาดในพิกัดหน้าจอ (ยกเลิกการเลื่อนของกล้องชั่วคราว) เช่น HUD
+  if (!cam.on) return fn();
+  ctx.save(); ctx.translate(cam.x, cam.y); fn(); ctx.restore();
+}
+function buildRaidArt(map) {
+  const cv = document.createElement("canvas");
+  cv.width = map.w; cv.height = map.h;
+  const c = cv.getContext("2d");
+  const rnd = arenaRng(777);
+  const torches = [];
+  // พื้น: ลานกลางเป็นหินกรวด ห้องรอบๆ เป็นพื้นไม้เข้ม/หินดีพสเลตสลับกัน
+  for (const r of map.rooms) {
+    const wood = r.kind === "room" && (r.x / r.w + r.y / r.h) % 2 === 0;
+    for (let y = r.y; y < r.y + r.h; y += 50) for (let x = r.x; x < r.x + r.w; x += 50) {
+      const v = (rnd() * 14) | 0;
+      if (r.kind === "court") c.fillStyle = "rgb(" + (74 + v) + "," + (68 + v) + "," + (62 + v) + ")";
+      else if (wood) c.fillStyle = "rgb(" + (70 + v) + "," + (46 + v) + "," + (28 + v) + ")";
+      else c.fillStyle = "rgb(" + (46 + v) + "," + (48 + v) + "," + (54 + v) + ")";
+      c.fillRect(x, y, 50, 50);
+      c.strokeStyle = "rgba(0,0,0,0.28)"; c.lineWidth = 2; c.strokeRect(x + 1, y + 1, 48, 48);
+      if (wood) { c.strokeStyle = "rgba(0,0,0,0.16)"; c.beginPath(); c.moveTo(x, y + 25); c.lineTo(x + 50, y + 25); c.stroke(); }
+    }
+    if (r.kind === "room") { // พรมแดงกลางห้อง (ธง Ominous) + ลายขอบ
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      c.fillStyle = "rgba(110,22,28,0.78)"; c.fillRect(cx - 120, cy - 120, 240, 240);
+      c.strokeStyle = "rgba(230,200,120,0.55)"; c.lineWidth = 4; c.strokeRect(cx - 112, cy - 112, 224, 224);
+      c.strokeStyle = "rgba(20,8,10,0.5)"; c.lineWidth = 2; c.strokeRect(cx - 98, cy - 98, 196, 196);
+      c.fillStyle = "rgba(230,200,120,0.5)"; c.beginPath(); c.moveTo(cx, cy - 40); c.lineTo(cx + 40, cy); c.lineTo(cx, cy + 40); c.lineTo(cx - 40, cy); c.closePath(); c.fill();
+    } else { // ลานกลาง: วงกลมตราตรงกลาง
+      c.strokeStyle = "rgba(20,16,12,0.55)"; c.lineWidth = 6; c.beginPath(); c.arc(r.x + r.w / 2, r.y + r.h / 2, 130, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = "rgba(200,170,110,0.35)"; c.lineWidth = 3; c.beginPath(); c.arc(r.x + r.w / 2, r.y + r.h / 2, 100, 0, Math.PI * 2); c.stroke();
+    }
+  }
+  // พรมที่ประตู
+  for (const d of map.doors) {
+    c.fillStyle = "rgba(120,26,30,0.85)";
+    if (d.vertical) c.fillRect(d.x - 70, d.y + 20, d.w + 140, d.h - 40); else c.fillRect(d.x + 20, d.y - 70, d.w - 40, d.h + 140);
+    c.fillStyle = "#3a2616"; // ธรณีประตู
+    if (d.vertical) { c.fillRect(d.x, d.y - 6, d.w, 10); c.fillRect(d.x, d.y + d.h - 4, d.w, 10); torches.push({ x: d.x + d.w / 2, y: d.y - 12 }, { x: d.x + d.w / 2, y: d.y + d.h + 12 }); }
+    else { c.fillRect(d.x - 6, d.y, 10, d.h); c.fillRect(d.x + d.w - 4, d.y, 10, d.h); torches.push({ x: d.x - 12, y: d.y + d.h / 2 }, { x: d.x + d.w + 12, y: d.y + d.h / 2 }); }
+  }
+  // เงาของกำแพง
+  c.fillStyle = "rgba(0,0,0,0.38)";
+  for (const w of map.walls) c.fillRect(w.x + 7, w.y + 9, w.w, w.h);
+  // ตัวกำแพง/เสา/ลัง
+  for (const w of map.walls) {
+    if (w.kind === "crate") {
+      c.fillStyle = "#8a6034"; c.fillRect(w.x, w.y, w.w, w.h);
+      c.strokeStyle = "#4a3018"; c.lineWidth = 3; c.strokeRect(w.x + 1.5, w.y + 1.5, w.w - 3, w.h - 3);
+      c.beginPath(); c.moveTo(w.x + 3, w.y + 3); c.lineTo(w.x + w.w - 3, w.y + w.h - 3); c.moveTo(w.x + w.w - 3, w.y + 3); c.lineTo(w.x + 3, w.y + w.h - 3); c.stroke();
+    } else if (w.kind === "post" || w.kind === "pillar") {
+      const cx = w.x + w.w / 2, cy = w.y + w.h / 2, R = w.w / 2;
+      c.fillStyle = "#4b4642"; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
+      const g = c.createRadialGradient(cx - R * 0.3, cy - R * 0.3, 2, cx, cy, R);
+      g.addColorStop(0, "#a29a90"); g.addColorStop(1, "#5e5851");
+      c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R - 4, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#1e1b19"; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+    } else { // ผนังอิฐหิน
+      c.fillStyle = "#6f6862"; c.fillRect(w.x, w.y, w.w, w.h);
+      c.save(); c.beginPath(); c.rect(w.x, w.y, w.w, w.h); c.clip();
+      c.strokeStyle = "rgba(25,20,18,0.55)"; c.lineWidth = 1.5;
+      const vert = w.h > w.w;
+      const L = vert ? w.h : w.w;
+      for (let k = 0, row = 0; k < 40; k += 12, row++) {
+        c.beginPath();
+        if (vert) { c.moveTo(w.x + k, w.y); c.lineTo(w.x + k, w.y + w.h); } else { c.moveTo(w.x, w.y + k); c.lineTo(w.x + w.w, w.y + k); }
+        c.stroke();
+        for (let q = (row % 2) * 18; q < L; q += 36) {
+          c.beginPath();
+          if (vert) { c.moveTo(w.x + k, w.y + q); c.lineTo(w.x + k + 12, w.y + q); } else { c.moveTo(w.x + q, w.y + k); c.lineTo(w.x + q, w.y + k + 12); }
+          c.stroke();
+        }
+      }
+      c.fillStyle = "rgba(255,255,255,0.07)"; c.fillRect(w.x, w.y, vert ? 4 : w.w, vert ? w.h : 4);
+      c.restore();
+      c.strokeStyle = "#241f1c"; c.lineWidth = 3; c.strokeRect(w.x + 1.5, w.y + 1.5, w.w - 3, w.h - 3);
+    }
+  }
+  // กรอบขอบโลก + ไฟมุมมืด
+  c.strokeStyle = "#1a1614"; c.lineWidth = 28; c.strokeRect(0, 0, map.w, map.h);
+  c.strokeStyle = "rgba(242,181,58,0.5)"; c.lineWidth = 4; c.strokeRect(16, 16, map.w - 32, map.h - 32);
+  return { map, cv, torches };
+}
+function drawRaidMap() {
+  const m = battle.map;
+  if (!raidArt || raidArt.map !== m) raidArt = buildRaidArt(m);
+  const vx = Math.max(0, cam.x - 12), vy = Math.max(0, cam.y - 12), vw = Math.min(m.w - vx, W + 24), vh = Math.min(m.h - vy, H + 24);
+  ctx.drawImage(raidArt.cv, vx, vy, vw, vh, vx, vy, vw, vh);
+  const t = performance.now() / 1000;
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (const tc of raidArt.torches) { // คบไฟที่ประตู
+    if (tc.x < cam.x - 140 || tc.x > cam.x + W + 140 || tc.y < cam.y - 140 || tc.y > cam.y + H + 140) continue;
+    const fl = 0.8 + 0.2 * Math.sin(t * 9 + tc.x * 0.13 + tc.y * 0.07) + 0.08 * Math.sin(t * 23 + tc.x);
+    const g = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 130 * fl);
+    g.addColorStop(0, "rgba(255,170,70,0.34)"); g.addColorStop(1, "rgba(255,120,30,0)");
+    ctx.fillStyle = g; ctx.fillRect(tc.x - 140, tc.y - 140, 280, 280);
+    ctx.fillStyle = "rgba(255,225,140," + (0.85 * fl).toFixed(2) + ")"; ctx.beginPath(); ctx.arc(tc.x, tc.y, 5 * fl, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const rf of roomFlash) { // ห้องที่ศัตรูเพิ่งโผล่: แดงวาบเป็นจังหวะ
+    const r = m.rooms.find((q) => q.id === rf.room);
+    if (!r) continue;
+    const a = Math.max(0, rf.t / 1.1);
+    const g = ctx.createRadialGradient(r.x + r.w / 2, r.y + r.h / 2, 20, r.x + r.w / 2, r.y + r.h / 2, 330);
+    g.addColorStop(0, "rgba(255,60,40," + (0.34 * a).toFixed(3) + ")"); g.addColorStop(1, "rgba(255,40,20,0)");
+    ctx.fillStyle = g; ctx.fillRect(r.x, r.y, r.w, r.h);
+  }
+  ctx.restore();
+  for (const rf of roomFlash) rf.t -= 1 / 60;
+  roomFlash = roomFlash.filter((q) => q.t > 0);
+}
+function drawRaidMinimap() { // แผนที่ย่อมุมขวาล่าง (พิกัดหน้าจอ)
+  const m = battle.map, S = 130, x0 = W - S - 10, y0 = H - S - 10, k = S / m.w;
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = "rgba(10,8,8,0.7)"; ctx.fillRect(x0 - 3, y0 - 3, S + 6, S + 6);
+  if (raidArt) ctx.drawImage(raidArt.cv, x0, y0, S, S);
+  ctx.strokeStyle = "rgba(242,181,58,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x0 - 3, y0 - 3, S + 6, S + 6);
+  ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + cam.x * k, y0 + cam.y * k, W * k, H * k);
+  for (const f of battle.fighters) {
+    if (f.hp <= 0 || f.def.decoy) continue;
+    ctx.fillStyle = f.team === 0 ? "#6fe3ff" : f.def.boss ? "#ffcf3a" : "#ff4a3a";
+    ctx.beginPath(); ctx.arc(x0 + f.x * k, y0 + f.y * k, f.team === 0 ? 3.4 : f.def.boss ? 3.6 : 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ---------- สนามประจำหมวดศัตรู (โหมดคลื่น): เลือกได้ว่าใช้สนามปกติ หรือสนามธีมตามหมวด (waveCfg.arena = "normal" | "themed") ----------
 // ส่วนที่นิ่งวาดครั้งเดียวลง canvas สำรอง (ตามขนาดสนาม) ส่วนที่ขยับ (ควัน/แสงคบเพลิง) วาดทับทุกเฟรม ตกแต่งอย่างเดียว ไม่มีผลกับการเล่น
 let arenaCache = { key: "", cv: null };
@@ -2897,6 +3051,7 @@ function drawThemedArena(theme) {
 
 function drawArena() {
   // พื้นสนามซ้อม: สีเรียบ เส้นตาราง เส้นกลางสนาม วงกลมกลาง และมุมทอง (ตกแต่งอย่างเดียว ไม่มีผลกับการเล่น)
+  if (battle && battle.map) { drawRaidMap(); return; }
   const theme = arenaThemeNow();
   if (theme) { // สนามประจำหมวดศัตรู (เลือกได้ในหน้าต่างเลือกโหมด) + มุมทองเหมือนเดิม
     drawThemedArena(theme);
@@ -4964,12 +5119,13 @@ function drawDarkness() {
   if (!d) return;
   const k = Math.min(1, d.t / 0.7, (d.life - d.t) / 0.9); // ค่อยๆ มืด / ค่อยๆ สว่างตอนจบ
   if (k <= 0) return;
-  if (darkCv.width !== W || darkCv.height !== H) { darkCv.width = W; darkCv.height = H; }
+  const DW = battle.w, DH = battle.h;
+  if (darkCv.width !== DW || darkCv.height !== DH) { darkCv.width = DW; darkCv.height = DH; }
   const c = darkCv.getContext("2d");
   c.globalCompositeOperation = "source-over";
-  c.clearRect(0, 0, W, H);
+  c.clearRect(0, 0, DW, DH);
   c.fillStyle = "rgba(3,4,16,0.9)";
-  c.fillRect(0, 0, W, H);
+  c.fillRect(0, 0, DW, DH);
   c.globalCompositeOperation = "destination-out";
   for (const f of battle.fighters) {
     if (f.team !== 0 || f.hp <= 0) continue; // วงสว่างรอบผู้เล่น
@@ -6927,12 +7083,13 @@ function render() {
   ctx.save();
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   applyKillZoom();
+  if (battle && cam.on && battle.map) { camUpdate(0.12); ctx.translate(-cam.x, -cam.y); }
   drawArena();
   if (battle) {
     labelRow = 0;
     const keyOf = (def) => charKey(def) || Object.keys(CHARACTERS)[0];
-    if (battle.winner !== null && !killCam) drawWinnerBanner(battle);
-    if (battle.eraser && battle.eraser.cast) drawEraseBackdrop(battle);
+    if (battle.winner !== null && !killCam) screenSpace(() => drawWinnerBanner(battle));
+    if (battle.eraser && battle.eraser.cast) screenSpace(() => drawEraseBackdrop(battle));
     if (battle.slower && battle.slower.cast) drawSlowField(battle);
     drawGhosts();
     // เหม่อลอย = สีจาง/ขาวดำบางส่วน, คนที่ตัดเวลา = ตัวโปร่งแสงเรืองแดง (อยู่นอกความจริง)
@@ -7084,10 +7241,12 @@ function render() {
       ctx.fillText(f.text, f.x, f.y);
     }
     ctx.globalAlpha = 1;
+    screenSpace(() => {
     if (battle.rewind) drawRewindOverlay(battle);
     if (battle.eraser && battle.eraser.cast) drawEraseLabel(battle);
     drawMetaVignette();
     drawWaveHud(battle);
+    if (battle.map) drawRaidMinimap();
     for (const f of battle.fighters) {
       if (!f.cast || f.hp <= 0) continue;
       const c = f.cast;
@@ -7100,6 +7259,7 @@ function render() {
       ctx.fillStyle = "rgba(255,255,255," + Math.min(1, screenFlash).toFixed(3) + ")";
       ctx.fillRect(0, 0, W, H);
     }
+    });
   } else {
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";

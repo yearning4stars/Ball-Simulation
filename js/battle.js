@@ -30,6 +30,7 @@ class Battle {
     this.w = width;
     this.h = height;
     this.rng = rng;
+    this.map = null; // แผนที่ใหญ่มีกำแพง (setMap): {w,h,walls,rooms}
     this.time = 0;
     this.projectiles = [];
     this.waves = []; // คลื่นเสียงที่กำลังแผ่ออก
@@ -405,6 +406,7 @@ class Battle {
         const hasFoe = enemy.team !== f.team && enemy !== f;
         if (f.def.kite && hasFoe && !f.cast) this._kite(f, fdt); // รักษาระยะ
         if (f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
+        if (this.map && hasFoe && !f.cast && !f.def.blind) this._hunt(f, enemy, fdt); // แผนที่ใหญ่: เดินเข้าหาเป้า/อ้อมกำแพง
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
       }
       // มองเห็นอนาคตตลอดเวลา (Glitchmobile: แบบ Isagi แต่ไม่มีหมดเวลา) ระหว่างพุ่ง Blitz ไม่หลบ (ไม่งั้นท่าเพี้ยน)
@@ -476,7 +478,7 @@ class Battle {
     };
     // รวมผู้เล่นเป็นกลุ่มกลางสนาม
     const heroes = this.fighters.filter((f) => f.team === 0);
-    const R = heroes.length > 1 ? Math.min(this.w, this.h) * 0.09 : 0;
+    const R = heroes.length > 1 ? Math.min(this.w, this.h) * (this.map ? 0.04 : 0.09) : 0;
     heroes.forEach((f, i) => {
       const a = -Math.PI / 2 + (i / heroes.length) * Math.PI * 2;
       f.x = this.w / 2 + Math.cos(a) * R;
@@ -497,7 +499,8 @@ class Battle {
     return this.fighters.filter((f) => f.team === 1 && f.hp > 0 && !f.minion).length; // สมุนที่ถูกเรียกมาไม่นับรวมโควตาศัตรูบนสนาม
   }
 
-  _spawnEnemy(def) {
+  _spawnEnemy(def, at) {
+    if (this.map) return this._spawnInRoom(def, at);
     // เกิดที่ขอบสนามด้านใดด้านหนึ่ง หันเข้าหาศูนย์กลาง
     const m = def.radius + 8;
     const side = Math.floor(this.rng() * 4);
@@ -2561,6 +2564,7 @@ class Battle {
 
   // หมุนทิศความเร็วของ f เข้าหาศัตรู ไม่เกิน maxTurn เรเดียน
   _steer(f, enemy, maxTurn) {
+    if (this.map && enemy !== f && enemy.hp !== undefined) enemy = this._navPoint(f, enemy); // แผนที่มีกำแพง: เล็งไปจุดผ่านทางแทน
     const want = Math.atan2(enemy.y - f.y, enemy.x - f.x);
     const cur = Math.atan2(f.vy, f.vx);
     let diff = want - cur;
@@ -2824,7 +2828,7 @@ class Battle {
       if (f.hp <= 0 && f.def.rallyDefs && !f.rallied) { // กัปตันล้ม: เป่าแตรเรียกพวกวิ่งเข้ามาจากขอบสนาม
         f.rallied = true;
         const from = this.fighters.length;
-        for (const d of f.def.rallyDefs) this._spawnEnemy(Object.assign({}, d));
+        for (const d of f.def.rallyDefs) this._spawnEnemy(Object.assign({}, d), { x: f.x, y: f.y });
         for (let i = from; i < this.fighters.length; i++) { // พวกที่เรียกมา = ตัวละครเสริม: ไม่นับในโควตา/จำนวนศัตรู/คะแนนกำจัด และไม่ต้องฆ่าให้หมดเพื่อผ่านคลื่น
           const g = this.fighters[i];
           g.minion = true; g.reinforce = true; g.owner = null; g.life = Infinity; // minion = ไม่นับในลิมิตศัตรูตอนเกิดคลื่น (maxAlive) แต่ยังนับในหลอด Raid/จำนวนเหลือ และต้องฆ่าให้หมดเพื่อผ่านคลื่น
@@ -3052,6 +3056,165 @@ class Battle {
     if (f.x > this.w - f.r) { f.x = this.w - f.r; f.vx = -Math.abs(f.vx); this._wallBounce(f); }
     if (f.y < f.r) { f.y = f.r; f.vy = Math.abs(f.vy); this._wallBounce(f); }
     if (f.y > this.h - f.r) { f.y = this.h - f.r; f.vy = -Math.abs(f.vy); this._wallBounce(f); }
+    if (this.map && f.def.name !== "Vex") this._wallPush(f); // Vex บินทะลุกำแพงได้
+  }
+
+  // ---------- แผนที่ใหญ่ (ป้อม Raid): กำแพง / นำทาง / เกิดในห้อง ----------
+  setMap(map) {
+    this.map = map;
+    this._navG = {};
+  }
+
+  // วงกลมชนกำแพงสี่เหลี่ยม: ดันออก + สะท้อน/ไถลตามผนัง
+  _wallPush(f) {
+    for (let it = 0; it < 2; it++) {
+      for (const wl of this.map.walls) {
+        const cx = Math.max(wl.x, Math.min(wl.x + wl.w, f.x));
+        const cy = Math.max(wl.y, Math.min(wl.y + wl.h, f.y));
+        const dx = f.x - cx, dy = f.y - cy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= f.r * f.r) continue;
+        let nx, ny, pen;
+        if (d2 > 1e-6) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; pen = f.r - d; }
+        else {
+          const l = f.x - wl.x, r = wl.x + wl.w - f.x, t = f.y - wl.y, b = wl.y + wl.h - f.y, m = Math.min(l, r, t, b);
+          if (m === l) { nx = -1; ny = 0; pen = l + f.r; } else if (m === r) { nx = 1; ny = 0; pen = r + f.r; }
+          else if (m === t) { nx = 0; ny = -1; pen = t + f.r; } else { nx = 0; ny = 1; pen = b + f.r; }
+        }
+        f.x += nx * pen; f.y += ny * pen;
+        const vn = f.vx * nx + f.vy * ny;
+        if (vn < 0) { f.vx -= 1.4 * vn * nx; f.vy -= 1.4 * vn * ny; }
+        if (Math.hypot(f.vx, f.vy) < 1) { const a = Math.atan2(ny, nx) + (this.rng() - 0.5); f.vx = Math.cos(a); f.vy = Math.sin(a); }
+        const kn = f.knockX * nx + f.knockY * ny;
+        if (kn < 0) { f.knockX -= kn * nx; f.knockY -= kn * ny; }
+      }
+    }
+  }
+
+  // เส้นตรง (x0,y0)->(x1,y1) ตัดกำแพงหรือไม่ (ขยายกำแพงออก pad)
+  _segBlocked(x0, y0, x1, y1, pad) {
+    const dx = x1 - x0, dy = y1 - y0;
+    for (const wl of this.map.walls) {
+      let tmin = 0, tmax = 1, ok = true;
+      const lo = [wl.x - pad, wl.y - pad], hi = [wl.x + wl.w + pad, wl.y + wl.h + pad];
+      const o = [x0, y0], dd = [dx, dy];
+      for (let a = 0; a < 2; a++) {
+        if (Math.abs(dd[a]) < 1e-9) { if (o[a] < lo[a] || o[a] > hi[a]) { ok = false; break; } }
+        else {
+          let t1 = (lo[a] - o[a]) / dd[a], t2 = (hi[a] - o[a]) / dd[a];
+          if (t1 > t2) { const q = t1; t1 = t2; t2 = q; }
+          tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+          if (tmin > tmax) { ok = false; break; }
+        }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  _navGrid(inf) {
+    if (this._navG[inf]) return this._navG[inf];
+    const C = 30, nx = Math.ceil(this.w / C), ny = Math.ceil(this.h / C);
+    const blk = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = (i + 0.5) * C, y = (j + 0.5) * C;
+      let b = x < inf || y < inf || x > this.w - inf || y > this.h - inf;
+      if (!b) for (const wl of this.map.walls) if (x > wl.x - inf && x < wl.x + wl.w + inf && y > wl.y - inf && y < wl.y + wl.h + inf) { b = true; break; }
+      blk[j * nx + i] = b ? 1 : 0;
+    }
+    return (this._navG[inf] = { C, nx, ny, blk });
+  }
+
+  // จุดที่ควรเดินไปเพื่อไปหา t: เห็นกันตรงๆ = ไปตรงๆ, ถูกกำแพงกั้น = หาทางด้วย BFS บนกริดแล้วดึงเส้นให้ตรงที่สุด
+  _navPoint(f, t) {
+    const c = f._nav;
+    if (c && c.tm > this.time && Math.hypot(c.ex - t.x, c.ey - t.y) < 70) return c.p;
+    const pad = f.r * 0.9;
+    let res = t;
+    if (this._segBlocked(f.x, f.y, t.x, t.y, pad)) {
+      const g = this._navGrid(f.r > 34 ? 56 : 32);
+      const free = (x, y) => { // เซลล์ว่างที่ใกล้จุดนี้สุด
+        let ci = Math.max(0, Math.min(g.nx - 1, Math.floor(x / g.C))), cj = Math.max(0, Math.min(g.ny - 1, Math.floor(y / g.C)));
+        if (!g.blk[cj * g.nx + ci]) return cj * g.nx + ci;
+        for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+          if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+          const i = ci + di, j = cj + dj;
+          if (i >= 0 && j >= 0 && i < g.nx && j < g.ny && !g.blk[j * g.nx + i]) return j * g.nx + i;
+        }
+        return -1;
+      };
+      const s = free(f.x, f.y), e = free(t.x, t.y);
+      if (s >= 0 && e >= 0) {
+        const par = new Int32Array(g.nx * g.ny).fill(-2);
+        const q = [e]; par[e] = -1;
+        let found = s === e;
+        for (let h = 0; h < q.length && !found; h++) {
+          const u = q[h], ui = u % g.nx, uj = (u / g.nx) | 0;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const i = ui + di, j = uj + dj;
+            if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) continue;
+            const v = j * g.nx + i;
+            if (par[v] !== -2 || g.blk[v]) continue;
+            par[v] = u; q.push(v);
+            if (v === s) { found = true; break; }
+          }
+        }
+        if (found) {
+          let u = s, best = null;
+          for (let k = 0; k < 60 && u >= 0; k++) {
+            const px = ((u % g.nx) + 0.5) * g.C, py = (((u / g.nx) | 0) + 0.5) * g.C;
+            if (k > 0 && !this._segBlocked(f.x, f.y, px, py, pad)) best = { x: px, y: py };
+            u = par[u];
+          }
+          if (best) res = best;
+        }
+      }
+    }
+    f._nav = { p: res, ex: t.x, ey: t.y, tm: this.time + 0.2 + this.rng() * 0.1 };
+    return res;
+  }
+
+  // แผนที่ใหญ่: ตัวที่อยู่ไกล/ถูกกำแพงบังต้องเดินเข้าหาเป้าเอง (ไม่งั้นเด้งไปมาไม่เจอกัน)
+  _hunt(f, enemy, dt) {
+    if (f.stun > 0 || enemy === f) return;
+    const d = Math.hypot(enemy.x - f.x, enemy.y - f.y);
+    const los = !this._segBlocked(f.x, f.y, enemy.x, enemy.y, 0);
+    const k = f.def.kite;
+    if (!los || (!k && d > f.r + enemy.r + 230) || (k && d > k.keep * 1.7)) this._steer(f, enemy, 4 * dt);
+  }
+
+  // เกิดในห้องของป้อม (ห้องที่อยู่ห่างผู้เล่น) พร้อมโจมตีได้ทันที / at = เกิดรอบจุดนี้ (พวกที่กัปตันเรียก)
+  _spawnInRoom(def, at) {
+    const heroes = this.fighters.filter((f) => f.team === 0 && f.hp > 0);
+    const near = (x, y) => heroes.reduce((m, h) => Math.min(m, Math.hypot(h.x - x, h.y - y)), Infinity);
+    let rm = null, cx, cy;
+    if (at) { cx = at.x; cy = at.y; }
+    else {
+      const rooms = this.map.rooms.filter((r) => r.kind === "room");
+      let cand = rooms.filter((r) => near(r.x + r.w / 2, r.y + r.h / 2) > 420 && r.id !== this._lastRoom);
+      if (!cand.length) cand = rooms.filter((r) => r.id !== this._lastRoom);
+      rm = cand[Math.floor(this.rng() * cand.length)];
+      this._lastRoom = rm.id;
+      const sp = rm.spawns[Math.floor(this.rng() * rm.spawns.length)];
+      cx = sp.x; cy = sp.y;
+    }
+    const n = def.pack || 1;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.rng();
+      const rr = n > 1 || at ? def.radius * 2.4 : 0;
+      let px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+      if (this._segBlocked(cx, cy, px, py, 0) || this._pointInWall(px, py, def.radius)) { px = cx; py = cy; }
+      const tgt = heroes.length ? heroes.reduce((m, h) => (Math.hypot(h.x - px, h.y - py) < Math.hypot(m.x - px, m.y - py) ? h : m)) : { x: this.w / 2, y: this.h / 2 };
+      const f = this._makeFighter(n > 1 ? Object.assign({}, def) : def, px, py, Math.atan2(tgt.y - py, tgt.x - px));
+      f.team = 1; f.idx = -1; f.skin = def.skin; f.isEnemy = true;
+      this.fighters.push(f);
+      this.events.push({ type: "enemySpawn", x: px, y: py, boss: !!def.boss, room: rm ? rm.id : null });
+    }
+  }
+
+  _pointInWall(x, y, r) {
+    for (const wl of this.map.walls) if (x > wl.x - r && x < wl.x + wl.w + r && y > wl.y - r && y < wl.y + wl.h + r) return true;
+    return false;
   }
 
   _wallBounce(f) {
@@ -3815,6 +3978,11 @@ class Battle {
         if (scored) this._scoreBasket(p.owner, p.scoreMind * (p.three ? 1 : 0.5), p.scoreDamage);
         else this.events.push({ type: "rim", x: p.hoop.x, y: p.hoop.y }); // ชนห่วงแล้วเด้งออก
         this._dropBall(p.hoop, scored, p.r);
+        continue;
+      }
+      if (this.map && !p.dead && this._segBlocked(ox, oy, p.x, p.y, 0)) { // กระสุนชนกำแพง (ลูกที่ลอยสูง lob/hoop ผ่านไปแล้วข้างบน)
+        p.dead = true;
+        this.events.push({ type: "projWall", x: p.x, y: p.y, dx: p.dx, dy: p.dy, color: p.color });
         continue;
       }
       for (const target of p.hoop ? [] : this._foes(p.owner)) { // ลูกชู้ตเข้าแป้นลอยเหนือหัวศัตรู ไม่โดนใครระหว่างทาง

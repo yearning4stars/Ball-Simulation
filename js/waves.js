@@ -177,7 +177,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // Enchanter: ยืนหลังเพื่อน เสกมนตร์เสริมพลังให้พวกเดียวกัน 3 ตัวที่ใกล้ที่สุด (ดาเมจ +40% วิ่งเร็ว +25% โดนดาเมจลด 30% นาน 8 วินาที) / ไม่มีใครให้เสริมและถูกประชิดก็ใช้สมุดเวทฟาดระยะใกล้
     enchanter: {
-      name: "Enchanter", color: "#5b6fd6", hp: 10, speed: 72, book: true,
+      name: "Enchanter", color: "#5b6fd6", hp: 14, speed: 72, book: true,
       squadRole: "support", // สื่อสารกับกอง: ตอบสัญญาณบุกด้วยการเสริมมนตร์ / โดนประชิดแล้วร้องเรียกให้พวกมาช่วย (battle.js _squad)
       kite: { keep: 340, flee: 9, strafe: 1.0, behind: true, maxDist: 430 }, // หลบอยู่หลังกองทัพเสมอ
       skills: [
@@ -188,7 +188,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // กัปตันถือธง (คนขี่ที่ลงมาจาก Ravager): ใช้รูปเดียวกับ Pillager + ธงที่หลัง ตายแล้วเรียก Pillager 2 + Vindicator 1 วิ่งเข้ามาจากขอบสนาม
     captain: {
-      name: "Pillager Captain", color: "#8a2f2f", imageRole: "spitter", hp: 12, speed: 84, squadRole: "caller", banner: true,
+      name: "Pillager Captain", color: "#8a2f2f", imageRole: "spitter", hp: 28, speed: 84, squadRole: "caller", banner: true,
       rally: ["spitter", "spitter", "walker"],
       skills: [{ type: "projectile", name: "ยิงหน้าไม้ (กัปตัน)", shape: "arrow", cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 9, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 }],
     },
@@ -350,6 +350,45 @@ function surviveConfig(catId, total, heroes) {
   };
 }
 
+
+// ---------- แผนที่ป้อม Raid (หมวด Illager): 3x3 ห้อง ห้องกลางเป็นลานให้ผู้เล่น อีก 8 ห้องเป็นที่ศัตรูออกมา ----------
+// walls = สี่เหลี่ยมตันที่กันทุกอย่าง (ผนัง เสา ลัง) ยกเว้นของที่ลอยสูง / rooms[].spawns = จุดที่ศัตรูโผล่ / doors = ช่องประตู (ไว้วาด)
+function buildRaidMap() {
+  const S = 600, T = 36, DW = 170, N = 3;
+  const walls = [], doors = [], rooms = [];
+  const wall = (x, y, w, h, kind) => walls.push({ x, y, w, h, kind: kind || "wall" });
+  for (let line = 1; line < N; line++) {
+    for (let k = 0; k < N; k++) {
+      const dc = k * S + S / 2 + (((k + line) % 2) ? 55 : -55); // ประตูเยื้องกลางผนังเล็กน้อย
+      const a = k * S, b = (k + 1) * S;
+      // ผนังแนวตั้ง x = line*S (เว้นช่องประตู)
+      wall(line * S - T / 2, a, T, dc - DW / 2 - a);
+      wall(line * S - T / 2, dc + DW / 2, T, b - (dc + DW / 2));
+      doors.push({ x: line * S - T / 2, y: dc - DW / 2, w: T, h: DW, vertical: true });
+      // ผนังแนวนอน y = line*S
+      const dc2 = k * S + S / 2 + (((k + line) % 2) ? -55 : 55);
+      wall(a, line * S - T / 2, dc2 - DW / 2 - a, T);
+      wall(dc2 + DW / 2, line * S - T / 2, b - (dc2 + DW / 2), T);
+      doors.push({ x: dc2 - DW / 2, y: line * S - T / 2, w: DW, h: T, vertical: false });
+    }
+  }
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const x = c * S, y = r * S, court = c === 1 && r === 1;
+    const sz = court ? 70 : 56;
+    for (const [ox, oy] of [[150, 150], [450, 150], [150, 450], [450, 450]]) wall(x + ox - sz / 2, y + oy - sz / 2, sz, sz, court ? "pillar" : "post");
+    if (!court) { // ลังสินค้า/ถังมุมห้อง
+      wall(x + 62, y + 62, 46, 46, "crate"); wall(x + 492, y + 492, 46, 46, "crate");
+      if ((r + c) % 2) wall(x + 492, y + 62, 46, 46, "crate"); else wall(x + 62, y + 492, 46, 46, "crate");
+    }
+    const ids = ["nw", "n", "ne", "w", "court", "e", "sw", "s", "se"];
+    rooms.push({
+      id: ids[r * N + c], kind: court ? "court" : "room", x, y, w: S, h: S,
+      spawns: court ? [] : [{ x: x + 300, y: y + 300 }, { x: x + 300, y: y + 210 }, { x: x + 300, y: y + 390 }, { x: x + 215, y: y + 300 }, { x: x + 385, y: y + 300 }],
+    });
+  }
+  return { id: "raid", w: S * N, h: S * N, thick: T, walls, doors, rooms, start: { x: S * 1.5, y: S * 1.5 } };
+}
+
 // รายการภาพที่ต้องโหลด: [{key, src}] เฉพาะหมวดที่ใช้ PNG
 function enemyImageList() {
   const out = [];
@@ -362,4 +401,4 @@ function enemyImageList() {
 }
 
 if (typeof window !== "undefined") (window.BB_FILES = window.BB_FILES || {}).waves = 41;
-if (typeof module !== "undefined") module.exports = { ENEMY_CATEGORIES, ENEMY_ROLES, makeEnemyDef, waveRoster, surviveConfig };
+if (typeof module !== "undefined") module.exports = { buildRaidMap, ENEMY_CATEGORIES, ENEMY_ROLES, makeEnemyDef, waveRoster, surviveConfig };
