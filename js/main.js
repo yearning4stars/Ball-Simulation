@@ -1639,7 +1639,7 @@ function killZoom() {
 function applyKillZoom() {
   const z = killZoom();
   if (!killCam || z <= 1.001) return;
-  const kfx = killCam.fx - (cam.on ? cam.x : 0), kfy = killCam.fy - (cam.on ? cam.y : 0);
+  const kfx = (killCam.fx - (cam.on ? cam.x : 0)) * (cam.on ? cam.zoom : 1), kfy = (killCam.fy - (cam.on ? cam.y : 0)) * (cam.on ? cam.zoom : 1);
   let tx = W / 2 - kfx * z, ty = H / 2 - kfy * z;
   tx = Math.min(0, Math.max(W - W * z, tx));
   ty = Math.min(0, Math.max(H - H * z, ty));
@@ -2788,7 +2788,7 @@ function updateEffects(dt) {
 
 // ---------- วาด ----------
 // ---------- ป้อม Raid (แผนที่ใหญ่ + กล้องตามผู้เล่น): วาดพื้น/กำแพง/ประตูลงแคนวาสใหญ่ครั้งเดียวแล้วตัดเฉพาะส่วนที่กล้องเห็น ----------
-let cam = { x: 0, y: 0, on: false, mode: "auto" }; // mode: "auto" (ตามกลุ่ม) | "free" (เลื่อนเอง) | เลข = โฟกัสผู้เล่นคนนั้น (idx)
+let cam = { x: 0, y: 0, on: false, mode: "auto", zoom: 1 }; // mode: "auto" (ตามกลุ่ม) | "free" (เลื่อนเอง) | เลข = โฟกัสผู้เล่นคนนั้น (idx)
 const camKeys = {};
 let camChips = [];
 let raidArt = null; // { map, cv, torches }
@@ -2796,27 +2796,35 @@ let roomFlash = []; // ห้องที่เพิ่งมีศัตรู
 function camSnap() {
   cam.on = !!(battle && battle.map);
   cam.mode = "auto";
+  cam.zoom = 1;
   if (cam.on) camUpdate(1);
 }
 function camUpdate(k) {
-  const m = battle.map;
-  const clampCam = () => { cam.x = Math.max(0, Math.min(m.w - W, cam.x)); cam.y = Math.max(0, Math.min(m.h - H, cam.y)); };
-  const kx = (camKeys.ArrowRight ? 1 : 0) - (camKeys.ArrowLeft ? 1 : 0), ky = (camKeys.ArrowDown ? 1 : 0) - (camKeys.ArrowUp ? 1 : 0);
-  if (kx || ky) { cam.mode = "free"; cam.x += kx * 11; cam.y += ky * 11; clampCam(); return; } // ลูกศร = เลื่อนกล้องเอง
+  const m = battle.map, VW = W / cam.zoom, VH = H / cam.zoom; // พื้นที่โลกที่เห็นบนจอ (ซูมออก = เห็นกว้างขึ้น)
+  const clampCam = () => { cam.x = Math.max(0, Math.min(m.w - VW, cam.x)); cam.y = Math.max(0, Math.min(m.h - VH, cam.y)); };
+  const kx = (camKeys.ArrowRight || camKeys.d || camKeys.D ? 1 : 0) - (camKeys.ArrowLeft || camKeys.a || camKeys.A ? 1 : 0);
+  const ky = (camKeys.ArrowDown || camKeys.s || camKeys.S ? 1 : 0) - (camKeys.ArrowUp || camKeys.w || camKeys.W ? 1 : 0);
+  if (kx || ky) { cam.mode = "free"; cam.x += (kx * 11) / cam.zoom; cam.y += (ky * 11) / cam.zoom; clampCam(); return; } // ลูกศร/WASD = เลื่อนกล้องเอง
   if (cam.mode === "free") { clampCam(); return; }
-  let hs = battle.fighters.filter((f) => f.team === 0 && f.hp > 0);
+  const hs = battle.fighters.filter((f) => f.team === 0 && f.hp > 0);
+  const toward = (px, py) => { cam.x += (Math.max(0, Math.min(m.w - VW, px - VW / 2)) - cam.x) * k; cam.y += (Math.max(0, Math.min(m.h - VH, py - VH / 2)) - cam.y) * k; };
   if (typeof cam.mode === "number") {
     const one = hs.filter((f) => f.idx === cam.mode);
-    if (one.length) { const f = one[0]; cam.x += (Math.max(0, Math.min(m.w - W, f.x - W / 2)) - cam.x) * k; cam.y += (Math.max(0, Math.min(m.h - H, f.y - H / 2)) - cam.y) * k; return; }
+    if (one.length) { toward(one[0].x, one[0].y); return; }
     cam.mode = "auto"; // คนที่โฟกัสตายแล้ว: กลับโหมดอัตโนมัติ
   }
   if (!hs.length) return;
   let sx = 0, sy = 0;
   for (const f of hs) { sx += f.x; sy += f.y; }
   sx /= hs.length; sy /= hs.length;
-  if (hs.some((f) => Math.hypot(f.x - sx, f.y - sy) > 300)) { sx = hs[0].x; sy = hs[0].y; } // แยกกันไกลเกินจอ: ตามคนแรกที่ยังรอด
-  const tx = Math.max(0, Math.min(m.w - W, sx - W / 2)), ty = Math.max(0, Math.min(m.h - H, sy - H / 2));
-  cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+  if (hs.some((f) => Math.hypot(f.x - sx, f.y - sy) > Math.min(VW, VH) * 0.42)) { sx = hs[0].x; sy = hs[0].y; } // แยกกันไกลเกินจอ: ตามคนแรกที่ยังรอด
+  toward(sx, sy);
+}
+function camZoomBy(f) { // ซูมโดยคงจุดกึ่งกลางจอไว้
+  const cx = cam.x + W / cam.zoom / 2, cy = cam.y + H / cam.zoom / 2;
+  cam.zoom = Math.max(0.4, Math.min(1.6, cam.zoom * f));
+  cam.x = cx - W / cam.zoom / 2; cam.y = cy - H / cam.zoom / 2;
+  if (battle && battle.map) { cam.x = Math.max(0, Math.min(battle.map.w - W / cam.zoom, cam.x)); cam.y = Math.max(0, Math.min(battle.map.h - H / cam.zoom, cam.y)); }
 }
 function drawCamChips() { // ปุ่มเลือกโฟกัสกล้อง (มุมซ้ายล่าง) กดได้ / ลากเมาส์หรือกดลูกศรเพื่อเลื่อนเอง
   camChips = [];
@@ -2826,9 +2834,9 @@ function drawCamChips() { // ปุ่มเลือกโฟกัสกล้
   ctx.font = "700 15px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   let x = 10;
   const y = H - 34, h = 26;
-  ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(x - 4, y - 18, 24 + items.reduce((a, it) => a + (it.mode === "auto" ? 86 : 46), 0), 20);
+  ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(x - 4, y - 18, 84 + items.reduce((a, it) => a + (it.mode === "auto" ? 86 : 46), 0), 20);
   ctx.fillStyle = "#e8d9b0"; ctx.textAlign = "left"; ctx.font = "600 12px " + FONT;
-  ctx.fillText("🎥 กล้อง (ลากเพื่อเลื่อน)", x, y - 8);
+  ctx.fillText("🎥 กล้อง · ลาก/WASD เลื่อน · ล้อเมาส์ซูม", x, y - 8);
   ctx.textAlign = "center"; ctx.font = "700 15px " + FONT;
   for (const it of items) {
     const w = it.mode === "auto" ? 80 : 40, on = cam.mode === it.mode;
@@ -2837,6 +2845,14 @@ function drawCamChips() { // ปุ่มเลือกโฟกัสกล้
     ctx.strokeStyle = "rgba(242,181,58,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x, y + 4, w, h);
     ctx.fillStyle = on ? "#1a1208" : "#f2e6c4"; ctx.fillText(it.t, x + w / 2, y + 4 + h / 2 + 1);
     camChips.push({ x, y: y + 4, w, h, mode: it.mode, dead: it.dead });
+    x += w + 6;
+  }
+  for (const z of [{ t: "−", f: 1 / 1.25 }, { t: "+", f: 1.25 }]) { // ปุ่มซูมออก/เข้า
+    const w = 30;
+    ctx.fillStyle = "rgba(20,16,14,0.8)"; ctx.fillRect(x + 6, y + 4, w, h);
+    ctx.strokeStyle = "rgba(242,181,58,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x + 6, y + 4, w, h);
+    ctx.fillStyle = "#f2e6c4"; ctx.font = "700 20px " + FONT; ctx.fillText(z.t, x + 6 + w / 2, y + 4 + h / 2 + 1);
+    camChips.push({ x: x + 6, y: y + 4, w, h, zoom: z.f });
     x += w + 6;
   }
   ctx.restore();
@@ -2849,23 +2865,26 @@ function drawCamChips() { // ปุ่มเลือกโฟกัสกล้
     if (!cam.on || !battle || !battle.map) return;
     const p = pos(e);
     const chip = camChips.find((c) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h);
-    if (chip) { if (!chip.dead) cam.mode = chip.mode; return; }
+    if (chip) { if (chip.zoom) camZoomBy(chip.zoom); else if (!chip.dead) cam.mode = chip.mode; return; }
     drag = { x: e.clientX, y: e.clientY, sx: p.sx };
     try { cvs.setPointerCapture(e.pointerId); } catch (err) {}
   });
   cvs.addEventListener("pointermove", (e) => {
     if (!drag || !battle || !battle.map) return;
     cam.mode = "free";
-    cam.x -= (e.clientX - drag.x) * drag.sx; cam.y -= (e.clientY - drag.y) * drag.sx;
+    cam.x -= ((e.clientX - drag.x) * drag.sx) / cam.zoom; cam.y -= ((e.clientY - drag.y) * drag.sx) / cam.zoom;
     drag.x = e.clientX; drag.y = e.clientY;
-    cam.x = Math.max(0, Math.min(battle.map.w - W, cam.x)); cam.y = Math.max(0, Math.min(battle.map.h - H, cam.y));
+    cam.x = Math.max(0, Math.min(battle.map.w - W / cam.zoom, cam.x)); cam.y = Math.max(0, Math.min(battle.map.h - H / cam.zoom, cam.y));
   });
+  cvs.addEventListener("wheel", (e) => { if (!cam.on) return; e.preventDefault(); camZoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
   const end = () => { drag = null; };
   cvs.addEventListener("pointerup", end); cvs.addEventListener("pointercancel", end);
   window.addEventListener("keydown", (e) => {
     const tg = e.target && e.target.tagName;
     if (tg === "INPUT" || tg === "SELECT" || tg === "TEXTAREA") return;
-    if (e.key.startsWith("Arrow") && cam.on) { camKeys[e.key] = true; e.preventDefault(); }
+    if (cam.on && (e.key.startsWith("Arrow") || "wasdWASD".includes(e.key) && e.key.length === 1)) { camKeys[e.key] = true; e.preventDefault(); }
+    else if (cam.on && (e.key === "+" || e.key === "=")) camZoomBy(1.15);
+    else if (cam.on && (e.key === "-" || e.key === "_")) camZoomBy(1 / 1.15);
     else if (cam.on && e.key === "0") cam.mode = "auto";
     else if (cam.on && /^[1-4]$/.test(e.key) && battle && battle.fighters.some((f) => f.idx === +e.key - 1 && f.hp > 0)) cam.mode = +e.key - 1;
   });
@@ -2873,7 +2892,7 @@ function drawCamChips() { // ปุ่มเลือกโฟกัสกล้
 })();
 function screenSpace(fn) { // วาดในพิกัดหน้าจอ (ยกเลิกการเลื่อนของกล้องชั่วคราว) เช่น HUD
   if (!cam.on) return fn();
-  ctx.save(); ctx.translate(cam.x, cam.y); fn(); ctx.restore();
+  ctx.save(); ctx.translate(cam.x, cam.y); ctx.scale(1 / cam.zoom, 1 / cam.zoom); fn(); ctx.restore();
 }
 function buildRaidArt(map) {
   const cv = document.createElement("canvas");
@@ -2957,12 +2976,13 @@ function buildRaidArt(map) {
 function drawRaidMap() {
   const m = battle.map;
   if (!raidArt || raidArt.map !== m) raidArt = buildRaidArt(m);
-  const vx = Math.max(0, cam.x - 12), vy = Math.max(0, cam.y - 12), vw = Math.min(m.w - vx, W + 24), vh = Math.min(m.h - vy, H + 24);
+  const VW = W / cam.zoom, VH = H / cam.zoom;
+  const vx = Math.max(0, cam.x - 12), vy = Math.max(0, cam.y - 12), vw = Math.min(m.w - vx, VW + 24), vh = Math.min(m.h - vy, VH + 24);
   ctx.drawImage(raidArt.cv, vx, vy, vw, vh, vx, vy, vw, vh);
   const t = performance.now() / 1000;
   ctx.save(); ctx.globalCompositeOperation = "lighter";
   for (const tc of raidArt.torches) { // คบไฟที่ประตู
-    if (tc.x < cam.x - 140 || tc.x > cam.x + W + 140 || tc.y < cam.y - 140 || tc.y > cam.y + H + 140) continue;
+    if (tc.x < cam.x - 140 || tc.x > cam.x + VW + 140 || tc.y < cam.y - 140 || tc.y > cam.y + VH + 140) continue;
     const fl = 0.8 + 0.2 * Math.sin(t * 9 + tc.x * 0.13 + tc.y * 0.07) + 0.08 * Math.sin(t * 23 + tc.x);
     const g = ctx.createRadialGradient(tc.x, tc.y, 2, tc.x, tc.y, 130 * fl);
     g.addColorStop(0, "rgba(255,170,70,0.34)"); g.addColorStop(1, "rgba(255,120,30,0)");
@@ -2988,7 +3008,7 @@ function drawRaidMinimap() { // แผนที่ย่อมุมขวาล
   ctx.fillStyle = "rgba(10,8,8,0.7)"; ctx.fillRect(x0 - 3, y0 - 3, S + 6, S + 6);
   if (raidArt) ctx.drawImage(raidArt.cv, x0, y0, S, S);
   ctx.strokeStyle = "rgba(242,181,58,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x0 - 3, y0 - 3, S + 6, S + 6);
-  ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + cam.x * k, y0 + cam.y * k, W * k, H * k);
+  ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + cam.x * k, y0 + cam.y * k, (W / cam.zoom) * k, (H / cam.zoom) * k);
   for (const f of battle.fighters) {
     if (f.hp <= 0 || f.def.decoy) continue;
     ctx.fillStyle = f.team === 0 ? "#6fe3ff" : f.def.boss ? "#ffcf3a" : "#ff4a3a";
@@ -7148,7 +7168,7 @@ function render() {
   ctx.save();
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   applyKillZoom();
-  if (battle && cam.on && battle.map) { camUpdate(0.12); ctx.translate(-cam.x, -cam.y); }
+  if (battle && cam.on && battle.map) { camUpdate(0.12); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -cam.y); }
   drawArena();
   if (battle) {
     labelRow = 0;
