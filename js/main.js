@@ -2802,8 +2802,8 @@ function camSnap() {
 function camUpdate(k) {
   const m = battle.map, VW = W / cam.zoom, VH = H / cam.zoom; // พื้นที่โลกที่เห็นบนจอ (ซูมออก = เห็นกว้างขึ้น)
   const clampCam = () => { cam.x = Math.max(0, Math.min(m.w - VW, cam.x)); cam.y = Math.max(0, Math.min(m.h - VH, cam.y)); };
-  const kx = (camKeys.ArrowRight || camKeys.d || camKeys.D ? 1 : 0) - (camKeys.ArrowLeft || camKeys.a || camKeys.A ? 1 : 0);
-  const ky = (camKeys.ArrowDown || camKeys.s || camKeys.S ? 1 : 0) - (camKeys.ArrowUp || camKeys.w || camKeys.W ? 1 : 0);
+  const kx = (camKeys.ArrowRight || camKeys.KeyD ? 1 : 0) - (camKeys.ArrowLeft || camKeys.KeyA ? 1 : 0); // ใช้ e.code (ตำแหน่งปุ่ม) ไม่ใช้ e.key เพราะแป้นพิมพ์ไทยจะได้ตัวอักษรไทยแทน
+  const ky = (camKeys.ArrowDown || camKeys.KeyS ? 1 : 0) - (camKeys.ArrowUp || camKeys.KeyW ? 1 : 0);
   if (kx || ky) { cam.mode = "free"; cam.x += (kx * 11) / cam.zoom; cam.y += (ky * 11) / cam.zoom; clampCam(); return; } // ลูกศร/WASD = เลื่อนกล้องเอง
   if (cam.mode === "free") { clampCam(); return; }
   const hs = battle.fighters.filter((f) => f.team === 0 && f.hp > 0);
@@ -2882,13 +2882,15 @@ function drawCamChips() { // ปุ่มเลือกโฟกัสกล้
   window.addEventListener("keydown", (e) => {
     const tg = e.target && e.target.tagName;
     if (tg === "INPUT" || tg === "SELECT" || tg === "TEXTAREA") return;
-    if (cam.on && (e.key.startsWith("Arrow") || "wasdWASD".includes(e.key) && e.key.length === 1)) { camKeys[e.key] = true; e.preventDefault(); }
-    else if (cam.on && (e.key === "+" || e.key === "=")) camZoomBy(1.15);
-    else if (cam.on && (e.key === "-" || e.key === "_")) camZoomBy(1 / 1.15);
-    else if (cam.on && e.key === "0") cam.mode = "auto";
-    else if (cam.on && /^[1-4]$/.test(e.key) && battle && battle.fighters.some((f) => f.idx === +e.key - 1 && f.hp > 0)) cam.mode = +e.key - 1;
+    const c = e.code;
+    if (cam.on && (c.startsWith("Arrow") || c === "KeyW" || c === "KeyA" || c === "KeyS" || c === "KeyD")) { camKeys[c] = true; e.preventDefault(); }
+    else if (cam.on && (c === "Equal" || c === "NumpadAdd")) camZoomBy(1.15);
+    else if (cam.on && (c === "Minus" || c === "NumpadSubtract")) camZoomBy(1 / 1.15);
+    else if (cam.on && (c === "Digit0" || c === "Numpad0")) cam.mode = "auto";
+    else if (cam.on && /^(Digit|Numpad)[1-4]$/.test(c) && battle && battle.fighters.some((f) => f.idx === +c.slice(-1) - 1 && f.hp > 0)) cam.mode = +c.slice(-1) - 1;
   });
-  window.addEventListener("keyup", (e) => { delete camKeys[e.key]; });
+  window.addEventListener("keyup", (e) => { delete camKeys[e.code]; });
+  window.addEventListener("blur", () => { for (const k in camKeys) delete camKeys[k]; });
 })();
 function screenSpace(fn) { // วาดในพิกัดหน้าจอ (ยกเลิกการเลื่อนของกล้องชั่วคราว) เช่น HUD
   if (!cam.on) return fn();
