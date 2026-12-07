@@ -95,7 +95,7 @@ ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
   mcDeath: true,
   icon: "🏹",
-  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ร่างเงา+ความมืด+วาร์ป+แดช+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : Enchanter 4 : ขี่ Ravager 1 : Illusioner 1) · Enchanter เสกมนตร์เสริมพลังให้พวกเดียวกัน · Pillager ที่ลงมาจาก Ravager เป็นกัปตันถือธง ตายแล้วเรียกพวกมาเพิ่ม · ใส่รูปที่ assets/enemies/mc_pillager/ (enchanter.png / captain.png ใช้รูป spitter แทนได้)",
+  desc: "กองโจมตีหมู่บ้าน: Vindicator ถือขวาน · Vex บินพุ่ง · Pillager ยิงหน้าไม้ (เยอะ) · Ravager เป็นมินิบอส · Witch โยนยา · Evoker เรียกเขี้ยว+Vex · Pillager ขี่ Ravager · Illusioner ร่างเงา+ความมืด+วาร์ป+แดช+ธนูมืดบอดเป็นบอสคลื่น 10 (สัดส่วนรวม 10 คลื่น Pillager 28 : Vindicator 17 : Ravager 3 : Witch 7 : Evoker 2 : Enchanter 4 : ขี่ Ravager 1 : Illusioner 1) · Enchanter เสกมนตร์เสริมพลังให้พวกเดียวกัน · Pillager ที่ลงมาจาก Ravager เป็นกัปตัน ตายแล้วเรียกกองเสริมที่แกร่งกว่า (ในป้อมจะโผล่ห้องที่ไกลที่สุด) · ใส่รูปที่ assets/enemies/mc_pillager/ (enchanter.png / ต้องมี captain.png)",
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.4, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย (Vex 1 รายการ = 3 ตัว เลยลดจำนวนรายการลง)
@@ -188,7 +188,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // กัปตันถือธง (คนขี่ที่ลงมาจาก Ravager): ใช้รูปเดียวกับ Pillager + ธงที่หลัง ตายแล้วเรียก Pillager 2 + Vindicator 1 วิ่งเข้ามาจากขอบสนาม
     captain: {
-      name: "Pillager Captain", color: "#8a2f2f", imageRole: "spitter", hp: 28, speed: 84, squadRole: "caller", banner: true,
+      name: "Pillager Captain", color: "#8a2f2f", hp: 28, speed: 84, squadRole: "caller", captain: true, // ใช้รูป captain.png (ไม่มีธง)
       rally: ["spitter", "spitter", "walker"],
       skills: [{ type: "projectile", name: "ยิงหน้าไม้ (กัปตัน)", shape: "arrow", cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 9, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 }],
     },
@@ -295,7 +295,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
       }
       return o;
     }),
-    banner: !!ov.banner, // กัปตันถือธง (main.js วาดธงที่หลัง)
+    captain: !!ov.captain, // กัปตัน: ตายแล้วเป่าแตรเรียกกองเสริม
     rallyDefs: ov.rally ? ov.rally.map((r) => Object.assign(makeEnemyDef(catId, r, n, false, true), { pack: 1 })) : null, // ตายแล้วเรียกพวกเหล่านี้เข้ามา (battle.js _tickMinions)
     dismountDef: ov.dismountRole && !minion ? makeEnemyDef(catId, ov.dismountRole, n, false, true) : null,
   };

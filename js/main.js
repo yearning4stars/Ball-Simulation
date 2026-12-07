@@ -2292,10 +2292,10 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 44, text: "ดื่มยา", life: 0.9, color: "#ff8fd0", size: 20 });
     } else if (e.type === "dismount") {
       spawnParticles(e.x, e.y, e.color || "#6f7478", 14, 220);
-      floaters.push({ x: e.x, y: e.y - 56, text: e.captain ? "กัปตันถือธงลงมาสู้เอง!" : "คนขี่ลงมาสู้เอง!", life: 1.1, color: "#ffb36a", size: 22 });
+      floaters.push({ x: e.x, y: e.y - 56, text: e.captain ? "กัปตันลงมาสู้เอง!" : "คนขี่ลงมาสู้เอง!", life: 1.1, color: "#ffb36a", size: 22 });
       if (e.captain) { illRing(e.x, e.y + 10, 90, "255,170,90", 0.45, 5, { flat: 0.7 }); illDust(e.x, e.y + 10, 8, 150); shake = Math.max(shake, 5); }
     } else if (e.type === "rally") { // กัปตันล้ม: เป่าแตรศึก คลื่นเสียงแผ่ทั้งสนาม + ข้อความ
-      floaters.push({ x: e.x, y: e.y - 70, text: "กัปตันล้ม! เป่าแตรเรียกพวก!", life: 1.8, color: "#ff8a5a", size: 28 });
+      floaters.push({ x: e.x, y: e.y - 70, text: "กัปตันล้ม! เป่าแตรเรียกกองเสริม!", life: 1.8, color: "#ff8a5a", size: 28 });
       illRing(e.x, e.y, 560, "255,110,70", 0.9, 8, { flat: 0.75 });
       illRing(e.x, e.y, 360, "255,200,140", 0.7, 4, { flat: 0.75, delay: 0.12 });
       illRing(e.x, e.y, 170, "255,255,230", 0.5, 3, { flat: 0.75, delay: 0.24 });
@@ -3013,7 +3013,7 @@ function drawRaidMinimap() { // แผนที่ย่อมุมขวาล
   ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + cam.x * k, y0 + cam.y * k, (W / cam.zoom) * k, (H / cam.zoom) * k);
   for (const f of battle.fighters) {
     if (f.hp <= 0 || f.def.decoy) continue;
-    ctx.fillStyle = f.team === 0 ? "#6fe3ff" : f.def.boss ? "#ffcf3a" : "#ff4a3a";
+    ctx.fillStyle = f.team === 0 ? "#6fe3ff" : f.def.boss ? "#ffcf3a" : f.reinforce ? "#ff9a3a" : "#ff4a3a";
     ctx.beginPath(); ctx.arc(x0 + f.x * k, y0 + f.y * k, f.team === 0 ? 3.4 : f.def.boss ? 3.6 : 2.4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
@@ -4199,6 +4199,16 @@ function drawTimeLabel(txt, color) {
 // ---------- โหมดคลื่น: แถบสถานะบนสนาม / แถบเลือดศัตรู / ป้ายใหญ่ตอนเริ่มคลื่น ----------
 let waveBanner = null; // {text, sub, t, boss}
 
+function drawReinforceMark(f) { // วงเรืองใต้เท้าของกองเสริม
+  const t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(f.x, f.y + f.r * 0.7);
+  ctx.scale(1, 0.38);
+  const R = f.r * (1.15 + 0.06 * Math.sin(t * 5 + f.x));
+  ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,90,60,0.9)"; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,215,120,0.95)"; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -t * 30; ctx.beginPath(); ctx.arc(0, 0, R * 0.8, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
 function drawEnemyBar(f) {
   const w = Math.max(36, f.r * 1.5), x = f.x - w / 2, y = f.y - f.r - 15;
   ctx.save();
@@ -4206,6 +4216,11 @@ function drawEnemyBar(f) {
   const ratio = Math.max(0, f.hp / f.maxHp);
   ctx.fillStyle = f.def.boss ? "#ff6a5a" : hpColor(ratio);
   ctx.fillRect(x, y, w * ratio, f.def.boss ? 6 : 4);
+  if (f.reinforce) { // ป้ายกองเสริม: ⚔ + ลูกศรยศเหนือแถบเลือด
+    ctx.font = "700 12px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.strokeText("⚔ กองเสริม", f.x, y - 4);
+    ctx.fillStyle = "#ff9a6a"; ctx.fillText("⚔ กองเสริม", f.x, y - 4);
+  }
   if (f.def.boss) {
     ctx.font = "700 13px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.strokeText("👑 " + f.def.name, f.x, y - 4);
@@ -7199,7 +7214,7 @@ function render() {
       if (f.def.fxStyle) drawRmAura(f);
       if (f.def.decoy) ctx.globalAlpha = 0.42 + 0.18 * Math.sin(performance.now() / 140 + f.x); // ภาพลวงตา: โปร่งแสงกะพริบ
       if (f.enchantT > 0) drawEnchantAura(f); // ถูก Enchanter เสริมมนตร์: ออร่าม่วงใต้เท้า
-      if (f.def.banner) drawBanner(f, true); // ธงของกัปตัน (วาดหลังตัว)
+      if (f.reinforce) drawReinforceMark(f); // กองเสริมของกัปตัน: วงแดงทองใต้เท้า
       if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
       drawFighter(f, keyOf(f.def));
       ctx.globalAlpha = 1;

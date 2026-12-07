@@ -500,8 +500,8 @@ class Battle {
     return this.fighters.filter((f) => f.team === 1 && f.hp > 0 && !f.minion).length; // สมุนที่ถูกเรียกมาไม่นับรวมโควตาศัตรูบนสนาม
   }
 
-  _spawnEnemy(def, at) {
-    if (this.map) return this._spawnInRoom(def, at);
+  _spawnEnemy(def, at, room) {
+    if (this.map) return this._spawnInRoom(def, at, room);
     // เกิดที่ขอบสนามด้านใดด้านหนึ่ง หันเข้าหาศูนย์กลาง
     const m = def.radius + 8;
     const side = Math.floor(this.rng() * 4);
@@ -2826,18 +2826,25 @@ class Battle {
         g.team = 1; g.idx = -1; g.skin = d.skin; g.isEnemy = true;
         g.cds = g.cds.map(() => 0.9);
         this.fighters.push(g);
-        this.events.push({ type: "dismount", x: f.x, y: f.y, color: d.color, captain: !!d.banner });
+        this.events.push({ type: "dismount", x: f.x, y: f.y, color: d.color, captain: !!d.captain });
       }
       if (f.hp <= 0 && f.def.rallyDefs && !f.rallied) { // กัปตันล้ม: เป่าแตรเรียกพวกวิ่งเข้ามาจากขอบสนาม
         f.rallied = true;
         const from = this.fighters.length;
-        for (const d of f.def.rallyDefs) this._spawnEnemy(Object.assign({}, d), { x: f.x, y: f.y });
-        for (let i = from; i < this.fighters.length; i++) { // พวกที่เรียกมา = ตัวละครเสริม: ไม่นับในโควตา/จำนวนศัตรู/คะแนนกำจัด และไม่ต้องฆ่าให้หมดเพื่อผ่านคลื่น
-          const g = this.fighters[i];
-          g.minion = true; g.reinforce = true; g.owner = null; g.life = Infinity; // minion = ไม่นับในลิมิตศัตรูตอนเกิดคลื่น (maxAlive) แต่ยังนับในหลอด Raid/จำนวนเหลือ และต้องฆ่าให้หมดเพื่อผ่านคลื่น
-          if (this.wave) this.wave.raidAdd = (this.wave.raidAdd || 0) + g.hp; // เลือดของพวกเสริมต่อเข้าหลอด Raid
+        // แผนที่ป้อม: กองเสริมทั้งหมดโผล่ห้องเดียวกัน = ห้องที่ไกลจากจุดที่กัปตันตายที่สุด / แผนที่ปกติ: วิ่งเข้าจากขอบสนามเหมือนเดิม
+        let far = null;
+        if (this.map) {
+          let bd = -1;
+          for (const r of this.map.rooms) { if (r.kind !== "room") continue; const d = Math.hypot(r.x + r.w / 2 - f.x, r.y + r.h / 2 - f.y); if (d > bd) { bd = d; far = r; } }
         }
-        this.events.push({ type: "rally", x: f.x, y: f.y, n: f.def.rallyDefs.length });
+        f.def.rallyDefs.forEach((d, k) => this._spawnEnemy(Object.assign({}, d), far ? far.spawns[k % far.spawns.length] : { x: f.x, y: f.y }, far));
+        for (let i = from; i < this.fighters.length; i++) { // กองเสริม = ตัวละครเสริม: แกร่งกว่า (เลือด x2 ดาเมจ x1.4 เร็วขึ้นเล็กน้อย) ไม่นับในโควตา/จำนวนที่เกิดในคลื่น แต่ต่อหลอด Raid และต้องกำจัดให้หมด
+          const g = this.fighters[i];
+          g.minion = true; g.reinforce = true; g.owner = null; g.life = Infinity;
+          g.maxHp = Math.round(g.maxHp * 2); g.hp = g.maxHp;
+          if (this.wave) this.wave.raidAdd = (this.wave.raidAdd || 0) + g.hp; // เลือดของกองเสริมต่อเข้าหลอด Raid
+        }
+        this.events.push({ type: "rally", x: f.x, y: f.y, n: f.def.rallyDefs.length, room: far ? far.id : null });
       }
     }
   }
@@ -3044,7 +3051,7 @@ class Battle {
   _move(f, dt) {
     const dashing = f.dashTimer > 0;
     if (dashing) f.dashTimer -= dt;
-    const target = f.def.speed * (f.def.strongest ? f.def.strongest.speedMult : 1) * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * (f.enchantT > 0 && f.enchant ? f.enchant.speed : 1) * this._moveFatigue(f);
+    const target = f.def.speed * (f.def.strongest ? f.def.strongest.speedMult : 1) * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * (f.enchantT > 0 && f.enchant ? f.enchant.speed : 1) * (f.reinforce ? 1.12 : 1) * this._moveFatigue(f);
     const cur = Math.hypot(f.vx, f.vy) || 1;
     f.vx = (f.vx / cur) * target;
     f.vy = (f.vy / cur) * target;
@@ -3251,10 +3258,10 @@ class Battle {
   }
 
   // เกิดในห้องของป้อม (ห้องที่อยู่ห่างผู้เล่น) พร้อมโจมตีได้ทันที / at = เกิดรอบจุดนี้ (พวกที่กัปตันเรียก)
-  _spawnInRoom(def, at) {
+  _spawnInRoom(def, at, room) {
     const heroes = this.fighters.filter((f) => f.team === 0 && f.hp > 0);
     const near = (x, y) => heroes.reduce((m, h) => Math.min(m, Math.hypot(h.x - x, h.y - y)), Infinity);
-    let rm = null, cx, cy;
+    let rm = room || null, cx, cy;
     if (at) { cx = at.x; cy = at.y; }
     else {
       const rooms = this.map.rooms.filter((r) => r.kind === "room");
@@ -4230,7 +4237,7 @@ class Battle {
 
   // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
   _out(f, dmg) {
-    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1)));
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1)));
   }
 
   // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)
