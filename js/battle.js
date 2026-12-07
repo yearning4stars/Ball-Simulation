@@ -1850,6 +1850,33 @@ class Battle {
     this.events.push({ type: "reflect", x: b.x, y: b.y });
   }
 
+  // บอลชนกำแพงสี่เหลี่ยมของแมพ: ดันออกแล้วสะท้อนตามแนวผนัง (เหมือนเด้งขอบสนาม) บอลที่เตะอยู่ยังเป็นลูกอันตรายต่อ
+  _ballWallBounce(b) {
+    for (let it = 0; it < 3; it++) {
+      let hit = false;
+      for (const wl of this.map.walls) {
+        const cx = Math.max(wl.x, Math.min(wl.x + wl.w, b.x));
+        const cy = Math.max(wl.y, Math.min(wl.y + wl.h, b.y));
+        const dx = b.x - cx, dy = b.y - cy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= b.r * b.r) continue;
+        let nx, ny, pen;
+        if (d2 > 1e-6) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; pen = b.r - d; }
+        else { // จุดศูนย์กลางอยู่ในกำแพง: ดันออกทางด้านที่ใกล้สุด
+          const l = b.x - wl.x, r = wl.x + wl.w - b.x, t = b.y - wl.y, bt = wl.y + wl.h - b.y, m = Math.min(l, r, t, bt);
+          if (m === l) { nx = -1; ny = 0; pen = l + b.r; } else if (m === r) { nx = 1; ny = 0; pen = r + b.r; }
+          else if (m === t) { nx = 0; ny = -1; pen = t + b.r; } else { nx = 0; ny = 1; pen = bt + b.r; }
+        }
+        b.x += nx * pen; b.y += ny * pen;
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) { b.vx -= 1.92 * vn * nx; b.vy -= 1.92 * vn * ny; } // สะท้อน เสียพลังงาน 8% เท่าขอบสนาม
+        if (b.hot && vn < -120) this.events.push({ type: "bounce", x: b.x - nx * b.r, y: b.y - ny * b.r });
+        hit = true;
+      }
+      if (!hit) break;
+    }
+  }
+
   _updateBalls(dt) {
     for (const b of this.balls) {
       if (!isFinite(b.x + b.y + b.vx + b.vy)) { // กันบั๊กเผื่อไว้: ค่าบอลเพี้ยน -> วางกลับกลางสนามเป็นบอลเปล่า
@@ -1857,15 +1884,20 @@ class Battle {
       }
       const d = dt * this._timeScale(b.x, b.y, b.owner);
       b.reflectCd = Math.max(0, b.reflectCd - dt);
-      b.x += b.vx * d;
-      b.y += b.vy * d;
       const sp = Math.hypot(b.vx, b.vy);
       b.rot += ((sp * d) / b.r) * (b.vx >= 0 ? 1 : -1);
-      // เด้งกำแพง
-      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.92; }
-      if (b.x > this.w - b.r) { b.x = this.w - b.r; b.vx = -Math.abs(b.vx) * 0.92; }
-      if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.92; }
-      if (b.y > this.h - b.r) { b.y = this.h - b.r; b.vy = -Math.abs(b.vy) * 0.92; }
+      // ขยับเป็นก้าวเล็กๆ (ไม่เกินครึ่งรัศมีบอล) กันบอลเร็วๆ พุ่งทะลุกำแพงบาง แล้วเช็คกำแพงทุกก้าว
+      const steps = this.map ? Math.max(1, Math.ceil((sp * d) / (b.r * 0.5))) : 1;
+      for (let si = 0; si < steps; si++) {
+        b.x += (b.vx * d) / steps;
+        b.y += (b.vy * d) / steps;
+        // เด้งกำแพงขอบสนาม
+        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.92; }
+        if (b.x > this.w - b.r) { b.x = this.w - b.r; b.vx = -Math.abs(b.vx) * 0.92; }
+        if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.92; }
+        if (b.y > this.h - b.r) { b.y = this.h - b.r; b.vy = -Math.abs(b.vy) * 0.92; }
+        if (this.map) this._ballWallBounce(b); // กำแพงในแมพ (ป้อม Raid): บอลต้องเด้งออก ไม่ทะลุ
+      }
       // ลูกที่เตะแล้วค่อยๆ ช้าลง บอลเปล่าหยุดเร็ว
       const drag = Math.exp(-(b.hot ? 0.2 : 1.3) * d);
       b.vx *= drag;
@@ -3010,6 +3042,7 @@ class Battle {
         if (y < rad) { y = rad; dy = Math.abs(dy); bounces++; } else if (y > H - rad) { y = H - rad; dy = -Math.abs(dy); bounces++; }
         if (Math.hypot(x - enemy.x, y - enemy.y) <= enemy.r + rad * 0.5) { good = bounces === seq.length; break; }
         if (bounces > seq.length) break;
+        if (this.map && this._pointInWall(x, y, rad)) break; // ชนกำแพงในแมพก่อนถึงศัตรู: เส้นทางนี้ใช้ไม่ได้
       }
       if (good) ok.push(ang);
     }
