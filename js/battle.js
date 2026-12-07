@@ -33,6 +33,7 @@ class Battle {
     this.map = null; // แผนที่ใหญ่มีกำแพง (setMap): {w,h,walls,rooms}
     this.time = 0;
     this.projectiles = [];
+    this.mines = []; // ทุ่นระเบิดของ Bomber: {owner,x,y,t,arm,r,blast,damage,knockback,life}
     this.waves = []; // คลื่นเสียงที่กำลังแผ่ออก
     this.hamsters = []; // แฮมสเตอร์ที่หลุดจากมือ Hatsu แล้ววิ่งหนี
     this.darkness = null; // ความมืดของ Illusioner: {t, life, owner} สนามมืดลง ตัวที่ถูกเลือกวาร์ปเงาได้
@@ -243,6 +244,7 @@ class Battle {
       hurtT: 0, // เพิ่งโดนตี (ใช้เลือกภาพ damaged)
       ego: false, // E.G.O. ปรากฏแล้ว (Red Mist: เลือดต่ำกว่า egoAt ครั้งเดียวต่อแมตช์)
       egoUsed: false,
+      shieldT: 0, // กำลังยกโล่ (Shielder): โล่บังด้านหน้า shieldAng กว้าง shieldArc ลดดาเมจจากด้านหน้า + ทำลายกระสุนที่พุ่งมาโดนโล่
       guardT: 0, // กำลังตั้งการ์ดจากสกิล (Focus Spirit): ลดดาเมจ guardReduce
       guardReduce: 0,
       strength: 0, // Strength (Focus Spirit): ดาเมจเพิ่มตามจำนวนชั้น ชั่วคราว strengthT วินาที
@@ -361,6 +363,7 @@ class Battle {
       } else { f.bleedAcc = 0; f.bleedKind = "blood"; }
       f.blockT = Math.max(0, f.blockT - fdt);
       f.guardT = Math.max(0, f.guardT - fdt);
+      f.shieldT = Math.max(0, (f.shieldT || 0) - fdt);
       f.plungerT = Math.max(0, f.plungerT - fdt);
       f.readAlert = Math.max(0, f.readAlert - fdt);
       f.wantPass = Math.max(0, (f.wantPass || 0) - fdt); // ขอให้เพื่อนส่งบอลให้ (Hiori รอรับบอลแทนการวิ่งไปเตะ)
@@ -436,7 +439,9 @@ class Battle {
     for (const f of this.fighters) {
       if (f.hp > 0 && f.weapon && !f.disarmed && !(f.tridentAway > 0) && (!(f.freezeT > 0) || f.weapon.timeless) && !f.riftPose) this._updateWeapon(f, this._target(f), f.weapon.timeless ? dt : f.tdt); // อาวุธ timeless หมุนด้วยเวลาจริงเสมอ
     }
+    this._updateShields(); // โล่ปัดกระสุนก่อนกระสุนขยับไปโดนตัว
     this._updateProjectiles(dt);
+    this._updateMines(dt);
     this._updateLooseBalls(dt);
     this._updateBalls(dt);
     this._teamwork(dt);
@@ -615,6 +620,16 @@ class Battle {
         }
       } else if (sk.type === "dunk") {
         this._dunkRun(f, sk, c);
+      } else if (sk.type === "shield") { // Shielder: ยกโล่หันหน้าหาศัตรูตลอดท่า (เดินช้าลง) ดู _updateShields
+        f.shieldT = 0.2;
+        f.shieldAng = Math.atan2(enemy.y - f.y, enemy.x - f.x);
+        f.shieldReduce = sk.reduce !== undefined ? sk.reduce : 0.55;
+        f.shieldArc = ((sk.arcDeg || 150) * Math.PI) / 180;
+        f.shieldDist = sk.shieldDist || 34;
+        f.dashTimer = Math.max(f.dashTimer, 0.1); f.dashMult = sk.moveMult || 0.55;
+        if (!c.fired) { c.fired = true; this.events.push({ type: "block", x: f.x, y: f.y }); }
+      } else if (sk.type === "mine") { // Bomber: วางทุ่นระเบิดไว้ที่เท้า
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._layMine(f, enemy, sk); }
       } else if (sk.type === "explode") { // Creeper: หยุดนิ่ง ตัวบวมกะพริบขาว (ฟิวส์) แล้วระเบิดตัวเอง ถ้าเป้าหนีไปไกลเกิน abort ฟิวส์ดับ
         f.dashTimer = Math.max(f.dashTimer, 0.1); f.dashMult = 0.05; // ยืนนิ่งระหว่างติดฟิวส์
         f.fuse = Math.min(1, c.t / sk.duration);
@@ -759,6 +774,8 @@ class Battle {
       if (s2.type === "shadowwarp" && !s2.free && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปเงาได้เฉพาะในความมืดของตัวเอง (free = วาร์ปได้ตลอด เช่น Enderman)
       if (s2.farRange && this._nearestFoeDist(f) < s2.farRange) continue; // สกิลเข้าหา: ใช้เมื่อศัตรูอยู่ไกลพอ
       if (s2.type === "enchant" && !this._enchantTargets(f, s2).length) continue; // ไม่มีพวกเดียวกันให้เสริม (หรือเสริมอยู่แล้ว): ใช้ท่าอื่นแทน
+      if (s2.type === "shield" && !(this._incomingThreat(f, s2) || this._nearestFoeDist(f) < (s2.useNear || 220))) continue; // ยกโล่เมื่อมีของพุ่งมา หรือศัตรูเข้าใกล้
+      if (s2.type === "mine" && this.mines.filter((m) => m.owner === f).length >= (s2.max || 4)) continue; // วางทุ่นได้ไม่เกิน max อัน
       if (s2.type === "drink" && f.hp > f.maxHp * (s2.useBelow || 0.6)) continue; // เลือดยังพอ: ไม่ดื่มยา
       if (s2.type === "conjure" && this.fighters.filter((g) => g.owner === f && g.hp > 0).length + (s2.count || 1) > (s2.max || s2.count || 1)) continue; // สมุนที่เรียกไว้ยังเหลือเยอะ
       if (s2.warp && f.tridentAway > 0) continue; // ตรีศูล/หอกวาร์ปยังไม่กลับมา ปาซ้ำไม่ได้
@@ -1921,6 +1938,62 @@ class Battle {
     }
   }
 
+  // ---------- โล่ / ทุ่นระเบิด / ลูกระเบิด (Shielder, Bomber) ----------
+  // โล่: กระสุนศัตรูที่เข้ามาในมุมโล่หน้าตัว (ระยะ shieldDist จากขอบตัว) แตกทันที ยกเว้นกระสุนปัดไม่ได้ (indestructible) และลูกลอยสูง (lob/hoop)
+  _updateShields() {
+    for (const f of this.fighters) {
+      if (!(f.shieldT > 0) || f.hp <= 0) continue;
+      const R = f.r + (f.shieldDist || 34);
+      for (const p of this.projectiles) {
+        if (p.owner.team === f.team || p.dead || p.indestructible || p.hoop || p.lob) continue;
+        const dx = p.x - f.x, dy = p.y - f.y;
+        if (Math.hypot(dx, dy) > R + p.r) continue;
+        let da = Math.abs(Math.atan2(dy, dx) - f.shieldAng);
+        if (da > Math.PI) da = Math.PI * 2 - da;
+        if (da > f.shieldArc / 2) continue;
+        p.dead = true;
+        this.events.push({ type: "block", x: p.x, y: p.y });
+      }
+    }
+  }
+
+  _layMine(f, enemy, sk) {
+    this.mines.push({
+      owner: f, x: f.x, y: f.y, t: 0, arm: sk.arm !== undefined ? sk.arm : 0.9, r: sk.triggerR || 62, blast: sk.radius || 125,
+      damage: this._out(f, sk.damage * this._dmgMult(f, enemy)), knockback: sk.knockback || 400, life: sk.life || 25, dead: false,
+    });
+    this.events.push({ type: "minePlant", x: f.x, y: f.y });
+  }
+
+  _blastAt(owner, x, y, R, damage, knockback) {
+    this.events.push({ type: "explosion", x, y, r: R });
+    for (const t of this._foes(owner)) {
+      const d = Math.hypot(t.x - x, t.y - y);
+      if (t.hp <= 0 || t === this.eraser || d > R + t.r * 0.6) continue;
+      const k = 1 - Math.min(1, Math.max(0, d - t.r) / (R + t.r)) * 0.5; // ขอบวงเหลือ 50%
+      this._damage(t, Math.max(1, Math.round(damage * k)), x, y, true);
+      this._knock(t, t.x - x, t.y - y, knockback * k);
+      if (t.hp <= 0) this._noteKill(owner);
+    }
+  }
+
+  _updateMines(dt) {
+    if (!this.mines.length) return;
+    for (const m of this.mines) {
+      m.t += dt;
+      if (m.t >= m.life) { m.dead = true; continue; }
+      if (m.t < m.arm) continue; // ยังไม่ติดตั้งเสร็จ
+      if (!this._foes(m.owner).some((g) => g.hp > 0 && g !== this.eraser && Math.hypot(g.x - m.x, g.y - m.y) <= m.r + g.r * 0.5)) continue;
+      m.dead = true;
+      this._blastAt(m.owner, m.x, m.y, m.blast, m.damage, m.knockback);
+    }
+    this.mines = this.mines.filter((m) => !m.dead);
+  }
+
+  _grenadeBlast(p) {
+    this._blastAt(p.owner, p.x, p.y, p.splashR || 100, p.damage, p.knockback || 350);
+  }
+
   _updateBalls(dt) {
     for (const b of this.balls) {
       if (!isFinite(b.x + b.y + b.vx + b.vy)) { // กันบั๊กเผื่อไว้: ค่าบอลเพี้ยน -> วางกลับกลางสนามเป็นบอลเปล่า
@@ -2999,6 +3072,7 @@ class Battle {
       slowOnHit: sk.slowOnHit || null, // โดนแล้วชะลอศัตรู {dur, mult} และมีที่ปั๊มติดตัว (Plungerman)
       poison: sk.poison || 0, // โดนแล้วติดพิษกี่วินาที (ไม่ฆ่า)
       poisonDps: sk.poisonDps || 0,
+      grenade: !!sk.grenade, // ลูกระเบิด (Bomber): ตกแล้วระเบิดสาดเป็นวง (ไม่ใช่ขวดยา)
       lob: !!sk.lob, // ปาเป็นวิถีโค้งลอยเหนือหัว ไม่ชนระหว่างทาง ตกแตกที่จุดที่เล็งไว้ แล้วระเบิดสาด (splashR) (ขวดยาของ Witch)
       lobT: shotDist / (sk.projectileSpeed || 400),
       splashR: sk.splashR || 0,
@@ -4139,7 +4213,7 @@ class Battle {
       }
       let hit = false;
       if (p.lob && !p.dead) { // ขวดลอยเหนือหัว: ถึงเวลาแล้วตกแตก สาดยา
-        if (p.t >= p.lobT) { p.x = p.landX; p.y = p.landY; this._potionSplash(p); p.dead = true; }
+        if (p.t >= p.lobT) { p.x = p.landX; p.y = p.landY; if (p.grenade) this._grenadeBlast(p); else this._potionSplash(p); p.dead = true; }
         continue;
       }
       if (p.hoop && !p.dead && Math.hypot(p.hoop.x - p.x, p.hoop.y - p.y) < p.hoop.r + p.r * 0.6) {
@@ -4664,6 +4738,11 @@ class Battle {
         f.blockCd = bl.cd;
         this.events.push({ type: "block", x, y });
       }
+    }
+    if (!noEvent && f.shieldT > 0 && x !== undefined && y !== undefined) { // โล่ Shielder: โดนจากด้านหน้าลดดาเมจ
+      let da = Math.abs(Math.atan2(y - f.y, x - f.x) - f.shieldAng);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      if (da <= f.shieldArc / 2 + 0.25) amount *= 1 - (f.shieldReduce || 0.5);
     }
     if (!noEvent && f.guardT > 0) amount *= 1 - f.guardReduce; // ตั้งการ์ดจากสกิล (Focus Spirit)
     // อึด (toughMax): ยิ่งเลือดน้อยยิ่งลดดาเมจที่โดน เลือดเต็ม = ไม่ลด -> เลือดหมด = ลด toughMax (เช่น 0.6 = ลด 60%) FuNx (Prime)

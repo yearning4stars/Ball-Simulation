@@ -402,7 +402,7 @@ let pickerTab = "all";
 // หมวดหมู่ตัวละครในหน้าต่างเลือก: เพิ่มตัวละครใหม่ใส่ชื่อ (หรือ key) ใน match ของหมวดที่ต้องการ
 // ตัวที่ไม่ตรงหมวดไหนจะไปอยู่หมวด "อื่นๆ" ให้อัตโนมัติ
 const CHAR_CATEGORIES = [
-  { id: "general", label: "General", match: ["gunner", "dasher"] },
+  { id: "general", label: "General", match: ["gunner", "dasher", "shielder", "bomber"] },
   { id: "aoso", label: "Wheel of Aoso", match: ["funx", "johan", "solar", "hatsu"] }, // รวม FuNx (Prime),
   { id: "projectmoon", label: "Project Moon", match: ["red mist", "redmist", "the red mist"] },
   { id: "alien", label: "Alien Stage", match: ["luka"] },
@@ -2265,6 +2265,8 @@ function handleEvents(events) {
       shake = Math.max(shake, 14);
       screenFlash = Math.max(screenFlash || 0, 0.1);
       sfx.breakdown();
+    } else if (e.type === "minePlant") {
+      spawnParticles(e.x, e.y, "#8a7a5a", 6, 110);
     } else if (e.type === "fuseOut") {
       floaters.push({ x: e.x, y: e.y - 40, text: "ฟิวส์ดับ", life: 0.8, color: "#b8c0d8", size: 18 });
     } else if (e.type === "fangRing") {
@@ -5100,6 +5102,68 @@ function drawEnchantAura(f) {
   if (Math.random() < 0.12) illSparks(f.x + (Math.random() - 0.5) * f.r * 1.4, fy - 4, "#d9ceff", 1, 40, { ang: -Math.PI / 2, spread: 0.3, life: 0.6, size: 2.4, streak: false, drag: 0.5 });
 }
 
+// โล่ของ Shielder: ส่วนโค้งหน้าตัวหันตามศัตรู (ไม่ใช้ shadowBlur กันแลค)
+function drawShield(f) {
+  const arc = f.shieldArc || 2.6, R = f.r + (f.shieldDist || 34), a = Math.min(1, f.shieldT / 0.15), t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.globalAlpha = a; ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(120,190,255,0.28)"; ctx.lineWidth = 20;
+  ctx.beginPath(); ctx.arc(0, 0, R, f.shieldAng - arc / 2, f.shieldAng + arc / 2); ctx.stroke();
+  ctx.strokeStyle = "#cfe8ff"; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(0, 0, R, f.shieldAng - arc / 2, f.shieldAng + arc / 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255," + (0.45 + 0.3 * Math.sin(t * 10)).toFixed(2) + ")"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, R - 7, f.shieldAng - arc / 2 + 0.1, f.shieldAng + arc / 2 - 0.1); ctx.stroke();
+  ctx.restore();
+}
+
+// ลูกระเบิดของ Bomber: ลอยเป็นวิถีโค้ง มีเงาบนพื้น วงเตือนจุดตก ฟิวส์เป็นประกาย
+function drawGrenade(p) {
+  let lift = 0;
+  if (p.lob) {
+    const s = Math.min(1, p.t / Math.max(0.01, p.lobT));
+    lift = Math.sin(Math.PI * s) * p.lobH;
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = "rgba(255,120,60,0.6)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.landX, p.landY, p.splashR, 0, Math.PI * 2); ctx.stroke(); // วงเตือนจุดตก
+    ctx.fillStyle = "rgba(255,90,40,0.10)"; ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * (1 - 0.3 * Math.sin(Math.PI * s)), p.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const y = p.y - lift;
+  if (Math.random() < 0.5) illSparks(p.x, y - p.r - 4, "#ffd27a", 1, 50, { g: 60, life: 0.3, size: 2.2, streak: false });
+  ctx.save();
+  ctx.translate(p.x, y);
+  ctx.rotate(p.t * 7);
+  ctx.fillStyle = "#23262d"; ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#8a6a3a"; ctx.fillRect(-2, -p.r - 5, 4, 6); // หัวฟิวส์
+  ctx.strokeStyle = "#ffcf5a"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -p.r - 5); ctx.lineTo(4, -p.r - 9); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.25)"; ctx.beginPath(); ctx.arc(-p.r * 0.35, -p.r * 0.35, p.r * 0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// ทุ่นระเบิดของ Bomber: กำลังติดตั้ง = ไฟเหลืองนิ่ง / พร้อมแล้ว = ไฟแดงกะพริบ + วงรัศมีจางๆ
+function drawMine(m) {
+  const armed = m.t >= m.arm, t = performance.now() / 1000;
+  ctx.save();
+  ctx.translate(m.x, m.y);
+  if (armed) {
+    ctx.setLineDash([5, 7]); ctx.strokeStyle = "rgba(255,90,70,0.22)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.beginPath(); ctx.ellipse(0, 4, 17, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#3a3f48"; ctx.strokeStyle = "#16181c"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 16, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  const on = armed ? Math.sin(t * 8 + m.x) > 0 : true;
+  ctx.fillStyle = armed ? (on ? "#ff4a3a" : "#6b2a25") : "#e8c040";
+  ctx.beginPath(); ctx.arc(0, -1, 3.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 // สมุดเวท Enchanter: ลอยข้างตัวเรืองม่วง ตอนเสกมนตร์เปิดออกสว่างวาบ ตอนฟาดแกว่งเป็นเสี้ยวไปข้างหน้า
 function drawEnchanterBook(f) {
   const t = performance.now() / 1000, c = f.cast, fa = f.facing || 1;
@@ -7230,6 +7294,7 @@ function render() {
       if (battle.layout && battle.layout.colors && f.idx >= 0 && battle.layout.colors[f.idx]) drawTeamMark(f, battle.layout.colors[f.idx], f.idx + 1);
       if (f.def.fxStyle) drawRmAura(f);
       if (f.def.decoy) ctx.globalAlpha = 0.42 + 0.18 * Math.sin(performance.now() / 140 + f.x); // ภาพลวงตา: โปร่งแสงกะพริบ
+      if (f.shieldT > 0) drawShield(f); // โล่ของ Shielder
       if (f.enchantT > 0) drawEnchantAura(f); // ถูก Enchanter เสริมมนตร์: ออร่าม่วงใต้เท้า
       if (f.reinforce) drawReinforceMark(f); // กองเสริมของกัปตัน: วงแดงทองใต้เท้า
       if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
@@ -7315,6 +7380,7 @@ function render() {
     drawTears();
     for (const fl of battle.flowers) drawFlower(fl);
     drawBallTrail();
+    for (const m of battle.mines || []) drawMine(m); // ทุ่นระเบิดของ Bomber
     for (const b of battle.balls) drawBall(b);
     drawMetaFx();
     drawArrowTelegraph();
@@ -7332,6 +7398,7 @@ function render() {
       if (p.shape === "dart") { drawDart(p); gray(false); continue; }
       if (p.shape === "arrow") { drawArrow(p); gray(false); continue; }
       if (p.shape === "potion") { drawPotion(p); gray(false); continue; }
+      if (p.shape === "grenade") { drawGrenade(p); gray(false); continue; }
       if (p.shape === "plunger") { drawPlunger(p); gray(false); continue; }
       if (p.shape === "trident") { drawTridentProj(p); gray(false); continue; }
       if (p.shape === "basketball") { drawBasketball(p); gray(false); continue; }

@@ -69,6 +69,10 @@
 //        วอลเลย์: บอลที่พุ่งเข้าหาด้วยความเร็วถึง volleySpeed (ศัตรูเตะ/สะท้อนมา) จะถูกเตะสวนแรงกว่าเดิม (volleyAbsorb/SpeedMult/DamageMult/KnockMult)
 //        ใส่ใน metavision: analyzeCd (คูลดาวน์ระหว่างการปรับตัว), adaptMax, adaptLook, adaptDodges, adaptCd, adaptPower, adaptKick = วิเคราะห์ท่าศัตรูที่หลบได้แล้วปรับตัว (ดู characters.js)
 //        projectile เพิ่ม: lead (เล็งนำหน้าศัตรูที่กำลังเคลื่อนที่), bounces (กระสุนสะท้อนกำแพงได้กี่ครั้ง), shape: "soccer" (ลูกฟุตบอล)
+//   "shield"      ยกโล่ (Shielder) นาน duration วินาที: กระสุนศัตรูที่เข้ามาในมุมโล่แตกทันที ดาเมจจากด้านหน้าลด reduce (0-1) เดินช้าลง moveMult
+//        arcDeg, shieldDist, useNear (ศัตรูเข้าใกล้เท่านี้ก็ยกโล่), threatRange (มองหาของที่พุ่งมาไกลเท่านี้)
+//   "mine"        วางทุ่นระเบิด (Bomber) ที่เท้า: ติดตั้ง arm วินาที แล้วระเบิดเมื่อศัตรูเข้า triggerR  radius, damage, knockback, max, life
+//        projectile เพิ่ม: grenade: true + lob: true + splashR = ขว้างเป็นวิถีโค้งแล้วระเบิดตรงจุดตก
 //   "yamin"       วิญญาณ Yamin (FuNx Prime): ปรากฏข้างตัวผู้ใช้ นาน duration วินาที เสก "กล่องผนึกสกิล" count ใบ (ห่างกัน interval) ลอยวนรอบเธอ conjure วินาทีแล้วพุ่งตามศัตรู (boxSpeed, boxTurn)
 //        กล่องถึงเป้า = ดาเมจ damage + ใบ้สกิล seal วินาที (รวมไม่เกิน sealCap) + คูลดาวน์ทุกสกิลศัตรูเพิ่ม cdAdd + ฟื้นเลือดผู้ใช้ heal  บินไม่ถึงเป้า flyMax วินาที = กลับมาหาผู้ใช้ ฟื้น healReturn
 //        lines = คำพูดของ Yamin (สุ่ม 1 ประโยคต่อครั้ง) sealLine/fadeLine = คำตอนปล่อยกล่อง/ตอนถูกลบหาย  ภาพ: ใส่ assets/characters/funxprime/yamin.png ทับได้ (ไม่มี = วาดด้วยโค้ด)
@@ -145,6 +149,100 @@ const CHARACTERS = {
         homing: 2.2,
         damage: 16,
         knockback: 300,
+      },
+    ],
+  },
+
+  // Shielder (General): ยกโล่บังด้านหน้า ปัดกระสุน/ลดดาเมจ แล้วใช้โล่กระแทกผลักศัตรู
+  // ใส่ PNG ที่ assets/characters/shielder/ (idle.png, shield.png, bash.png) ไม่มีรูปเกมจะวาดเป็นบอลสีแทน
+  shielder: {
+    name: "Shielder",
+    color: "#5b7fa8",
+    hp: 170,
+    speed: 160,
+    radius: 42,
+    seek: 1.5, // เลี้ยวเข้าหาศัตรูเอง (สายประชิด) ไม่งั้นโดนยิงไกลอย่างเดียว
+    frames: {
+      idle: "assets/characters/shielder/idle.png",
+      shield: "assets/characters/shielder/shield.png",
+      bash: "assets/characters/shielder/bash.png",
+    },
+    skills: [
+      {
+        type: "shield",
+        name: "ตั้งโล่",
+        cooldown: 4.5,
+        initialCooldown: 1.0,
+        frame: "shield",
+        duration: 2.8,
+        reduce: 0.6, // ดาเมจจากด้านหน้าลด 55%
+        arcDeg: 150, // มุมกว้างของโล่
+        shieldDist: 34, // โล่ลอยห่างจากขอบตัวกี่ px
+        moveMult: 0.55, // ยกโล่แล้วเดินช้าลง
+        useNear: 230, // ศัตรูเข้ามาใกล้กว่านี้ก็ยกโล่ (นอกจากนั้นยกเมื่อมีของพุ่งมา)
+        threatRange: 420,
+      },
+      {
+        type: "dash",
+        name: "โล่กระแทก",
+        cooldown: 2.4,
+        frame: "bash",
+        duration: 0.55,
+        speedMult: 3.0,
+        homing: 3.2,
+        damage: 20,
+        knockback: 520,
+      },
+    ],
+  },
+
+  // Bomber (General): วางทุ่นระเบิดดักทาง + ขว้างระเบิดวิถีโค้ง คอยรักษาระยะห่างศัตรู
+  // ใส่ PNG ที่ assets/characters/bomber/ (idle.png, throw.png, plant.png)
+  bomber: {
+    name: "Bomber",
+    color: "#d4762c",
+    hp: 95,
+    speed: 175,
+    radius: 36,
+    kite: { keep: 300, flee: 8, strafe: 1.0 },
+    frames: {
+      idle: "assets/characters/bomber/idle.png",
+      throw: "assets/characters/bomber/throw.png",
+      plant: "assets/characters/bomber/plant.png",
+    },
+    skills: [
+      {
+        type: "mine",
+        name: "วางทุ่นระเบิด",
+        cooldown: 4.5,
+        initialCooldown: 1,
+        frame: "plant",
+        duration: 0.45,
+        fireDelay: 0.25,
+        max: 4, // วางค้างได้พร้อมกันกี่อัน
+        arm: 0.9, // วินาทีก่อนทุ่นเริ่มทำงาน
+        triggerR: 62, // ศัตรูเข้าใกล้ทุ่นเท่านี้ = ระเบิด
+        radius: 125, // รัศมีระเบิด
+        damage: 22,
+        knockback: 420,
+        life: 25, // ทุ่นหายเองหลังกี่วินาที
+      },
+      {
+        type: "projectile",
+        name: "ขว้างระเบิด",
+        shape: "grenade",
+        lob: true, // วิถีโค้งลอยเหนือหัว ไม่ชนระหว่างทาง
+        grenade: true, // ตกแล้วระเบิดสาดเป็นวง
+        cooldown: 2.6,
+        frame: "throw",
+        duration: 0.45,
+        fireDelay: 0.2,
+        damage: 16,
+        projectileSpeed: 430,
+        projectileRadius: 13,
+        splashR: 105,
+        knockback: 360,
+        maxRange: 520,
       },
     ],
   },
