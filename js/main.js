@@ -2237,8 +2237,8 @@ function handleEvents(events) {
       illSparks(e.x, e.y, "rgb(" + wc + ")", 10, 200, { life: 0.4, g: -60 });
       shake = Math.max(shake, 4);
     } else if (e.type === "potionSplash") {
-      const c = e.potion === "slow" ? "#4a4d57" : "#8be05a";
-      const pc = e.potion === "slow" ? "150,160,200" : "130,235,80";
+      const c = e.potion === "slow" ? "#4a4d57" : e.potion === "fire" ? "#ff7a2a" : "#8be05a";
+      const pc = e.potion === "slow" ? "150,160,200" : e.potion === "fire" ? "255,130,50" : "130,235,80";
       illRing(e.x, e.y, (e.r || 80) * 1.05, "rgb(" + pc + ")", 0.5, 5, { flat: 0.7 }); // แอ่งยาค้างบนพื้นเป็นฟองๆ + หยดยากระเด็นตกลงพื้น + คลื่นสาด
       illPuddle(e.x, e.y, (e.r || 80) * 0.95, pc, 1.7);
       illSparks(e.x, e.y, "rgb(" + pc + ")", 20, 300, { g: 420, life: 0.7, size: 3.4, streak: false, drag: 1.2 });
@@ -2306,6 +2306,31 @@ function handleEvents(events) {
       shake = Math.max(shake, 12);
       screenFlash = Math.max(screenFlash || 0, 0.12);
       sfx.breakdown();
+    } else if (e.type === "horn") { // Raid Captain เป่าแตรศึก: คลื่นเสียงแผ่ออกทั้งสนาม
+      floaters.push({ x: e.x, y: e.y - 76, text: "📯 เป่าแตรศึก!", life: 1.8, color: "#ffcf7a", size: 30 });
+      illRing(e.x, e.y, 700, "255,200,120", 1.0, 9, { flat: 0.75 });
+      illRing(e.x, e.y, 460, "255,120,70", 0.8, 5, { flat: 0.75, delay: 0.15 });
+      illRing(e.x, e.y, 220, "255,255,230", 0.6, 3, { flat: 0.75, delay: 0.3 });
+      shake = Math.max(shake, 14);
+      screenFlash = Math.max(screenFlash || 0, 0.1);
+      sfx.breakdown();
+    } else if (e.type === "summonGuard") { // เรียก Royal Guard + Mage
+      illRune(e.x, e.y, 150, "255,170,90", 1.2, { pts: 6, spin: 1.4 });
+      illSparks(e.x, e.y, "#ffcf8a", 20, 380, { life: 0.7, g: 80 });
+      floaters.push({ x: e.x, y: e.y - 56, text: "Royal Guard ×2 + Mage!", life: 1.6, color: "#ffb36a", size: 24 });
+    } else if (e.type === "burn") { // เผาสนาม: ไฟลุกท่วมขอบ กำแพงหายหมด
+      floaters.push({ x: (e.w || W) / 2, y: (e.h || H) * 0.3, text: "🔥 สนามถูกเผา!", life: 2.4, color: "#ff8a3a", size: 40 });
+      shake = Math.max(shake, 20);
+      screenFlash = Math.max(screenFlash || 0, 0.22);
+      sfx.breakdown();
+    } else if (e.type === "fireHurt") {
+      spawnParticles(e.x, e.y, "#ff8a3a", 4, 140);
+    } else if (e.type === "escape") { // Illusioner วาร์ปหนี: วงเวทฟ้า แสงพุ่งขึ้นฟ้า
+      illRune(e.x, e.y, 110, "150,210,255", 1.0, { pts: 6, spin: -2.2 });
+      illRing(e.x, e.y, 130, "150,210,255", 0.6, 5, { flat: 0.7 });
+      illSparks(e.x, e.y, "#bfe4ff", 28, 420, { ang: -Math.PI / 2, spread: 0.5, g: -120, life: 0.9, size: 3 });
+      spawnParticles(e.x, e.y, e.color || "#4a5fa8", 18, 240);
+      floaters.push({ x: e.x, y: e.y - 58, text: "วาร์ปหนี!", life: 1.4, color: "#9fd8ff", size: 26 });
     } else if (e.type === "enchant") { // Enchanter เสกมนตร์: วงเวทใต้เท้า + สายแสงม่วงพุ่งไปหาพวกที่ถูกเสริม
       illRune(e.x, e.y, 84, "150,130,255", 0.9, { pts: 6, spin: 2.2 });
       illRing(e.x, e.y, 90, "170,150,255", 0.45, 4, { flat: 0.7 });
@@ -2935,6 +2960,18 @@ function buildRaidArt(map) {
     if (d.vertical) { c.fillRect(d.x, d.y - 6, d.w, 10); c.fillRect(d.x, d.y + d.h - 4, d.w, 10); torches.push({ x: d.x + d.w / 2, y: d.y - 12 }, { x: d.x + d.w / 2, y: d.y + d.h + 12 }); }
     else { c.fillRect(d.x - 6, d.y, 10, d.h); c.fillRect(d.x + d.w - 4, d.y, 10, d.h); torches.push({ x: d.x - 12, y: d.y + d.h / 2 }, { x: d.x + d.w + 12, y: d.y + d.h / 2 }); }
   }
+  if (map.burned) { // สนามถูกเผา: พื้นดำเขม่า รอยไหม้ รอยร้าวเรืองไฟ
+    c.fillStyle = "rgba(14,8,5,0.6)"; c.fillRect(0, 0, map.w, map.h);
+    for (let i = 0; i < 60; i++) { c.fillStyle = "rgba(0,0,0," + (0.18 + rnd() * 0.22).toFixed(2) + ")"; c.beginPath(); c.ellipse(rnd() * map.w, rnd() * map.h, 40 + rnd() * 110, 20 + rnd() * 60, rnd() * 3, 0, 6.283); c.fill(); }
+    c.lineCap = "round";
+    for (let i = 0; i < 40; i++) {
+      let x = rnd() * map.w, y = rnd() * map.h;
+      c.strokeStyle = "rgba(255," + (90 + (rnd() * 70 | 0)) + ",30,0.55)"; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 70; y += (rnd() - 0.5) * 70; c.lineTo(x, y); }
+      c.stroke();
+    }
+  }
   // เงาของกำแพง
   c.fillStyle = "rgba(0,0,0,0.38)";
   for (const w of map.walls) c.fillRect(w.x + 7, w.y + 9, w.w, w.h);
@@ -3004,6 +3041,42 @@ function drawRaidMap() {
   ctx.restore();
   for (const rf of roomFlash) rf.t -= 1 / 60;
   roomFlash = roomFlash.filter((q) => q.t > 0);
+}
+// ไฟล้อมสนาม (เวฟ 25): แถบเรืองส้มตามขอบ + เปลวไฟเรียงรอบสนาม (สร้างภาพเปลวครั้งเดียว วาดซ้ำพร้อมกระพริบ ไม่ใช้ shadowBlur กันแลค)
+let flameSpr = null;
+function drawFireRing(F) {
+  if (!flameSpr) {
+    flameSpr = document.createElement("canvas"); flameSpr.width = 64; flameSpr.height = 96;
+    const g = flameSpr.getContext("2d");
+    const grad = g.createRadialGradient(32, 66, 4, 32, 60, 44);
+    grad.addColorStop(0, "rgba(255,250,200,1)"); grad.addColorStop(0.35, "rgba(255,170,50,0.95)"); grad.addColorStop(0.75, "rgba(230,60,20,0.55)"); grad.addColorStop(1, "rgba(200,30,10,0)");
+    g.fillStyle = grad; g.beginPath(); g.moveTo(32, 2); g.bezierCurveTo(58, 34, 62, 60, 32, 94); g.bezierCurveTo(2, 60, 6, 34, 32, 2); g.fill();
+  }
+  const w = battle.w, h = battle.h, B = F.width, t = performance.now() / 1000;
+  const ramp = Math.min(1, F.t / 1.2); // ไฟค่อยๆ ลาม
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const fl = 0.75 + 0.25 * Math.sin(t * 7);
+  const edges = [ // [วงไล่สี จาก, ถึง, สี่เหลี่ยมที่ระบาย]
+    [0, 0, B, 0, 0, 0, B, h], [w, 0, w - B, 0, w - B, 0, B, h],
+    [0, 0, 0, B, 0, 0, w, B], [0, h, 0, h - B, 0, h - B, w, B],
+  ];
+  for (const [ax, ay, bx, by, rx, ry, rw, rh] of edges) {
+    const g = ctx.createLinearGradient(ax, ay, bx, by);
+    g.addColorStop(0, "rgba(255,120,30," + (0.5 * fl * ramp).toFixed(3) + ")"); g.addColorStop(1, "rgba(255,60,10,0)");
+    ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh);
+  }
+  const step = 46;
+  const flame = (x, y, i) => {
+    const k = (0.8 + 0.35 * Math.sin(t * 9 + i * 1.7) + 0.15 * Math.sin(t * 17 + i * 0.6)) * ramp;
+    const sw = 46 * k, sh = 70 * k;
+    ctx.globalAlpha = Math.min(1, 0.85 * ramp);
+    ctx.drawImage(flameSpr, x - sw / 2, y - sh * 0.8, sw, sh);
+  };
+  let i = 0;
+  for (let x = 20; x < w; x += step) { flame(x, 38, i++); flame(x + 23, h - 12, i++); }
+  for (let y = 40; y < h; y += step) { flame(18, y + 30, i++); flame(w - 18, y + 30, i++); }
+  ctx.restore();
 }
 function drawRaidMinimap() { // แผนที่ย่อมุมขวาล่าง (พิกัดหน้าจอ)
   const m = battle.map, S = 130, x0 = W - S - 10, y0 = H - S - 10, k = S / m.w;
@@ -5379,7 +5452,7 @@ function drawPotion(p) {
   if (p.lob) {
     const s = Math.min(1, p.t / Math.max(0.01, p.lobT));
     lift = Math.sin(Math.PI * s) * p.lobH;
-    const colw = p.potion === "slow" ? "90,94,106" : "139,224,90";
+    const colw = p.potion === "slow" ? "90,94,106" : p.potion === "fire" ? "255,120,40" : "139,224,90";
     ctx.save();
     ctx.setLineDash([6, 6]);
     ctx.strokeStyle = "rgba(" + colw + ",0.55)"; ctx.lineWidth = 2;
@@ -5390,8 +5463,8 @@ function drawPotion(p) {
     ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * (1 - 0.3 * Math.sin(Math.PI * s)), p.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
   }
   p = Object.assign({}, p, { x: p.x, y: p.y - lift });
-  const col = p.potion === "slow" ? "#4d505b" : "#8be05a";
-  if (Math.random() < 0.6) illSparks(p.x, p.y + 4, p.potion === "slow" ? "#aab4d8" : "#b6ff7a", 1, 40, { g: 90, life: 0.45, size: 2.6, streak: false }); // ประกายหยดยาร่วงตามทาง
+  const col = p.potion === "slow" ? "#4d505b" : p.potion === "fire" ? "#ff7a2a" : "#8be05a";
+  if (Math.random() < 0.6) illSparks(p.x, p.y + 4, p.potion === "slow" ? "#aab4d8" : p.potion === "fire" ? "#ffb060" : "#b6ff7a", 1, 40, { g: 90, life: 0.45, size: 2.6, streak: false }); // ประกายหยดยาร่วงตามทาง
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.t * 9);
@@ -7284,6 +7357,7 @@ function render() {
     drawWitherRings(1 / 60);
     drawSlashFx(1 / 60);
     drawFlyingPlungers(1 / 60);
+    if (battle.fireRing) drawFireRing(battle.fireRing);
     battle.fighters.forEach((f) => {
       if (f.hp <= 0) return;
       gray(battle.isDazed(f));

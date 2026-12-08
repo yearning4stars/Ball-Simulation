@@ -51,6 +51,7 @@ class Battle {
 
     this.fighters = this._spawn(defs, teams);
     this.wave = null; // โหมดเอาชีวิตรอดเป็นคลื่น (เปิดด้วย startSurvival)
+    this.fireRing = null; // ไฟล้อมสนาม (เวฟ 25 Raid Captain เผาสนาม): {t,width,dps,tick} คนฝั่งผู้เล่นที่เข้าแถบไฟเสียเลือด
 
     // บอลบนสนาม: สร้างเมื่อมีตัวละครที่มีสกิล ballkick (Isagi)
     this.balls = [];
@@ -464,7 +465,8 @@ class Battle {
     if (this.slower && !(this.slower.cast && this.slower.cast.sk.type === "timeslow")) this.slower = null;
     this._updateFangs(dt);
     this._updateDarkness(dt);
-    if (this.wave) { this._tickMinions(dt); this._tickSurvival(dt); }
+    if (this.wave) { this._tickMinions(dt); this._tickFinale(dt); this._tickSurvival(dt); }
+    this._tickFire(dt);
     this._checkWinner();
   }
 
@@ -558,7 +560,7 @@ class Battle {
     }
     if (!W.queue.length && this._enemiesAlive() === 0 && !this.fighters.some((f) => f.team === 1 && f.hp > 0)) {
       // เคลียร์คลื่น: นับศัตรูที่ตาย เก็บศพ ฟื้นเลือดผู้เล่นที่ยังรอด
-      W.kills += this.fighters.filter((f) => f.team === 1 && !f.minion).length;
+      W.kills += this.fighters.filter((f) => f.team === 1 && !f.minion && !f.escaped).length;
       this.fighters = this.fighters.filter((f) => f.team !== 1);
       this.history = [];
       this.projectiles = this.projectiles.filter((p) => p.owner && p.owner.team === 0);
@@ -2980,6 +2982,73 @@ class Battle {
     }
   }
 
+  // ---------- วาร์ปหนี (Illusioner) ----------
+  // เลือดหมด = ไม่ตาย แต่วาร์ปออกจากสนามและออกจากการต่อสู้ (ไม่นับเป็นศัตรูที่ถูกฆ่า ภาพลวง/ความมืดของมันหายไปด้วย)
+  _escape(f) {
+    if (f.escaped) return;
+    this._say(f, ["ข้าจะกลับมา…!", "วันนี้พอแค่นี้!", "เจอกันใหม่!"][Math.floor(this.rng() * 3)], "plan");
+    f.escaped = true;
+    f.dead = true;
+    f.hp = 0;
+    f.cast = null;
+    f.frame = "idle";
+    this.events.push({ type: "escape", x: f.x, y: f.y, color: f.def.color });
+  }
+
+  // ---------- ฉากปิดท้าย (Raid Captain เวฟ 25): เป่าแตร -> เรียก Royal Guard + Mage -> เผาสนาม ----------
+  _tickFinale(dt) {
+    for (const f of this.fighters) {
+      const fin = f.def.finale;
+      if (!fin || f.team !== 1 || f.hp <= 0) continue;
+      const s = f.fin || (f.fin = { ph: 0, t: 0 });
+      s.t += dt;
+      if (s.ph === 0 && s.t >= fin.hornDelay) { // เป่าแตร
+        s.ph = 1; s.t = 0;
+        this._say(f, "พี่น้อง Illager… ออกมา!", "plan");
+        this.events.push({ type: "horn", x: f.x, y: f.y });
+      } else if (s.ph === 1 && s.t >= fin.summonDelay) { // เรียกพวก
+        s.ph = 2; s.t = 0;
+        const base = this.rng() * Math.PI * 2;
+        fin.defs.forEach((d, k) => {
+          const a = base + (k / fin.defs.length) * Math.PI * 2;
+          const px = Math.max(60, Math.min(this.w - 60, f.x + Math.cos(a) * 130));
+          const py = Math.max(60, Math.min(this.h - 60, f.y + Math.sin(a) * 130));
+          this._spawnEnemy(Object.assign({}, d), { x: px, y: py });
+        });
+        this.events.push({ type: "summonGuard", x: f.x, y: f.y });
+      } else if (s.ph === 2 && s.t >= fin.burnDelay) { // เผาสนาม
+        s.ph = 3; s.t = 0;
+        this._burnArena();
+      }
+    }
+  }
+
+  // เผาสนาม: กำแพง/เสา/ลัง/ประตูหายหมด เหลือพื้นที่โล่งกว้าง มีไฟล้อมรอบขอบสนาม
+  _burnArena() {
+    if (this.fireRing) return;
+    if (this.map) this.setMap(Object.assign({}, this.map, { walls: [], doors: [], burned: true }));
+    this.fireRing = { t: 0, width: 110, dps: 8, tick: 0 };
+    this.events.push({ type: "burn", w: this.w, h: this.h });
+  }
+
+  // ไฟล้อมสนาม: ฝั่งผู้เล่นที่เข้าแถบไฟขอบสนามเสียเลือดเป็นจังหวะ (หน่วงช่วงแรก 1.2 วิ ให้เห็นไฟลามก่อน)
+  _tickFire(dt) {
+    const F = this.fireRing;
+    if (!F) return;
+    F.t += dt;
+    F.tick -= dt;
+    if (F.tick > 0 || F.t < 1.2) return;
+    F.tick = 0.4;
+    for (const f of this.fighters) {
+      if (f.team !== 0 || f.hp <= 0) continue;
+      const edge = Math.min(f.x, this.w - f.x, f.y, this.h - f.y) - f.r * 0.4;
+      if (edge >= F.width) continue;
+      this._damage(f, F.dps * 0.4, f.x, f.y, false, true);
+      f.hitFlash = 0.15;
+      this.events.push({ type: "fireHurt", x: f.x, y: f.y });
+    }
+  }
+
   // สมุนหมดเวลา / เจ้าของตาย (ภาพลวงหายไปด้วย) และตัวขี่ตายแล้วคนขี่กระโดดลงมาสู้ต่อ (def.dismountDef)
   _tickMinions(dt) {
     for (const f of this.fighters) {
@@ -4751,6 +4820,10 @@ class Battle {
     const yg = f.def.yaminGuard;
     if (yg && !f.yaminGone && !noEvent && amount > 0 && f.hp > 0 && f.hp - amount <= 0) {
       this._yaminGuard(f, yg, x, y);
+      return;
+    }
+    if (f.def.fleeOnDeath && !f.escaped && f.hp > 0 && amount > 0 && f.hp - amount <= 0) { // Illusioner: จะตายแล้ววาร์ปหนีออกจากสนามแทน
+      this._escape(f);
       return;
     }
     if (!noEvent) f.hurtT = 0.3;

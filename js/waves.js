@@ -95,7 +95,7 @@ ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
   mcDeath: true,
   icon: "🏹",
-  desc: "กองโจมตีหมู่บ้าน: Pillager ยิงหน้าไม้ · Vindicator ถือขวาน · Vex บินพุ่ง · Ravager มินิบอส · Witch · Evoker · Enchanter · Illusioner บอสคลื่น 10",
+  desc: "กองโจมตีหมู่บ้าน: Pillager ยิงหน้าไม้ · Vindicator ถือขวาน · Vex บินพุ่ง · Ravager มินิบอส · Witch · Evoker · Enchanter · Illusioner บอสคลื่น 10 · เวฟ 25 Raid Captain",
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.4, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย (Vex 1 รายการ = 3 ตัว เลยลดจำนวนรายการลง)
@@ -114,6 +114,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     { spitter: 2, walker: 1, witch: 1, brute: 1, enchanter: 1 },
     { spitter: 2, walker: 1, enchanter: 1, illusioner: 1, boss: "illusioner" }, // คลื่น 10: Illusioner เป็นบอสท้ายคลื่น
   ],
+  finaleWave: 25, // คลื่นนี้ใช้ฉากปิดท้ายแทนตาราง: Raid Captain เป็นบอส (ดู battle.js _tickFinale)
   squad: true, // Pillager (caller) เรียก Vindicator (rusher) ให้บุกคนที่กำลังเล็ง / Vindicator โดนตีแล้วร้องเรียก Pillager ให้ยิงช่วย
   roles: {
     walker: {
@@ -160,6 +161,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     illusioner: {
       name: "Illusioner", color: "#4a5fa8", hp: 16, bossHp: 32, // เป็นบอสคลื่น 10: เลือดเยอะขึ้น
+      fleeOnDeath: true, // เลือดหมดแล้วไม่ตาย: วาร์ปหนีออกจากสนามและออกจากการต่อสู้ (battle.js _escape)
       kite: { keep: 340, flee: 9, strafe: 1.4 }, // ฉลาดขึ้น: พยายามอยู่ห่างผู้เล่น ≥ 340 px ถอยเมื่อโดนเข้าใกล้ วนรอบเป้าเมื่ออยู่ระยะพอดี
       evade: { chance: 0.35, cd: 2.2, dur: 0.25, slide: 110 }, // มีโอกาสหลบเมื่อโดนตี
       skills: [
@@ -192,6 +194,31 @@ ENEMY_CATEGORIES.mc_pillager = {
       name: "Pillager Captain", color: "#8a2f2f", hp: 28, speed: 84, squadRole: "caller", captain: true, // ใช้รูป captain.png (ไม่มีธง)
       rally: ["spitter", "spitter", "walker"],
       skills: [{ type: "projectile", name: "ยิงหน้าไม้ (กัปตัน)", shape: "arrow", cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 9, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 }],
+    },
+    // ---- เวฟ 25: Raid Captain เป่าแตร -> เรียก Royal Guard 2 + Mage 1 -> เผาสนาม (กำแพงหาย เหลือพื้นที่โล่ง มีไฟล้อมรอบ) ----
+    // ภาพ: ใช้ captain.png เดิมของกัปตัน / royalguard.png / mage.png (ยังไม่มีไฟล์ = เห็นเป็นบอลสี)
+    raidcaptain: {
+      name: "Raid Captain", color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, imageRole: "captain",
+      finale: { hornDelay: 2.0, summon: ["royalguard", "royalguard", "mage"], summonDelay: 1.3, burnDelay: 1.5 },
+      skills: [
+        { type: "projectile", name: "ยิงหน้าไม้ (Raid Captain)", shape: "arrow", cooldown: 1.9, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 10, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 },
+        Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันดาบ", damage: 14, knockback: 240 }),
+      ],
+    },
+    royalguard: {
+      name: "Royal Guard", color: "#c9a64a", hp: 45, speed: 80,
+      skills: [
+        { type: "shield", name: "ตั้งโล่", cooldown: 6, initialCooldown: 2, frame: "idle", duration: 2.4, reduce: 0.6, arcDeg: 150, shieldDist: 34, moveMult: 0.6, useNear: 230, threatRange: 420 },
+        Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟาดกระบอง", damage: 12, knockback: 280 }),
+      ],
+    },
+    mage: {
+      name: "Royal Mage", color: "#d2562a", hp: 24, speed: 80,
+      kite: { keep: 330, flee: 9, strafe: 1.0, behind: true, maxDist: 430 },
+      skills: [
+        { type: "projectile", name: "ลูกไฟ", shape: "potion", potion: "fire", lob: true, unblockable: true, splashR: 95, cooldown: 3.0, initialCooldown: 1.5, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 9, projectileSpeed: 360, projectileRadius: 11 },
+        { type: "fangs", name: "วงเปลวไฟ", panic: true, closeRange: 170, ring: true, rings: [{ r: 62, n: 8 }, { r: 125, n: 14 }], cooldown: 8, initialCooldown: 3, frame: "idle", duration: 1.2, fireDelay: 0.35, warn: 0.5, stagger: 0.02, fangR: 30, damage: 8, knockback: 240 },
+      ],
     },
     // ภาพลวงตา (ไม่อยู่ในรายชื่อคลื่น: Illusioner เรียกขึ้นมาเอง) ใช้รูปเดียวกับ Illusioner
     // ร่างเงา: ยิงธนูเบาๆ ได้ (ดาเมจต่ำ) ตายโดนเดียว
@@ -256,7 +283,7 @@ ENEMY_CATEGORIES.mc_monster = {
 };
 
 const DEFAULT_ENEMY_CATEGORY = "zombie";
-const WAVE_TOTAL_CHOICES = [5, 10, 0]; // 0 = ไม่จำกัด (เล่นจนตาย)
+const WAVE_TOTAL_CHOICES = [5, 10, 25, 0]; // 0 = ไม่จำกัด (เล่นจนตาย)
 const BRUTE_DEBUT_WAVE = 5; // คลื่นที่ brute โผล่ครั้งแรกเป็นมินิบอส (บอสจริงเพิ่มภายหลัง)
 
 // คีย์ของศัตรู ใช้เป็นคีย์ภาพ/สไตล์บอล เช่น "zombie_walker"
@@ -265,8 +292,8 @@ const enemyKey = (cat, role) => cat + "_" + role;
 // สร้าง def ของศัตรูสำหรับคลื่นที่ n (คลื่นสูงขึ้น = อึด/แรง/เร็วขึ้นเล็กน้อย)
 function makeEnemyDef(catId, role, n, boss, minion) {
   const cat = ENEMY_CATEGORIES[catId] || ENEMY_CATEGORIES[DEFAULT_ENEMY_CATEGORY];
-  const tpl = ENEMY_ROLES[role];
   const ov = cat.roles[role];
+  const tpl = ENEMY_ROLES[role] || ENEMY_ROLES[ov.baseRole || "walker"]; // role ใหม่ที่ไม่มีแม่แบบกลาง ใช้ walker เป็นฐาน (ขนาด/เลือด/ความเร็วหมวดกำหนดเองอยู่แล้ว)
   const hpM = 1 + 0.1 * (n - 1);
   const dmgM = 1 + 0.06 * (n - 1);
   const spM = Math.min(1.3, 1 + 0.015 * (n - 1));
@@ -282,6 +309,8 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     book: !!ov.book, // Enchanter: วาดสมุดเวทลอยข้างตัว
     followAllies: ov.followAllies || null, // วิ่งเข้าหาเพื่อนร่วมทีมแทนศัตรู (Enchanter) ดู battle.js _followAllies
     evade: ov.evade || null, // หลบเมื่อโดนตี (ใช้ระบบ def.evade เดิม)
+    fleeOnDeath: !!ov.fleeOnDeath, // เลือดหมดแล้ววาร์ปหนีแทนตาย (Illusioner)
+    finale: ov.finale && !minion ? Object.assign({}, ov.finale, { defs: ov.finale.summon.map((r) => Object.assign(makeEnemyDef(catId, r, n, false, true), { pack: 1 })) }) : null, // ฉากปิดท้าย (Raid Captain)
     skin: cat.skin,
     boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
     frames: { idle: cat.skin === "sprite" ? cat.imageDir + (ov.imageRole || role) + ".png" : "" },
@@ -349,7 +378,7 @@ function surviveConfig(catId, total, heroes) {
     breakT: 3.2, // พักระหว่างคลื่น (วินาที)
     firstT: 2.5, // รอก่อนคลื่นแรก
     healFrac: 0.3, // จบคลื่นฟื้นเลือดผู้เล่นที่ยังรอด 30%
-    spawn: (n, rng) => waveRoster(n, heroes, rng, (ENEMY_CATEGORIES[catId] || {}).mix, (ENEMY_CATEGORIES[catId] || {}).extras, (ENEMY_CATEGORIES[catId] || {}).schedule).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
+    spawn: (n, rng) => (ENEMY_CATEGORIES[catId] || {}).finaleWave === n ? [makeEnemyDef(catId, "raidcaptain", n, true)] : waveRoster(n, heroes, rng, (ENEMY_CATEGORIES[catId] || {}).mix, (ENEMY_CATEGORIES[catId] || {}).extras, (ENEMY_CATEGORIES[catId] || {}).schedule).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
   };
 }
 
