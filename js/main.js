@@ -2318,7 +2318,12 @@ function handleEvents(events) {
       illRune(e.x, e.y, 150, "255,170,90", 1.2, { pts: 6, spin: 1.4 });
       illSparks(e.x, e.y, "#ffcf8a", 20, 380, { life: 0.7, g: 80 });
       floaters.push({ x: e.x, y: e.y - 56, text: "Royal Guard ×2 + Mage!", life: 1.6, color: "#ffb36a", size: 24 });
-    } else if (e.type === "burn") { // เผาสนาม: ไฟลุกท่วมขอบ กำแพงหายหมด
+    } else if (e.type === "burn") { // เผาสนาม: ไฟลุกท่วมขอบ กำแพงหายหมด + ระเบิดไล่จากจุดที่กัปตันยืนออกไปทั่วสนาม
+      const ox = e.ox !== undefined ? e.ox : (e.w || W) / 2, oy = e.oy !== undefined ? e.oy : (e.h || H) / 2;
+      for (const b of e.blasts || []) blastQueue.push({ x: b.x, y: b.y, s: b.s, t: -Math.hypot(b.x - ox, b.y - oy) / 1500 - Math.random() * 0.12 });
+      blastFx(ox, oy, 2.4); // ระเบิดใหญ่ที่จุดเริ่มต้น
+      illRing(ox, oy, 900, "255,150,60", 1.1, 10, { flat: 0.75 });
+      illRing(ox, oy, 560, "255,230,170", 0.8, 5, { flat: 0.75, delay: 0.1 });
       floaters.push({ x: (e.w || W) / 2, y: (e.h || H) * 0.3, text: "🔥 สนามถูกเผา!", life: 2.4, color: "#ff8a3a", size: 40 });
       shake = Math.max(shake, 20);
       screenFlash = Math.max(screenFlash || 0, 0.22);
@@ -2743,6 +2748,11 @@ function updateEffects(dt) {
   ghosts = ghosts.filter((g) => g.life > 0);
   // เอฟเฟกต์ Isagi: วงคลื่น/เส้นความเร็ว, รอยบอลที่ถูกเตะ, ความมืดฟ้ารอบสนามตอน Meta Vision
   if (waveBanner) { waveBanner.t -= dt; if (waveBanner.t <= 0) waveBanner = null; }
+  if (blastQueue.length) { // ระเบิดที่รอคิว (กำแพงแตกไล่เป็นระลอก) จำกัดไม่เกิน 6 จุด/เฟรม กันแลค
+    let fired = 0;
+    for (const q of blastQueue) { q.t += dt; if (q.t >= 0 && !q.done && fired < 6) { q.done = true; fired++; blastFx(q.x, q.y, q.s); } }
+    blastQueue = blastQueue.filter((q) => !q.done);
+  }
   for (const m of metaFx) m.t += dt;
   metaFx = metaFx.filter((m) => m.t < m.life);
   for (const bt of ballTrail) bt.life -= dt;
@@ -3058,6 +3068,15 @@ function drawRaidMap() {
 }
 // ไฟล้อมสนาม (เวฟ 25): แถบเรืองส้มตามขอบ + เปลวไฟเรียงรอบสนาม (สร้างภาพเปลวครั้งเดียว วาดซ้ำพร้อมกระพริบ ไม่ใช้ shadowBlur กันแลค)
 let flameSpr = null;
+let blastQueue = []; // ระเบิดตามกำแพงตอนสนามถูกเผา: {x,y,s,t}
+function blastFx(x, y, s) { // ระเบิดหนึ่งจุด (s = ขนาด) เบาพอสำหรับเรียกหลายสิบจุด
+  spawnParticles(x, y, "#ffb347", Math.round(7 * s), 330 * s);
+  spawnParticles(x, y, "#5f5a55", Math.round(5 * s), 220 * s); // เศษหิน/ควัน
+  illRing(x, y, 90 * s, "255,170,70", 0.45, 5, { flat: 0.8 });
+  illSparks(x, y, "#ffd27a", Math.round(6 * s), 380 * s, { life: 0.55, g: 260, size: 3 });
+  illDust(x, y, Math.round(4 * s), 90 * s);
+  shake = Math.max(shake, Math.min(18, 6 * s));
+}
 function drawFireRing(F) {
   if (!flameSpr) {
     flameSpr = document.createElement("canvas"); flameSpr.width = 64; flameSpr.height = 96;

@@ -3085,9 +3085,19 @@ class Battle {
   // เผาสนาม: กำแพง/เสา/ลัง/ประตูหายหมด เหลือพื้นที่โล่งกว้าง มีไฟล้อมรอบขอบสนาม
   _burnArena() {
     if (this.fireRing) return;
-    if (this.map) this.setMap(Object.assign({}, this.map, { walls: [], doors: [], burned: true }));
+    const blasts = []; // จุดระเบิดตามกำแพงเดิม (ให้ตัววาดระเบิดไล่ทีละจุด): กำแพงยาวระเบิดทุก ~110 px
+    if (this.map) {
+      for (const wl of this.map.walls) {
+        const long = Math.max(wl.w, wl.h), n = Math.max(1, Math.round(long / 110));
+        for (let i = 0; i < n; i++) {
+          const k = (i + 0.5) / n;
+          blasts.push({ x: wl.w >= wl.h ? wl.x + wl.w * k : wl.x + wl.w / 2, y: wl.w >= wl.h ? wl.y + wl.h / 2 : wl.y + wl.h * k, s: wl.kind === "pillar" ? 1.3 : wl.kind === "crate" ? 0.7 : 1 });
+        }
+      }
+      this.setMap(Object.assign({}, this.map, { walls: [], doors: [], burned: true }));
+    }
     this.fireRing = { t: 0, width: 110, dps: 8, tick: 0 };
-    this.events.push({ type: "burn", w: this.w, h: this.h });
+    this.events.push({ type: "burn", w: this.w, h: this.h, blasts: blasts.slice(0, 90), ox: this.fighters.find((g) => g.def.finale) ? this.fighters.find((g) => g.def.finale).x : this.w / 2, oy: this.fighters.find((g) => g.def.finale) ? this.fighters.find((g) => g.def.finale).y : this.h / 2 });
   }
 
   // ไฟล้อมสนาม: ฝั่งผู้เล่นที่เข้าแถบไฟขอบสนามเสียเลือดเป็นจังหวะ (หน่วงช่วงแรก 1.2 วิ ให้เห็นไฟลามก่อน)
