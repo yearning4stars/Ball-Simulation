@@ -230,8 +230,8 @@ ENEMY_CATEGORIES.mc_pillager = {
       name: "Royal Mage", color: "#d2562a", hp: 24, speed: 80,
       kite: { keep: 330, flee: 9, strafe: 1.0, behind: true, maxDist: 430 },
       skills: [
-        { type: "projectile", name: "ลูกไฟ", shape: "potion", potion: "fire", lob: true, unblockable: true, splashR: 95, cooldown: 3.0, initialCooldown: 1.5, frame: "idle", duration: 0.7, fireDelay: 0.35, damage: 9, projectileSpeed: 360, projectileRadius: 11 },
-        { type: "fangs", name: "วงเปลวไฟ", panic: true, closeRange: 170, ring: true, rings: [{ r: 62, n: 8 }, { r: 125, n: 14 }], cooldown: 8, initialCooldown: 3, frame: "idle", duration: 1.2, fireDelay: 0.35, warn: 0.5, stagger: 0.02, fangR: 30, damage: 8, knockback: 240 },
+        // พลังจิต: จับเป้าลอยเหวี่ยงไปมา (swing px / swingFreq) แล้วฟาดลงกำแพงหรือขอบสนามที่ใกล้ที่สุด (slamDamage + สตั้น)
+        { type: "psychic", name: "พลังจิต", cooldown: 6.5, initialCooldown: 1.5, frame: "idle", duration: 3.0, fireDelay: 0.4, maxRange: 560, swing: 190, swingFreq: 3.4, slamTime: 0.7, slamSpeed: 1300, slamDamage: 14, slamMind: 12, slamStun: 0.8 },
       ],
     },
     // ภาพลวงตา (ไม่อยู่ในรายชื่อคลื่น: Illusioner เรียกขึ้นมาเอง) ใช้รูปเดียวกับ Illusioner

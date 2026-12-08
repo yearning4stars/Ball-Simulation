@@ -2323,6 +2323,20 @@ function handleEvents(events) {
       shake = Math.max(shake, 20);
       screenFlash = Math.max(screenFlash || 0, 0.22);
       sfx.breakdown();
+    } else if (e.type === "psyGrab") { // Mage จับเป้าด้วยพลังจิต
+      illRune(e.x, e.y, 90, "200,120,255", 0.9, { pts: 5, spin: 2.6 });
+      illRing(e.x, e.y, 100, "210,140,255", 0.5, 4, { flat: 0.7 });
+      illBolt(e.fx, e.fy, e.x, e.y, "200,120,255", 0.4, 30);
+      floaters.push({ x: e.x, y: e.y - 58, text: "ถูกพลังจิตจับ!", life: 1.1, color: "#d9a0ff", size: 22 });
+    } else if (e.type === "psyWind") { // เตรียมฟาดลงกำแพง: ประกายลากไปทางที่จะฟาด
+      illSparks(e.x, e.y, "#e2b8ff", 10, 360, { ang: Math.atan2(e.dy, e.dx), spread: 0.35, life: 0.35, size: 3 });
+    } else if (e.type === "psySlam") { // ฟาดโดนกำแพง
+      illRing(e.x, e.y, 120, "210,140,255", 0.4, 6, { flat: 0.8 });
+      illCrack(e.x, e.y, 70, 1.2);
+      illDust(e.x, e.y, 8, 120);
+      illSparks(e.x, e.y, "#f0d8ff", 16, 420, { ang: Math.atan2(-e.dy, -e.dx), spread: 1.0, life: 0.5, g: 200 });
+      shake = Math.max(shake, 12);
+      sfx.hit();
     } else if (e.type === "fireHurt") {
       spawnParticles(e.x, e.y, "#ff8a3a", 4, 140);
     } else if (e.type === "escape") { // Illusioner วาร์ปหนี: วงเวทฟ้า แสงพุ่งขึ้นฟ้า
@@ -7358,6 +7372,21 @@ function render() {
     drawSlashFx(1 / 60);
     drawFlyingPlungers(1 / 60);
     if (battle.fireRing) drawFireRing(battle.fireRing);
+    for (const m of battle.fighters) { // เส้นพลังจิตจาก Mage ไปหาเป้าที่ถูกจับ + ออร่าม่วงรอบเป้า
+      const c = m.hp > 0 && m.cast;
+      if (!c || c.sk.type !== "psychic" || !c.target) continue;
+      const t = c.target, tt = performance.now() / 1000;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = "rgba(200,120,255,0.75)"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(m.x, m.y);
+      const mx = (m.x + t.x) / 2 + Math.sin(tt * 14) * 10, my = (m.y + t.y) / 2 + Math.cos(tt * 12) * 10;
+      ctx.quadraticCurveTo(mx, my, t.x, t.y); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,235,255,0.6)"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "rgba(190,110,255," + (0.22 + 0.1 * Math.sin(tt * 10)).toFixed(2) + ")";
+      ctx.beginPath(); ctx.arc(t.x, t.y, t.r + 14 + 3 * Math.sin(tt * 12), 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     battle.fighters.forEach((f) => {
       if (f.hp <= 0) return;
       gray(battle.isDazed(f));

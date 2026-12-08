@@ -620,6 +620,8 @@ class Battle {
           this._fireProjectile(f, enemy, sk);
           c.shots++;
         }
+      } else if (sk.type === "psychic") { // Mage: พลังจิตจับศัตรูเหวี่ยงไปมา แล้วฟาดลงกำแพง
+        this._psychicRun(f, enemy, sk, c, dt);
       } else if (sk.type === "dunk") {
         this._dunkRun(f, sk, c);
       } else if (sk.type === "shield") { // Shielder: ยกโล่หันหน้าหาศัตรูตลอดท่า (เดินช้าลง) ดู _updateShields
@@ -2979,6 +2981,63 @@ class Battle {
     if (list.length) { // ประกาศให้พวกรู้ว่ากำลังเสริมพลัง แล้วพวกตอบรับ
       this._say(f, ["รับพลังไปซะ!", "มนตร์จงสถิต!", "ขอพรแห่งสมุดเวท!"][Math.floor(this.rng() * 3)], "plan");
       this._ackLater(list[0], ["ได้พลังแล้ว!", "รู้สึกแกร่งขึ้น!", "ขอบใจ!"][Math.floor(this.rng() * 3)], 0.5);
+    }
+  }
+
+  // ---------- พลังจิต (Mage) ----------
+  // 1) จับเป้า (สั่งสกิลอื่นไม่ได้) 2) เหวี่ยงไปมาตั้งฉากกับแนวมองจาก Mage 3) ปาลงกำแพง/ขอบสนามที่ใกล้ที่สุด โดนแล้วเจ็บ+สตั้น
+  // ปัดไม่ได้ หลบไม่ได้ ถ้า Mage โดนสตั้น/ตายระหว่างท่า = ปล่อยเป้า
+  _psychicRun(f, enemy, sk, c, dt) {
+    const rel = () => { c.t = Math.max(c.t, sk.duration); c.target = null; };
+    if (!c.target) {
+      if (c.fired || c.t < (sk.fireDelay || 0)) return;
+      if (enemy.hp <= 0 || enemy === this.eraser || Math.hypot(enemy.x - f.x, enemy.y - f.y) > (sk.maxRange || 560)) { c.fired = true; c.t = sk.duration; return; }
+      c.fired = true;
+      const t = enemy;
+      c.target = t; c.ph = 0;
+      c.cx = t.x; c.cy = t.y;
+      const d = Math.hypot(t.x - f.x, t.y - f.y) || 1;
+      c.ax = -(t.y - f.y) / d; c.ay = (t.x - f.x) / d; // แกนเหวี่ยง: ตั้งฉากกับแนว Mage -> เป้า
+      t.cast = null; t.frame = "idle";
+      this.events.push({ type: "psyGrab", x: t.x, y: t.y, fx: f.x, fy: f.y });
+    }
+    const t = c.target;
+    if (!t) return;
+    if (t.hp <= 0 || f.hp <= 0 || f.stun > 0) { c.target = null; return; }
+    t.stun = Math.max(t.stun, 0.2); // ถูกจับ: ใช้สกิลไม่ได้
+    t.vx = 0; t.vy = 0;
+    const swingEnd = sk.duration - (sk.slamTime || 0.7);
+    if (c.ph === 0) { // เหวี่ยงไปมา
+      const amp = sk.swing || 190, w = sk.swingFreq || 3.4;
+      const k = Math.sin((c.t - (sk.fireDelay || 0)) * w);
+      const gx = c.cx + c.ax * amp * k, gy = c.cy + c.ay * amp * k;
+      let kx = (gx - t.x) * 9, ky = (gy - t.y) * 9;
+      const m = Math.hypot(kx, ky), cap = 900;
+      if (m > cap) { kx *= cap / m; ky *= cap / m; }
+      t.knockX = kx; t.knockY = ky;
+      if (c.t >= swingEnd) { // เตรียมฟาด: หาจุดกำแพง/ขอบที่ใกล้ที่สุด
+        c.ph = 1; c.slamT = 0;
+        let best = Infinity, bx = t.x, by = t.y;
+        const consider = (px, py) => { const d = Math.hypot(px - t.x, py - t.y); if (d < best) { best = d; bx = px; by = py; } };
+        if (this.map && this.map.walls) for (const wl of this.map.walls) consider(Math.max(wl.x, Math.min(wl.x + wl.w, t.x)), Math.max(wl.y, Math.min(wl.y + wl.h, t.y)));
+        consider(0, t.y); consider(this.w, t.y); consider(t.x, 0); consider(t.x, this.h);
+        const d = Math.hypot(bx - t.x, by - t.y) || 1;
+        c.sx = (bx - t.x) / d; c.sy = (by - t.y) / d;
+        this.events.push({ type: "psyWind", x: t.x, y: t.y, dx: c.sx, dy: c.sy });
+      }
+    } else if (c.ph === 1) { // ฟาด
+      c.slamT += dt;
+      t.knockX = c.sx * (sk.slamSpeed || 1300); t.knockY = c.sy * (sk.slamSpeed || 1300);
+      const hitWall = (this.map && this._pointInWall(t.x, t.y, t.r + 4)) || Math.min(t.x, this.w - t.x, t.y, this.h - t.y) <= t.r + 4;
+      if (hitWall) {
+        this._damage(t, this._out(f, sk.slamDamage || 14), t.x + c.sx * t.r, t.y + c.sy * t.r, true);
+        if (sk.slamMind) this._hurtMind(t, sk.slamMind, t.x, t.y);
+        t.stun = Math.max(t.stun, sk.slamStun || 0.8);
+        t.knockX = -c.sx * 260; t.knockY = -c.sy * 260;
+        this.events.push({ type: "psySlam", x: t.x + c.sx * t.r, y: t.y + c.sy * t.r, dx: c.sx, dy: c.sy });
+        if (t.hp <= 0) this._noteKill(f);
+        rel();
+      } else if (c.slamT > 0.7) rel();
     }
   }
 
