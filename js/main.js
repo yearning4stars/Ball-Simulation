@@ -82,9 +82,17 @@ function loadAllImages() {
   }
   // ศัตรูโหมดคลื่น: หมวดที่ใช้ PNG (เช่น สกิบิดี้) โหลดรูปของคุณ ไม่มีไฟล์ = ได้บอลสีเปล่า / หมวดวาดด้วยโค้ดไม่ต้องโหลดอะไร
   if (typeof enemyImageList === "function") {
-    for (const { key, src } of enemyImageList()) {
+    for (const { key, src, extra } of enemyImageList()) {
       images[key] = {};
       fxImages[key] = {};
+      for (const [fr, path] of Object.entries(extra || {})) { // ท่าอื่นของศัตรู (shoot / cast) ไม่มีไฟล์ = ใช้ท่ายืนแทน
+        jobs.push(new Promise((resolve) => {
+          const im = new Image();
+          im.onload = () => { images[key][fr] = im; resolve(); };
+          im.onerror = () => { images[key][fr] = null; resolve(); };
+          im.src = path;
+        }));
+      }
       if (!src) continue;
       jobs.push(
         new Promise((resolve) => {
@@ -5373,7 +5381,7 @@ function drawIllagerSlash(s, k) {
 // ลูกธนู: หางเรืองแสงไล่สี + ปลายเหล็กวาววับ + ประกายหลุดตามทาง (ธนูมืดบอดของ Illusioner เป็นสีน้ำเงินม่วง)
 function drawArrow(p) {
   const a = Math.atan2(p.dy, p.dx), blind = !!p.mindDamage;
-  const core = blind ? "150,170,255" : "255,170,80";
+  const core = p.blue ? "70,170,255" : blind ? "150,170,255" : "255,170,80";
   if (Math.random() < 0.55) {
     const bx = p.x - Math.cos(a) * 34, by = p.y - Math.sin(a) * 34;
     illSparks(bx, by, "rgb(" + core + ")", 1, 60, { ang: a + Math.PI, spread: 0.7, life: 0.28, size: 2.2, streak: false });
@@ -5389,6 +5397,11 @@ function drawArrow(p) {
   const gl = ctx.createRadialGradient(18, 0, 0, 18, 0, 20); // แสงวาบที่ปลายเหล็ก
   gl.addColorStop(0, "rgba(255,255,255,0.8)"); gl.addColorStop(0.4, "rgba(" + core + ",0.35)"); gl.addColorStop(1, "rgba(" + core + ",0)");
   ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(18, 0, 20, 0, Math.PI * 2); ctx.fill();
+  if (p.blue) { // ธนูน้ำเงินระเบิดได้: ลูกแสงใหญ่รอบปลายเหล็ก + แกนขาว
+    const bg = ctx.createRadialGradient(16, 0, 0, 16, 0, 38);
+    bg.addColorStop(0, "rgba(220,245,255,0.9)"); bg.addColorStop(0.35, "rgba(70,170,255,0.55)"); bg.addColorStop(1, "rgba(40,110,255,0)");
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(16, 0, 38, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.globalCompositeOperation = "source-over";
   ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = 3; // ก้านไม้
   ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(12, 0); ctx.stroke();

@@ -116,6 +116,7 @@ ENEMY_CATEGORIES.mc_pillager = {
   ],
   finaleWave: 15, // คลื่นนี้ใช้ฉากปิดท้ายแทนตาราง: Raid Captain เป็นบอส (ดู battle.js _tickFinale)
   lateRally: ["royalguard", "royalguard", "mage"], // กองเสริมของกัปตัน (ตายแล้วเป่าแตรเรียก) หลังเวฟ 15 เป็น Royal Guard 2 + Mage 1 แทน Pillager/Vindicator
+  bossWaves: { 20: [{ role: "royalguard" }, { role: "royalguard" }, { role: "enchanter" }, { role: "illusioner2", boss: true }] }, // เวฟ 20: Illusioner ร่างจริง + ผู้ติดตาม
   lvl2From: 16, // หลังเวฟบอส (เวฟ 15) เท่านั้น คลื่นนี้เป็นต้นไป Vindicator (walker) / Pillager (spitter) เปลี่ยนเป็นเลเวล 2 (walker2 / spitter2)
   lateSpawn: [ // หลังเวฟบอส (16+): Royal Guard / Mage มีโอกาสโผล่ปนมาในคลื่น (โอกาส = base + step x (คลื่น - from))
     { role: "royalguard", from: 16, base: 0.35, step: 0.1 },
@@ -252,6 +253,30 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
   },
 };
+// ---- เวฟ 20: Illusioner ร่างจริง (บอสใหญ่) กลับมาหลังหนีในเวฟ 10 ----
+// ภาพ: illusioner2.png (ยืน) / illusioner2_shoot.png (ยิง) / illusioner2_cast.png (ร่ายเวท) / illusionerclone.png (ร่างเงา)
+// ธนูน้ำเงินระเบิดได้ (blue + blastR): โดนแล้วระเบิดสาดรอบจุดที่โดน
+{
+  const R = ENEMY_CATEGORIES.mc_pillager.roles, ill = R.illusioner.skills;
+  const castFrame = (s, extra) => Object.assign({}, s, { frame: "cast" }, extra || {});
+  R.illusioner2 = {
+    name: "Illusioner (ร่างจริง)", color: "#5aa0ff", hp: 160, bossHp: 240, speed: 96, radius: 34,
+    frames: { shoot: "illusioner2_shoot", cast: "illusioner2_cast" },
+    kite: { keep: 340, flee: 9, strafe: 1.4 },
+    evade: { chance: 0.3, cd: 2.4, dur: 0.25, slide: 120 },
+    skills: [
+      { type: "projectile", name: "ธนูน้ำเงินระเบิด", shape: "arrow", blue: true, blastR: 130, blastMult: 0.8, blastSelf: true, cooldown: 2.3, initialCooldown: 0.6, frame: "shoot", duration: 0.8, fireDelay: 0.55, damage: 13, mindDamage: 20, projectileSpeed: 1100, projectileRadius: 8, lead: true, knockback: 220 },
+      { type: "projectile", name: "ห่าธนูน้ำเงิน", shape: "arrow", blue: true, blastR: 95, blastMult: 0.7, blastSelf: true, count: 3, interval: 0.22, spread: 0.3, cooldown: 7.5, initialCooldown: 3, frame: "shoot", duration: 1.0, fireDelay: 0.55, damage: 8, mindDamage: 10, projectileSpeed: 1000, projectileRadius: 7, lead: true, knockback: 140 },
+      castFrame(ill[1], { conjureRole: "decoy2" }),
+      castFrame(ill[2]),
+      castFrame(ill[3]),
+      ill[4],
+    ],
+  };
+  R.decoy2 = { name: "ร่างเงา", color: "#5aa0ff", hp: 1, imageRole: "illusionerclone", decoy: true, skills: [
+    { type: "projectile", name: "ธนูเงา", shape: "arrow", cooldown: 3.4, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 4, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
+  ] };
+}
 ENEMY_CATEGORIES.mc_monster = {
   name: "Minecraft · Monster",
   mcDeath: true,
@@ -298,7 +323,7 @@ ENEMY_CATEGORIES.mc_monster = {
 };
 
 const DEFAULT_ENEMY_CATEGORY = "zombie";
-const WAVE_TOTAL_CHOICES = [5, 10, 15, 0]; // 0 = ไม่จำกัด (เล่นจนตาย)
+const WAVE_TOTAL_CHOICES = [5, 10, 15, 20, 0]; // 0 = ไม่จำกัด (เล่นจนตาย)
 const BRUTE_DEBUT_WAVE = 5; // คลื่นที่ brute โผล่ครั้งแรกเป็นมินิบอส (บอสจริงเพิ่มภายหลัง)
 
 // คีย์ของศัตรู ใช้เป็นคีย์ภาพ/สไตล์บอล เช่น "zombie_walker"
@@ -327,7 +352,8 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     finale: ov.finale && !minion ? Object.assign({}, ov.finale, { defs: ov.finale.summon.map((r) => Object.assign(makeEnemyDef(catId, r, n, false, true), { pack: 1 })) }) : null, // ฉากปิดท้าย (Raid Captain)
     skin: cat.skin,
     boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
-    frames: { idle: cat.skin === "sprite" ? cat.imageDir + (ov.imageRole || role) + ".png" : "" },
+    frames: Object.assign({ idle: cat.skin === "sprite" ? cat.imageDir + (ov.imageRole || role) + ".png" : "" },
+      cat.skin === "sprite" && ov.frames ? Object.fromEntries(Object.entries(ov.frames).map(([k, v]) => [k, cat.imageDir + v + ".png"])) : {}), // ท่าอื่น (ยิง/ร่าย) ของศัตรูที่มีหลายภาพ
     decoy: !!ov.decoy, // ภาพลวงตา: วาดโปร่งแสงกะพริบ
     mcDeath: !!cat.mcDeath && !ov.decoy, // ตายแบบ Minecraft (ล้ม 90° เรืองแดง) ร่างเงาไม่ใช้
     squad: !!cat.squad, // กองโจมตี: สมาชิกสื่อสารกันได้ (battle.js _squad)
@@ -395,6 +421,7 @@ function surviveConfig(catId, total, heroes) {
     spawn: (n, rng) => {
       const cat = ENEMY_CATEGORIES[catId] || {};
       if (cat.finaleWave === n) return [makeEnemyDef(catId, "raidcaptain", n, true)];
+      if (cat.bossWaves && cat.bossWaves[n]) return cat.bossWaves[n].map((r) => makeEnemyDef(catId, r.role, n, !!r.boss)); // คลื่นบอสที่กำหนดรายชื่อเอง (เวฟ 20 Illusioner ร่างจริง)
       const roster = waveRoster(n, heroes, rng, cat.mix, cat.extras, cat.schedule);
       for (const ls of cat.lateSpawn || []) { // Royal Guard / Mage โผล่ปนก่อนเวฟบอส (สุ่ม)
         if (n >= ls.from && rng() < ls.base + ls.step * (n - ls.from)) roster.splice(Math.floor(rng() * (roster.length + 1)), 0, { role: ls.role, boss: false });
@@ -449,7 +476,12 @@ function enemyImageList() {
   const out = [];
   for (const [cid, cat] of Object.entries(ENEMY_CATEGORIES)) {
     for (const role of Object.keys(cat.roles)) {
-      out.push({ key: enemyKey(cid, role), src: cat.skin === "sprite" ? cat.imageDir + (cat.roles[role].imageRole || role) + ".png" : null });
+      const rd = cat.roles[role];
+      out.push({
+        key: enemyKey(cid, role),
+        src: cat.skin === "sprite" ? cat.imageDir + (rd.imageRole || role) + ".png" : null,
+        extra: cat.skin === "sprite" && rd.frames ? Object.fromEntries(Object.entries(rd.frames).map(([k, v]) => [k, cat.imageDir + v + ".png"])) : null, // ท่าอื่นของศัตรู เช่น shoot / cast
+      });
     }
   }
   return out;

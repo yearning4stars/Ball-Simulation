@@ -3221,6 +3221,8 @@ class Battle {
       bleed: sk.bleed || 0, // โดนแล้วติดเลือดไหล/Wither กี่วินาที
       bleedDps: sk.bleedDps || 0,
       wither: !!sk.wither,
+      blue: !!sk.blue, // ธนูน้ำเงิน (Illusioner ร่างจริง): เรืองแสงน้ำเงิน ระเบิดสีน้ำเงิน
+      blastSelf: !!sk.blastSelf, // ระเบิดโดนตัวที่โดนยิงด้วย (นอกเหนือดาเมจตรง)
       blastR: sk.blastR || 0, // ระเบิดตอนโดน: ศัตรูอื่นในรัศมี (px) โดนดาเมจ blastMult เท่าและกระเด็น
       blastMult: sk.blastMult || 0.6,
       flowers: sk.flowers || 0, // โดนแล้วดอกไม้ปรากฏรอบเป้าหมายกี่ดอก (Blossom)
@@ -4816,7 +4818,11 @@ class Battle {
 
   // ระเบิดของกระสุน (กะโหลก Wither): ศัตรูอื่นในรัศมี blastR โดนดาเมจและกระเด็น (ตัวที่โดนตรงไม่โดนซ้ำ)
   _blast(p, hitTarget) {
-    this.events.push({ type: "explosion", x: p.x, y: p.y, r: p.blastR, blue: p.r > 20 });
+    this.events.push({ type: "explosion", x: p.x, y: p.y, r: p.blastR, blue: p.r > 20 || !!p.blue });
+    if (p.blastSelf && hitTarget && !hitTarget.dead && hitTarget !== this.eraser) { // ระเบิดซ้ำที่ตัวที่โดนยิง
+      this._damage(hitTarget, p.damage * p.blastMult, p.x, p.y);
+      this._knock(hitTarget, p.dx, p.dy, p.knockback || 200);
+    }
     for (const t of this._foes(p.owner)) {
       if (t === hitTarget || t.dead || t === this.eraser) continue;
       const d = Math.hypot(t.x - p.x, t.y - p.y);
