@@ -95,7 +95,7 @@ ENEMY_CATEGORIES.mc_pillager = {
   name: "Minecraft · Pillager",
   mcDeath: true,
   icon: "🏹",
-  desc: "กองโจมตีหมู่บ้าน: Pillager ยิงหน้าไม้ · Vindicator ถือขวาน · Vex บินพุ่ง · Ravager มินิบอส · Witch · Evoker · Enchanter · Illusioner บอสคลื่น 10 · เวฟ 25 Raid Captain",
+  desc: "กองโจมตีหมู่บ้าน: Pillager ยิงหน้าไม้ · Vindicator ถือขวาน · Vex บินพุ่ง · Ravager มินิบอส · Witch · Evoker · Enchanter · Illusioner บอสคลื่น 10 · เวฟ 11+ Vindicator/Pillager เลเวล 2 · เวฟ 15 Raid Captain",
   skin: "sprite",
   imageDir: "assets/enemies/mc_pillager/",
   mix: { walker: 0.7, runner: 0.4, spitter: 1.8 }, // ยิงไกลเยอะ ตัวประชิดน้อย (Vex 1 รายการ = 3 ตัว เลยลดจำนวนรายการลง)
@@ -114,7 +114,12 @@ ENEMY_CATEGORIES.mc_pillager = {
     { spitter: 2, walker: 1, witch: 1, brute: 1, enchanter: 1 },
     { spitter: 2, walker: 1, enchanter: 1, illusioner: 1, boss: "illusioner" }, // คลื่น 10: Illusioner เป็นบอสท้ายคลื่น
   ],
-  finaleWave: 25, // คลื่นนี้ใช้ฉากปิดท้ายแทนตาราง: Raid Captain เป็นบอส (ดู battle.js _tickFinale)
+  finaleWave: 15, // คลื่นนี้ใช้ฉากปิดท้ายแทนตาราง: Raid Captain เป็นบอส (ดู battle.js _tickFinale)
+  lvl2From: 11, // คลื่นนี้เป็นต้นไป Vindicator (walker) / Pillager (spitter) เปลี่ยนเป็นเลเวล 2 (walker2 / spitter2)
+  lateSpawn: [ // ก่อนเวฟบอส: Royal Guard / Mage มีโอกาสโผล่ปนมาในคลื่น (โอกาส = base + step x (คลื่น - from))
+    { role: "royalguard", from: 11, base: 0.35, step: 0.1 },
+    { role: "mage", from: 11, base: 0.35, step: 0.1 },
+  ],
   squad: true, // Pillager (caller) เรียก Vindicator (rusher) ให้บุกคนที่กำลังเล็ง / Vindicator โดนตีแล้วร้องเรียก Pillager ให้ยิงช่วย
   roles: {
     walker: {
@@ -195,15 +200,24 @@ ENEMY_CATEGORIES.mc_pillager = {
       rally: ["spitter", "spitter", "walker"],
       skills: [{ type: "projectile", name: "ยิงหน้าไม้ (กัปตัน)", shape: "arrow", cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 9, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 }],
     },
-    // ---- เวฟ 25: Raid Captain เป่าแตร -> เรียก Royal Guard 2 + Mage 1 -> เผาสนาม (กำแพงหาย เหลือพื้นที่โล่ง มีไฟล้อมรอบ) ----
+    // ---- เวฟ 15: Raid Captain เป่าแตร -> เรียก Royal Guard 2 + Mage 1 -> เผาสนาม (กำแพงหาย เหลือพื้นที่โล่ง มีไฟล้อมรอบ) ----
     // ภาพ: ใช้ captain.png เดิมของกัปตัน / royalguard.png / mage.png (ยังไม่มีไฟล์ = เห็นเป็นบอลสี)
     raidcaptain: {
-      name: "Raid Captain", color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, imageRole: "captain",
+      name: "Raid Captain", color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88,
       finale: { hornDelay: 2.0, summon: ["royalguard", "royalguard", "mage"], summonDelay: 1.3, burnDelay: 1.5 },
       skills: [
         { type: "projectile", name: "ยิงหน้าไม้ (Raid Captain)", shape: "arrow", cooldown: 1.9, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 10, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 },
         Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันดาบ", damage: 14, knockback: 240 }),
       ],
+    },
+    // เลเวล 2 (คลื่น 11+): ภาพ walker2.png / spitter2.png
+    walker2: {
+      name: "Vindicator Lv.2", color: "#3a3a3e", hp: 22, speed: 92, squadRole: "rusher",
+      skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันขวาน", damage: 9, knockback: 200 })],
+    },
+    spitter2: {
+      name: "Pillager Lv.2", color: "#7a2f5a", hp: 20, squadRole: "caller",
+      skills: [{ type: "projectile", name: "ยิงหน้าไม้ Lv.2", shape: "arrow", cooldown: 2.2, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 12, projectileSpeed: 1250, projectileRadius: 6, lead: true, knockback: 100 }],
     },
     royalguard: {
       name: "Royal Guard", color: "#c9a64a", hp: 45, speed: 80,
@@ -283,7 +297,7 @@ ENEMY_CATEGORIES.mc_monster = {
 };
 
 const DEFAULT_ENEMY_CATEGORY = "zombie";
-const WAVE_TOTAL_CHOICES = [5, 10, 25, 0]; // 0 = ไม่จำกัด (เล่นจนตาย)
+const WAVE_TOTAL_CHOICES = [5, 10, 15, 0]; // 0 = ไม่จำกัด (เล่นจนตาย)
 const BRUTE_DEBUT_WAVE = 5; // คลื่นที่ brute โผล่ครั้งแรกเป็นมินิบอส (บอสจริงเพิ่มภายหลัง)
 
 // คีย์ของศัตรู ใช้เป็นคีย์ภาพ/สไตล์บอล เช่น "zombie_walker"
@@ -378,7 +392,16 @@ function surviveConfig(catId, total, heroes) {
     breakT: 3.2, // พักระหว่างคลื่น (วินาที)
     firstT: 2.5, // รอก่อนคลื่นแรก
     healFrac: 0.3, // จบคลื่นฟื้นเลือดผู้เล่นที่ยังรอด 30%
-    spawn: (n, rng) => (ENEMY_CATEGORIES[catId] || {}).finaleWave === n ? [makeEnemyDef(catId, "raidcaptain", n, true)] : waveRoster(n, heroes, rng, (ENEMY_CATEGORIES[catId] || {}).mix, (ENEMY_CATEGORIES[catId] || {}).extras, (ENEMY_CATEGORIES[catId] || {}).schedule).map((r) => makeEnemyDef(catId, r.role, n, r.boss)),
+    spawn: (n, rng) => {
+      const cat = ENEMY_CATEGORIES[catId] || {};
+      if (cat.finaleWave === n) return [makeEnemyDef(catId, "raidcaptain", n, true)];
+      const roster = waveRoster(n, heroes, rng, cat.mix, cat.extras, cat.schedule);
+      for (const ls of cat.lateSpawn || []) { // Royal Guard / Mage โผล่ปนก่อนเวฟบอส (สุ่ม)
+        if (n >= ls.from && rng() < ls.base + ls.step * (n - ls.from)) roster.splice(Math.floor(rng() * (roster.length + 1)), 0, { role: ls.role, boss: false });
+      }
+      const up = cat.lvl2From && n >= cat.lvl2From ? { walker: "walker2", spitter: "spitter2" } : {};
+      return roster.map((r) => makeEnemyDef(catId, up[r.role] || r.role, n, r.boss));
+    },
   };
 }
 
