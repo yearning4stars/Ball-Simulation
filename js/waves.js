@@ -115,6 +115,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     { spitter: 2, walker: 1, enchanter: 1, illusioner: 1, boss: "illusioner" }, // คลื่น 10: Illusioner เป็นบอสท้ายคลื่น
   ],
   finaleWave: 15, // คลื่นนี้ใช้ฉากปิดท้ายแทนตาราง: Raid Captain เป็นบอส (ดู battle.js _tickFinale)
+  lateRally: ["royalguard", "royalguard", "mage"], // กองเสริมของกัปตัน (ตายแล้วเป่าแตรเรียก) หลังเวฟ 15 เป็น Royal Guard 2 + Mage 1 แทน Pillager/Vindicator
   lvl2From: 16, // หลังเวฟบอส (เวฟ 15) เท่านั้น คลื่นนี้เป็นต้นไป Vindicator (walker) / Pillager (spitter) เปลี่ยนเป็นเลเวล 2 (walker2 / spitter2)
   lateSpawn: [ // หลังเวฟบอส (16+): Royal Guard / Mage มีโอกาสโผล่ปนมาในคลื่น (โอกาส = base + step x (คลื่น - from))
     { role: "royalguard", from: 16, base: 0.35, step: 0.1 },
@@ -206,24 +207,24 @@ ENEMY_CATEGORIES.mc_pillager = {
       name: "Raid Captain", color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, dmgScale: 0.5,
       finale: { hornDelay: 2.0, summon: ["royalguard", "royalguard", "mage"], summonDelay: 1.3, burnDelay: 1.5 },
       skills: [
-        { type: "projectile", name: "ยิงหน้าไม้ (Raid Captain)", shape: "arrow", cooldown: 2.0, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 },
-        Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันดาบ", damage: 10, knockback: 220 }),
+        { type: "projectile", name: "ยิงหน้าไม้ (Raid Captain)", shape: "arrow", cooldown: 2.0, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 10, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 },
+        Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันดาบ", damage: 12, knockback: 230 }),
       ],
     },
     // เลเวล 2 (หลังเวฟ 15): ภาพ walker2.png / spitter2.png
     walker2: {
       name: "Vindicator Lv.2", color: "#3a3a3e", hp: 22, speed: 90, squadRole: "rusher", // เลเวล 2 = ทนขึ้น/เร็วขึ้น ดาเมจเพิ่มแค่เล็กน้อย
-      skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันขวาน", damage: 6, knockback: 180 })],
+      skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันขวาน", damage: 8, knockback: 190 })],
     },
     spitter2: {
       name: "Pillager Lv.2", color: "#7a2f5a", hp: 20, squadRole: "caller",
-      skills: [{ type: "projectile", name: "ยิงหน้าไม้ Lv.2", shape: "arrow", cooldown: 2.4, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1250, projectileRadius: 6, lead: true, knockback: 80 }],
+      skills: [{ type: "projectile", name: "ยิงหน้าไม้ Lv.2", shape: "arrow", cooldown: 2.4, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 11, projectileSpeed: 1250, projectileRadius: 6, lead: true, knockback: 90 }],
     },
     royalguard: {
       name: "Royal Guard", color: "#c9a64a", hp: 45, speed: 80, dmgScale: 0.5,
       skills: [
         { type: "shield", name: "ตั้งโล่", cooldown: 6, initialCooldown: 2, frame: "idle", duration: 2.4, reduce: 0.6, arcDeg: 150, shieldDist: 34, moveMult: 0.6, useNear: 230, threatRange: 420 },
-        Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟาดกระบอง", damage: 8, knockback: 240 }),
+        Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟาดกระบอง", damage: 10, knockback: 250 }),
       ],
     },
     mage: {
@@ -308,9 +309,8 @@ function makeEnemyDef(catId, role, n, boss, minion) {
   const cat = ENEMY_CATEGORIES[catId] || ENEMY_CATEGORIES[DEFAULT_ENEMY_CATEGORY];
   const ov = cat.roles[role];
   const tpl = ENEMY_ROLES[role] || ENEMY_ROLES[ov.baseRole || "walker"]; // role ใหม่ที่ไม่มีแม่แบบกลาง ใช้ walker เป็นฐาน (ขนาด/เลือด/ความเร็วหมวดกำหนดเองอยู่แล้ว)
-  const hpM = 1 + 0.1 * (n - 1);
-  const dmgM = 1 + 0.06 * (n - 1) * (ov.dmgScale !== undefined ? ov.dmgScale : 1); // dmgScale < 1 = ดาเมจโตตามคลื่นช้ากว่าปกติ (ตัวเลเวลสูง/บอส กันแรงเกิน)
-  const spM = Math.min(1.3, 1 + 0.015 * (n - 1));
+  // ศัตรูไม่เก่งขึ้นตามเวฟ (เลือด/ดาเมจ/ความเร็วคงที่ทุกคลื่น) ความยากมาจากจำนวนและชนิดของศัตรูแทน
+  const hpM = 1, dmgM = 1, spM = 1;
   return {
     __enemy: true,
     __key: enemyKey(catId, role),
@@ -342,7 +342,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
       return o;
     }),
     captain: !!ov.captain, // กัปตัน: ตายแล้วเป่าแตรเรียกกองเสริม
-    rallyDefs: ov.rally ? ov.rally.map((r) => Object.assign(makeEnemyDef(catId, r, n, false, true), { pack: 1 })) : null, // ตายแล้วเรียกพวกเหล่านี้เข้ามา (battle.js _tickMinions)
+    rallyDefs: ov.rally ? (cat.lateRally && cat.finaleWave && n > cat.finaleWave ? cat.lateRally : ov.rally).map((r) => Object.assign(makeEnemyDef(catId, r, n, false, true), { pack: 1 })) : null, // ตายแล้วเรียกพวกเหล่านี้เข้ามา (battle.js _tickMinions)
     dismountDef: ov.dismountRole && !minion ? makeEnemyDef(catId, ov.dismountRole, n, false, true) : null,
   };
 }
