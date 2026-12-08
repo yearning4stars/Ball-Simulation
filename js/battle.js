@@ -3004,8 +3004,7 @@ class Battle {
     const t = c.target;
     if (!t) return;
     if (t.hp <= 0 || f.hp <= 0 || f.stun > 0) { c.target = null; return; }
-    t.stun = Math.max(t.stun, 0.2); // ถูกจับ: ใช้สกิลไม่ได้
-    t.vx = 0; t.vy = 0;
+    t.stun = Math.max(t.stun, 0.2); // ถูกจับ: ใช้สกิลไม่ได้ (ไม่แตะ vx/vy ของเป้า: เดิมเคยตั้งเป็น 0 แล้วเป้าค้างไม่เดินหลังหลุด ตอนนี้ใช้ knock หักล้างความเร็วเดิมแทน)
     const swingEnd = sk.duration - (sk.slamTime || 0.7);
     if (c.ph === 0) { // เหวี่ยงไปมา
       const amp = sk.swing || 190, w = sk.swingFreq || 3.4;
@@ -3014,7 +3013,7 @@ class Battle {
       let kx = (gx - t.x) * 9, ky = (gy - t.y) * 9;
       const m = Math.hypot(kx, ky), cap = 900;
       if (m > cap) { kx *= cap / m; ky *= cap / m; }
-      t.knockX = kx; t.knockY = ky;
+      t.knockX = kx - t.vx; t.knockY = ky - t.vy;
       if (c.t >= swingEnd) { // เตรียมฟาด: หาจุดกำแพง/ขอบที่ใกล้ที่สุด
         c.ph = 1; c.slamT = 0;
         let best = Infinity, bx = t.x, by = t.y;
@@ -3027,7 +3026,7 @@ class Battle {
       }
     } else if (c.ph === 1) { // ฟาด
       c.slamT += dt;
-      t.knockX = c.sx * (sk.slamSpeed || 1300); t.knockY = c.sy * (sk.slamSpeed || 1300);
+      t.knockX = c.sx * (sk.slamSpeed || 1300) - t.vx; t.knockY = c.sy * (sk.slamSpeed || 1300) - t.vy;
       const hitWall = (this.map && this._pointInWall(t.x, t.y, t.r + 4)) || Math.min(t.x, this.w - t.x, t.y, this.h - t.y) <= t.r + 4;
       if (hitWall) {
         this._damage(t, this._out(f, sk.slamDamage || 14), t.x + c.sx * t.r, t.y + c.sy * t.r, true);

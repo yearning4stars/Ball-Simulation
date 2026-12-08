@@ -116,9 +116,9 @@ ENEMY_CATEGORIES.mc_pillager = {
   ],
   finaleWave: 15, // คลื่นนี้ใช้ฉากปิดท้ายแทนตาราง: Raid Captain เป็นบอส (ดู battle.js _tickFinale)
   lvl2From: 16, // หลังเวฟบอส (เวฟ 15) เท่านั้น คลื่นนี้เป็นต้นไป Vindicator (walker) / Pillager (spitter) เปลี่ยนเป็นเลเวล 2 (walker2 / spitter2)
-  lateSpawn: [ // ก่อนเวฟบอส: Royal Guard / Mage มีโอกาสโผล่ปนมาในคลื่น (โอกาส = base + step x (คลื่น - from))
-    { role: "royalguard", from: 11, base: 0.35, step: 0.1 },
-    { role: "mage", from: 11, base: 0.35, step: 0.1 },
+  lateSpawn: [ // หลังเวฟบอส (16+): Royal Guard / Mage มีโอกาสโผล่ปนมาในคลื่น (โอกาส = base + step x (คลื่น - from))
+    { role: "royalguard", from: 16, base: 0.35, step: 0.1 },
+    { role: "mage", from: 16, base: 0.35, step: 0.1 },
   ],
   squad: true, // Pillager (caller) เรียก Vindicator (rusher) ให้บุกคนที่กำลังเล็ง / Vindicator โดนตีแล้วร้องเรียก Pillager ให้ยิงช่วย
   roles: {
