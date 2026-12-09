@@ -378,6 +378,7 @@ class Battle {
       f.hurtT = Math.max(0, f.hurtT - fdt);
       f.slowT = Math.max(0, f.slowT - fdt);
       f.boostT = Math.max(0, f.boostT - fdt);
+      if (f.bannerT > 0) f.bannerT = Math.max(0, f.bannerT - fdt);
       if (f.enchantT > 0) { f.enchantT = Math.max(0, f.enchantT - fdt); if (f.enchantT <= 0) f.enchant = null; }
       if (f.ccT > 0) { f.ccT -= fdt; f.stun = 0; f.silence = 0; } // Shuffle: กันสถานะ
       if (f.duel) {
@@ -393,7 +394,7 @@ class Battle {
       const tcd = 1 - (f.def.tiredCd !== undefined ? f.def.tiredCd : 0.5) * this._fatigue(f); // เหนื่อย = คูลดาวน์เดินช้าลง
       for (let i = 0; i < f.cds.length; i++) {
         const rush = f.skills[i].hpRush ? 1 + (f.skills[i].hpRush - 1) * lost : 1;
-        f.cds[i] -= fdt * slow * rush * tcd;
+        f.cds[i] -= fdt * slow * rush * tcd * (f.bannerT > 0 ? f.bannerMult : 1); // ในวงธงกัปตัน: คูลดาวน์เดินเร็วขึ้น = ตีถี่ขึ้น
       }
       f.kickCd = Math.max(0, f.kickCd - fdt);
       f.ramCd = Math.max(0, f.ramCd - fdt);
@@ -450,6 +451,7 @@ class Battle {
     this._updateLooseBalls(dt);
     this._updateBalls(dt);
     this._teamwork(dt);
+    this._tickBanners(dt);
     this._formation(dt);
     this._squad(dt);
     this._updateFlowers(dt);
@@ -1700,6 +1702,18 @@ class Battle {
     if (f.spot && Math.hypot(f.spot.x - f.x, f.spot.y - f.y) > 50) this._steer(f, f.spot, 3.5 * dt);
   }
 
+  // วงออร่าธง (def.bannerAura {r, mult}): พวกเดียวกันที่อยู่ในวง (ไม่รวมตัวที่ตายแล้ว) ตีเร็วขึ้น mult เท่า — main.js วาดวง/เครื่องหมายธงใต้เท้า
+  _tickBanners(dt) {
+    for (const c of this.fighters) {
+      const B = c.def.bannerAura;
+      if (!B || c.hp <= 0 || c.escaped) continue;
+      for (const g of this.fighters) {
+        if (g.team !== c.team || g.hp <= 0 || g.def.decoy) continue;
+        if (Math.hypot(g.x - c.x, g.y - c.y) <= B.r + g.r) { g.bannerT = 0.3; g.bannerMult = Math.max(g.bannerT > 0 && g.bannerFrom !== c ? g.bannerMult || 1 : 1, B.mult); g.bannerFrom = c; }
+      }
+    }
+  }
+
   // ---------- แนวรบ (Formation) ของ Illager เลเวล 2 (หลังเวฟ 15): def.fmRole ตั้งที่ roles ใน waves.js ----------
   //   front   Royal Guard  = กันด้านหน้า เดินเข้าหาผู้เล่นก่อน (ใช้ AI เดิม: ตั้งโล่/ฟาด)
   //   back    Pillager Lv.2 = ยืนยิงอยู่หลังแนว Guard   support Enchanter = ยืนนิ่งหลังสุด คอยบัฟ
@@ -1719,7 +1733,7 @@ class Battle {
     let P = heroes[0];
     for (const h of heroes) if (Math.hypot(h.x - gx, h.y - gy) < Math.hypot(P.x - gx, P.y - gy)) P = h;
     const dl = Math.hypot(P.x - gx, P.y - gy) || 1, ux = (P.x - gx) / dl, uy = (P.y - gy) / dl, px = -uy, py = ux;
-    const cfg = { rush: { back: 60, gap: 62 }, back: { back: 115, gap: 90 }, support: { back: 225, gap: 0 } };
+    const cfg = { rush: { back: 60, gap: 62 }, back: { back: 115, gap: 90 }, support: { back: 225, gap: 0 }, cmd: { back: 150, gap: 0 } }; // cmd = ผู้ถือธง: อยู่กลางแนว ให้วงธงคลุมทั้งกอง
     const marg = this.fireRing ? this.fireRing.width + 50 : 70;
     const slots = new Map();
     for (const role of Object.keys(cfg)) {
@@ -1730,6 +1744,14 @@ class Battle {
         if (!this._pointInWall(x, y, f.r + 6)) slots.set(f, { x, y });
       });
     }
+    // Guard เดินเป็นแนวเรียงหน้ากระดาน: เว้นระยะข้างกัน แล้วค่อยๆ ขยับเข้าหาผู้เล่นทีละน้อย จนปะทะแล้วใช้ AI เดิม
+    this.fmT = (this.fmT || 0) + dt;
+    const adv = Math.max(150, 380 - this.fmT * 22), gl = guards.slice().sort((a, b) => this.fighters.indexOf(a) - this.fighters.indexOf(b));
+    gl.forEach((g, i) => {
+      const lat = (i - (gl.length - 1) / 2) * 105;
+      const x = Math.max(marg, Math.min(this.w - marg, P.x - ux * adv + px * lat)), y = Math.max(marg, Math.min(this.h - marg, P.y - uy * adv + py * lat));
+      if (!this._pointInWall(x, y, g.r + 6)) slots.set(g, { x, y });
+    });
     this.fm = { slots, P, G: { x: gx, y: gy }, guards };
     // Guard เปิดทาง: ฟาดโดน/เสียเลือด/สตั้น หรือปะทะกับผู้เล่นนานพอ -> ปล่อย Vindicator ที่รออยู่ให้พุ่งพร้อมกัน
     let opened = false;
@@ -1763,7 +1785,15 @@ class Battle {
   // สมาชิกแนวรบที่ไม่ใช่ Guard: เดินไปยืนตำแหน่งของตัวเอง แล้วยืนนิ่งหันหาผู้เล่น (true = จัดการการเดินเองแล้ว) ถูกประชิดแล้วใช้ AI เดิมสู้/หนี
   _fmMove(f, dt) {
     const role = f.def.fmRole, fm = this.fm;
-    if (!fm || !role || role === "front" || f.fmFree) return false;
+    if (!fm || !role || f.fmFree) return false;
+    if (role === "front") { // Guard: เดินเข้าแนว (ไม่ยืนนิ่ง) ถึงตอนผู้เล่นเข้าใกล้แล้วใช้ AI เดิมตั้งโล่/ฟาด
+      const gs = fm.slots.get(f);
+      if (!gs || f.stun > 0 || this._nearestFoeDist(f) < 230) return false;
+      const gd = Math.hypot(gs.x - f.x, gs.y - f.y);
+      f.dashTimer = Math.max(f.dashTimer, 0.1);
+      if (gd > 30) { this._steer(f, { x: gs.x, y: gs.y }, 8 * dt); f.dashMult = 1.0; } else { f.dashMult = 0.35; this._steer(f, fm.P, 5 * dt); }
+      return true;
+    }
     const slot = fm.slots.get(f);
     if (!slot || f.stun > 0) return false;
     if (this._nearestFoeDist(f) < 130) return false;

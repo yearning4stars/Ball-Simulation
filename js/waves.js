@@ -198,14 +198,14 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // กัปตันถือธง (คนขี่ที่ลงมาจาก Ravager): ใช้รูปเดียวกับ Pillager + ธงที่หลัง ตายแล้วเรียก Pillager 2 + Vindicator 1 วิ่งเข้ามาจากขอบสนาม
     captain: {
-      name: "Pillager Captain", color: "#8a2f2f", hp: 28, speed: 84, squadRole: "caller", captain: true, // ใช้รูป captain.png (ไม่มีธง)
+      name: "Pillager Captain", color: "#8a2f2f", hp: 28, speed: 84, squadRole: "caller", captain: true, fmRole: "cmd", bannerAura: { r: 250, mult: 1.4 }, // ธงกัปตัน: พวกเดียวกันในวงตีเร็วขึ้น 1.4 เท่า // ใช้รูป captain.png (ไม่มีธง)
       rally: ["spitter", "spitter", "walker"],
       skills: [{ type: "projectile", name: "ยิงหน้าไม้ (กัปตัน)", shape: "arrow", cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 9, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 }],
     },
     // ---- เวฟ 15: Raid Captain เป่าแตร -> เรียก Royal Guard 2 + Mage 1 -> เผาสนาม (กำแพงหาย เหลือพื้นที่โล่ง มีไฟล้อมรอบ) ----
     // ภาพ: ใช้ captain.png เดิมของกัปตัน / royalguard.png / mage.png (ยังไม่มีไฟล์ = เห็นเป็นบอลสี)
     raidcaptain: {
-      name: "Pillager Raid Captain Lv.3", icon: "icon_raidcaptain", iconFace: 0.69, imgScale: 1.6, color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, dmgScale: 0.5,
+      name: "Pillager Raid Captain Lv.3", icon: "icon_raidcaptain", iconFace: 0.69, imgScale: 1.6, color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, dmgScale: 0.5, fmRole: "cmd", bannerAura: { r: 290, mult: 1.5 },
       finale: { hornDelay: 2.0, summon: ["royalguard", "royalguard", "mage"], summonDelay: 1.3, burnDelay: 1.5 },
       skills: [
         { type: "projectile", name: "ยิงหน้าไม้ (Raid Captain)", shape: "arrow", cooldown: 2.0, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 10, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 },
@@ -360,6 +360,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     mcDeath: !!cat.mcDeath && !ov.decoy, // ตายแบบ Minecraft (ล้ม 90° เรืองแดง) ร่างเงาไม่ใช้
     squad: !!cat.squad, // กองโจมตี: สมาชิกสื่อสารกันได้ (battle.js _squad)
     squadRole: ov.squadRole || null,
+    bannerAura: ov.bannerAura || null, // วงออร่าธง: พวกเดียวกันในรัศมี r ตีเร็วขึ้น mult เท่า (battle.js _tickBanners)
     fmRole: ov.fmRole || null, // บทบาทในแนวรบ (battle.js _formation): front | back | support | rush
     pack: minion ? 1 : ov.pack || 1, // เกิดทีละกี่ตัว (Vex = 3) นับเป็น 1 รายการในคลื่น
     skills: (ov.skills || tpl.skills).map((s) => {

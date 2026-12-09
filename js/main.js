@@ -5366,6 +5366,27 @@ function getEnchantAuraSprite() {
   x.fillStyle = g; x.beginPath(); x.arc(0, 0, 62, 0, Math.PI * 2); x.fill();
   return (enchantAuraSprite = c);
 }
+function drawBannerAura(f) { // วงออร่าธง: วงแดงทองกว้างรอบกัปตัน + ลายหมุน (ไม่ใช้ shadowBlur กันแลค)
+  const B = f.def.bannerAura, t = performance.now() / 1000, R = B.r, fy = f.y + f.r * 0.5;
+  ctx.save();
+  const g = ctx.createRadialGradient(f.x, fy, R * 0.2, f.x, fy, R);
+  g.addColorStop(0, "rgba(255,190,80,0)"); g.addColorStop(0.8, "rgba(255,150,60,0.10)"); g.addColorStop(1, "rgba(255,120,50,0.26)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(f.x, fy, R, R * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(255,205,110," + (0.55 + 0.25 * Math.sin(t * 4)).toFixed(2) + ")"; ctx.lineWidth = 3;
+  ctx.setLineDash([16, 12]); ctx.lineDashOffset = -t * 30;
+  ctx.beginPath(); ctx.ellipse(f.x, fy, R, R * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+function drawBannerMark(f) { // ตัวที่อยู่ในวงธง: วงทองเล็กใต้เท้า + ลูกศรชี้ขึ้นเล็กๆ (ตีเร็วขึ้น)
+  const t = performance.now() / 1000, fy = f.y + f.r * 0.95;
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,200,90," + (0.5 + 0.25 * Math.sin(t * 7)).toFixed(2) + ")"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(f.x, fy, f.r * 1.1, f.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "rgba(255,215,120,0.9)";
+  const ay = f.y - f.r - 6 - ((t * 14) % 8);
+  ctx.beginPath(); ctx.moveTo(f.x, ay - 6); ctx.lineTo(f.x + 5, ay + 1); ctx.lineTo(f.x - 5, ay + 1); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
 function drawEnchantAura(f) {
   const t = performance.now() / 1000, fy = f.y + f.r * 0.9;
   ctx.save();
@@ -7592,6 +7613,8 @@ function render() {
       if (f.def.fxStyle) drawRmAura(f);
       if (f.def.decoy) ctx.globalAlpha = 0.42 + 0.18 * Math.sin(performance.now() / 140 + f.x); // ภาพลวงตา: โปร่งแสงกะพริบ
       if (f.shieldT > 0) drawShield(f); // โล่ของ Shielder
+      if (f.def.bannerAura && f.hp > 0) drawBannerAura(f); // วงธงกัปตัน
+      else if (f.bannerT > 0) drawBannerMark(f); // อยู่ในวงธง: ตีเร็วขึ้น
       if (f.enchantT > 0) drawEnchantAura(f); // ถูก Enchanter เสริมมนตร์: ออร่าม่วงใต้เท้า
       if (f.reinforce) drawReinforceMark(f); // กองเสริมของกัปตัน: วงแดงทองใต้เท้า
       if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
