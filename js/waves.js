@@ -205,7 +205,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     // ---- เวฟ 15: Raid Captain เป่าแตร -> เรียก Royal Guard 2 + Mage 1 -> เผาสนาม (กำแพงหาย เหลือพื้นที่โล่ง มีไฟล้อมรอบ) ----
     // ภาพ: ใช้ captain.png เดิมของกัปตัน / royalguard.png / mage.png (ยังไม่มีไฟล์ = เห็นเป็นบอลสี)
     raidcaptain: {
-      name: "Pillager Raid Captain Lv.3", icon: "icon_raidcaptain", imgScale: 1.6, color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, dmgScale: 0.5,
+      name: "Pillager Raid Captain Lv.3", icon: "icon_raidcaptain", iconFace: 0.69, imgScale: 1.6, color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, dmgScale: 0.5,
       finale: { hornDelay: 2.0, summon: ["royalguard", "royalguard", "mage"], summonDelay: 1.3, burnDelay: 1.5 },
       skills: [
         { type: "projectile", name: "ยิงหน้าไม้ (Raid Captain)", shape: "arrow", cooldown: 2.0, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 10, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 },
@@ -502,7 +502,8 @@ function enemyImageList() {
       out.push({
         key: enemyKey(cid, role),
         src: cat.skin === "sprite" ? cat.imageDir + (rd.imageRole || role) + ".png" : null,
-        icon: cat.skin === "sprite" && rd.icon ? cat.imageDir + rd.icon + ".png" : null, // รูปหน้าตอนมินิบอสมา
+        icon: cat.skin === "sprite" && rd.icon ? cat.imageDir + rd.icon + ".png" : null, // รูปหน้าตอนมินิบอสมา / ตอนพูด
+        iconFace: rd.iconFace || 0, // ไอคอนที่มีธงอยู่ข้างบน: หน้าเริ่มที่สัดส่วนความสูงเท่านี้ (ไว้ปรับให้หน้าเท่ากันทุกตัว)
         extra: cat.skin === "sprite" && rd.frames ? Object.fromEntries(Object.entries(rd.frames).map(([k, v]) => [k, cat.imageDir + v + ".png"])) : null, // ท่าอื่นของศัตรู เช่น shoot / cast
       });
     }

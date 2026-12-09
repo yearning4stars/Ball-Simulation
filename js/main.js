@@ -83,7 +83,8 @@ function loadAllImages() {
   }
   // ศัตรูโหมดคลื่น: หมวดที่ใช้ PNG (เช่น สกิบิดี้) โหลดรูปของคุณ ไม่มีไฟล์ = ได้บอลสีเปล่า / หมวดวาดด้วยโค้ดไม่ต้องโหลดอะไร
   if (typeof enemyImageList === "function") {
-    for (const { key, src, extra, icon } of enemyImageList()) {
+    for (const { key, src, extra, icon, iconFace } of enemyImageList()) {
+      if (iconFace) enemyIconFace[key] = iconFace;
       images[key] = {};
       if (icon) jobs.push(new Promise((resolve) => { // รูปหน้าไว้โชว์ตอนมินิบอสมา
         const im = new Image();
@@ -2062,6 +2063,9 @@ function handleEvents(events) {
       metaRing(e.x, e.y, 60, "159,232,255", 0.3, 2, 0);
       if (e.pass) for (let i = 1; i <= 6; i++) spawnParticles(e.x + ((e.tx - e.x) * i) / 7, e.y + ((e.ty - e.y) * i) / 7, "#9fe8ff", 1, 60); // เส้นทางส่งบอลหลอก
       floaters.push({ x: e.x, y: e.y - 56, text: e.pass ? "หลอกส่ง!" : "หลอก!", life: 0.8, color: "#9fe8ff", size: 26 });
+    } else if (e.type === "speak") {
+      speeches = speeches.filter((s) => s.who !== e.who);
+      speeches.push({ who: e.who, text: e.text, key: e.key, t: e.life, life: e.life, x: e.who.x, y: e.who.y });
     } else if (e.type === "say") {
       const col = e.kind === "warn" ? "#ff8a8a" : e.kind === "ack" ? "#7dffb0" : "#ffe27a";
       floaters.push({ x: e.x, y: e.y - 96, text: "💬 " + e.text, life: 1.3, color: col, size: e.kind === "warn" ? 30 : 24 });
@@ -2789,6 +2793,8 @@ function updateEffects(dt) {
     f.life -= dt;
   }
   floaters = floaters.filter((f) => f.life > 0);
+  for (const s of speeches) { s.t -= dt; if (s.who && s.who.hp > 0 && !s.who.escaped) { s.x = s.who.x; s.y = s.who.y; } }
+  speeches = speeches.filter((s) => s.t > 0);
   shake = Math.max(0, shake - 40 * dt);
   screenFlash = Math.max(0, screenFlash - dt * 1.5);
   // ภาพติดตาสีแดงตามคนที่กำลังตัดเวลา
@@ -4396,6 +4402,21 @@ function drawTimeLabel(txt, color) {
 // ---------- โหมดคลื่น: แถบสถานะบนสนาม / แถบเลือดศัตรู / ป้ายใหญ่ตอนเริ่มคลื่น ----------
 let waveBanner = null; // {text, sub, t, dur, boss, iconKey}
 const enemyIcons = {}; // key -> รูปหน้ามินิบอส
+const enemyIconFace = {}; // key -> หน้าเริ่มที่สัดส่วนความสูงเท่าไร (ไอคอนที่มีธงอยู่ข้างบน)
+let speeches = []; // กล่องคำพูดลอยเหนือหัวศัตรู {who,text,key,t,life}
+// วาดไอคอนหน้า: ขนาด "หน้า" = faceH เท่ากันทุกตัว (full = วาดส่วนเกินอย่างธงด้วย) x = ซ้าย, yb = ขอบล่างของหน้า; คืนความกว้างที่วาด
+function drawFaceIcon(key, x, yb, faceH, full) {
+  const im = enemyIcons[key] || (images[key] && images[key].idle);
+  if (!im) return 0;
+  const fy = enemyIconFace[key] || 0, ih = im.naturalHeight, iw = im.naturalWidth;
+  const k = faceH / (ih * (1 - fy)), w = iw * k;
+  ctx.save(); ctx.imageSmoothingEnabled = false;
+  if (full) ctx.drawImage(im, x, yb - ih * k, w, ih * k);
+  else ctx.drawImage(im, 0, ih * fy, iw, ih * (1 - fy), x, yb - faceH, w, faceH);
+  ctx.restore();
+  return w;
+}
+
 
 function drawReinforceMark(f) { // วงเรืองใต้เท้าของกองเสริม
   const t = performance.now() / 1000;
@@ -4499,27 +4520,20 @@ function drawBossBanner() { // มินิบอสมาแล้ว: แถ�
   const icon = enemyIcons[b.iconKey] || (images[b.iconKey] && images[b.iconKey].idle) || null;
   ctx.save();
   ctx.globalAlpha = Math.max(0, outK);
-  const cy = H * 0.42, bh = 190 * ease;
+  const cy = H * 0.46, bh = 190 * ease;
   const g = ctx.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
   g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.18, "rgba(10,0,0,0.78)"); g.addColorStop(0.82, "rgba(10,0,0,0.78)"); g.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = g; ctx.fillRect(0, cy - bh / 2, W, bh);
   ctx.fillStyle = "rgba(255,90,70,0.85)"; ctx.fillRect(W * (0.5 - 0.5 * ease), cy - bh / 2 + 28, W * ease, 2); ctx.fillRect(W * (0.5 - 0.5 * ease), cy + bh / 2 - 30, W * ease, 2);
   ctx.textAlign = "left"; ctx.textBaseline = "middle";
-  const ih = icon ? 150 : 0, iw = icon ? Math.min(150, ih * (icon.naturalWidth / icon.naturalHeight || 1)) : 0;
-  const ihh = icon ? iw / (icon.naturalWidth / icon.naturalHeight || 1) : 0;
+  const FH = 100; // ขนาด "หน้า" เท่ากันทุกบอส (ธง/ส่วนเกินล้นขึ้นไปเหนือแถบได้)
+  const iw = icon ? (icon.naturalWidth * FH) / (icon.naturalHeight * (1 - (enemyIconFace[b.iconKey] || 0))) : 0;
   const gap = icon ? 26 : 0;
   let fs = Math.min(64, Math.round(W / 13)), nameW;
   for (; fs > 22; fs -= 2) { ctx.font = "800 " + fs + "px " + FONT; nameW = ctx.measureText(b.text).width; if (iw + gap + nameW <= W * 0.9) break; } // ชื่อยาวก็ลดขนาดตัวอักษรให้พอดีจอ
   const total = iw + gap + nameW;
   let x0 = W / 2 - total / 2 + (1 - ease) * -90;
-  if (icon) {
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.shadowColor = "rgba(255,70,50,0.9)"; ctx.shadowBlur = 24 + 8 * Math.sin(performance.now() / 120);
-    ctx.drawImage(icon, x0, cy - ihh / 2, iw, ihh);
-    ctx.restore();
-    ctx.strokeStyle = "rgba(255,200,170,0.9)"; ctx.lineWidth = 3; ctx.strokeRect(x0 - 3, cy - ihh / 2 - 3, iw + 6, ihh + 6);
-  }
+  if (icon) drawFaceIcon(b.iconKey, x0, cy + FH / 2, FH, true);
   const tx = x0 + iw + gap;
   ctx.font = "600 20px " + FONT; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.8)";
   ctx.strokeText(b.small || "", tx, cy - 54); ctx.fillStyle = "#ffd9a0"; ctx.fillText(b.small || "", tx, cy - 54);
@@ -4529,6 +4543,29 @@ function drawBossBanner() { // มินิบอสมาแล้ว: แถ�
   ctx.strokeText(b.sub || "", tx, cy + 52); ctx.fillStyle = "#ffe08a"; ctx.fillText(b.sub || "", tx, cy + 52);
   ctx.restore();
 }
+
+function drawSpeeches() { // กล่องคำพูดเหนือหัว: ไอคอนหน้า (ขนาดหน้าเท่ากันทุกตัว) + ข้อความ
+  for (const s of speeches) {
+    const a = Math.min(1, s.t / 0.35, (s.life - s.t) / 0.15 + 0.1);
+    const FH = 34, fs = 20;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.font = "700 " + fs + "px " + FONT;
+    const tw = ctx.measureText(s.text).width, has = !!(enemyIcons[s.key] || (images[s.key] && images[s.key].idle));
+    const iconW = has ? 40 : 0, pad = 12, w = pad * 2 + iconW + (has ? 8 : 0) + tw, h = 50;
+    const bx = Math.max(6, Math.min(W - w - 6, s.x - w / 2)), by = Math.max(6, s.y - 110 - h);
+    ctx.fillStyle = "rgba(18,16,22,0.88)";
+    ctx.beginPath(); ctx.roundRect(bx, by, w, h, 12); ctx.fill();
+    ctx.beginPath(); // หางกล่องชี้ลงหาตัวพูด
+    const tx = Math.max(bx + 16, Math.min(bx + w - 16, s.x));
+    ctx.moveTo(tx - 9, by + h - 1); ctx.lineTo(tx, by + h + 11); ctx.lineTo(tx + 9, by + h - 1); ctx.fill();
+    if (has) drawFaceIcon(s.key, bx + pad, by + h / 2 + FH / 2, FH, false);
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff4d6"; ctx.fillText(s.text, bx + pad + iconW + (has ? 8 : 0), by + h / 2 + 1);
+    ctx.restore();
+  }
+}
+
 function drawWaveBanner() {
   if (waveBanner.boss && waveBanner.iconKey !== undefined) { drawBossBanner(); return; }
   ctx.save();
@@ -7682,6 +7719,7 @@ function render() {
       ctx.fillText(f.text, f.x, f.y);
     }
     ctx.globalAlpha = 1;
+    drawSpeeches();
     screenSpace(() => {
     if (battle.rewind) drawRewindOverlay(battle);
     if (battle.eraser && battle.eraser.cast) drawEraseLabel(battle);

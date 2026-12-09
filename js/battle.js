@@ -1559,6 +1559,11 @@ class Battle {
     this.events.push({ type: "say", x: f.x, y: f.y, text, kind: kind || "plan" });
   }
 
+  // คำพูดของมินิบอส/ศัตรู: กล่องคำพูดลอยเหนือหัว มีไอคอนหน้า (main.js วาดตาม fighter)
+  _speak(f, text, life) {
+    this.events.push({ type: "speak", who: f, text, key: f.def.__key || null, life: life || 2.2 });
+  }
+
   _ackLater(g, text, delay) {
     if (!g.def.teamwork || g.hp <= 0) return;
     g.ackT = delay;
@@ -3131,7 +3136,7 @@ class Battle {
   // เลือดหมด = ไม่ตาย แต่วาร์ปออกจากสนามและออกจากการต่อสู้ (ไม่นับเป็นศัตรูที่ถูกฆ่า ภาพลวง/ความมืดของมันหายไปด้วย)
   _escape(f) {
     if (f.escaped) return;
-    this._say(f, ["ข้าจะกลับมา…!", "วันนี้พอแค่นี้!", "เจอกันใหม่!"][Math.floor(this.rng() * 3)], "plan");
+    this._speak(f, ["ข้าจะกลับมา…!", "วันนี้พอแค่นี้!", "เจอกันใหม่!"][Math.floor(this.rng() * 3)]);
     f.escaped = true;
     f.dead = true;
     f.hp = 0;
@@ -3149,10 +3154,11 @@ class Battle {
       s.t += dt;
       if (s.ph === 0 && s.t >= fin.hornDelay) { // เป่าแตร
         s.ph = 1; s.t = 0;
-        this._say(f, "พี่น้อง Illager… ออกมา!", "plan");
+        this._speak(f, "พี่น้อง Illager… ออกมา!");
         this.events.push({ type: "horn", x: f.x, y: f.y });
       } else if (s.ph === 1 && s.t >= fin.summonDelay) { // เรียกพวก
         s.ph = 2; s.t = 0;
+        this._speak(f, "จุดระเบิด TNT! ทุกคนหลบ!", 2.0);
         const base = this.rng() * Math.PI * 2;
         fin.defs.forEach((d, k) => {
           const a = base + (k / fin.defs.length) * Math.PI * 2;
