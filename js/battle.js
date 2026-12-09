@@ -1561,7 +1561,7 @@ class Battle {
 
   // คำพูดของมินิบอส/ศัตรู: กล่องคำพูดลอยเหนือหัว มีไอคอนหน้า (main.js วาดตาม fighter)
   _speak(f, text, life) {
-    this.events.push({ type: "speak", who: f, text, key: f.def.__key || null, life: life || 2.2 });
+    this.events.push({ type: "speak", who: f, text, name: f.def.name, key: f.def.__key || null, life: life || 2.2 });
   }
 
   _ackLater(g, text, delay) {

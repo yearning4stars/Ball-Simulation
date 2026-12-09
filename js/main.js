@@ -2065,7 +2065,7 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 56, text: e.pass ? "หลอกส่ง!" : "หลอก!", life: 0.8, color: "#9fe8ff", size: 26 });
     } else if (e.type === "speak") {
       speeches = speeches.filter((s) => s.who !== e.who);
-      speeches.push({ who: e.who, text: e.text, key: e.key, t: e.life, life: e.life, x: e.who.x, y: e.who.y });
+      speeches.push({ who: e.who, text: e.text, name: e.name, key: e.key, t: e.life, life: e.life, x: e.who.x, y: e.who.y });
     } else if (e.type === "say") {
       const col = e.kind === "warn" ? "#ff8a8a" : e.kind === "ack" ? "#7dffb0" : "#ffe27a";
       floaters.push({ x: e.x, y: e.y - 96, text: "💬 " + e.text, life: 1.3, color: col, size: e.kind === "warn" ? 30 : 24 });
@@ -4544,28 +4544,33 @@ function drawBossBanner() { // มินิบอสมาแล้ว: แถ�
   ctx.restore();
 }
 
-function drawSpeeches() { // กล่องคำพูดเหนือหัว: ไอคอนหน้า (ขนาดหน้าเท่ากันทุกตัว) + ข้อความ
-  for (const s of speeches) {
-    const a = Math.min(1, s.t / 0.35, (s.life - s.t) / 0.15 + 0.1);
-    const FH = 34, fs = 20;
+function drawSpeeches() { // คำพูดบนจอ (สไตล์เดียวกับป้ายมินิบอส): แถบมืดกลางบน + ไอคอนหน้า + ชื่อผู้พูด + ข้อความตัวใหญ่
+  const list = speeches.slice(-2);
+  list.forEach((s, i) => {
+    const el = s.life - s.t, inK = Math.min(1, el / 0.25), outK = Math.min(1, s.t / 0.4);
+    const ease = 1 - Math.pow(1 - inK, 3);
+    const FH = 64, cy = H * 0.2 + i * 118, bh = 104 * ease;
+    const has = !!(enemyIcons[s.key] || (images[s.key] && images[s.key].idle));
     ctx.save();
-    ctx.globalAlpha = Math.max(0, a);
-    ctx.font = "700 " + fs + "px " + FONT;
-    const tw = ctx.measureText(s.text).width, has = !!(enemyIcons[s.key] || (images[s.key] && images[s.key].idle));
-    const iconW = has ? 40 : 0, pad = 12, w = pad * 2 + iconW + (has ? 8 : 0) + tw, h = 50;
-    const bx = Math.max(6, Math.min(W - w - 6, s.x - w / 2)), by = Math.max(6, s.y - 110 - h);
-    ctx.fillStyle = "rgba(18,16,22,0.88)";
-    ctx.beginPath(); ctx.roundRect(bx, by, w, h, 12); ctx.fill();
-    ctx.beginPath(); // หางกล่องชี้ลงหาตัวพูด
-    const tx = Math.max(bx + 16, Math.min(bx + w - 16, s.x));
-    ctx.moveTo(tx - 9, by + h - 1); ctx.lineTo(tx, by + h + 11); ctx.lineTo(tx + 9, by + h - 1); ctx.fill();
-    if (has) drawFaceIcon(s.key, bx + pad, by + h / 2 + FH / 2, FH, false);
+    ctx.globalAlpha = Math.max(0, outK);
+    const g = ctx.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.2, "rgba(10,0,0,0.75)"); g.addColorStop(0.8, "rgba(10,0,0,0.75)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, cy - bh / 2, W, bh);
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fff4d6"; ctx.fillText(s.text, bx + pad + iconW + (has ? 8 : 0), by + h / 2 + 1);
+    let fs = Math.min(40, Math.round(W / 20)), tw;
+    for (; fs > 18; fs -= 2) { ctx.font = "800 " + fs + "px " + FONT; tw = ctx.measureText(s.text).width; if (tw + FH + 40 <= W * 0.92) break; }
+    const iw = has ? (images[s.key] || enemyIcons[s.key] ? (((enemyIcons[s.key] || images[s.key].idle).naturalWidth * FH) / ((enemyIcons[s.key] || images[s.key].idle).naturalHeight * (1 - (enemyIconFace[s.key] || 0)))) : FH) : 0;
+    const gap = has ? 22 : 0, total = iw + gap + tw;
+    const x0 = W / 2 - total / 2 + (1 - ease) * -70;
+    if (has) drawFaceIcon(s.key, x0, cy + FH / 2, FH, false);
+    const tx = x0 + iw + gap;
+    ctx.font = "600 16px " + FONT; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.8)";
+    if (s.name) { ctx.strokeText(s.name, tx, cy - fs / 2 - 8); ctx.fillStyle = "#ffd9a0"; ctx.fillText(s.name, tx, cy - fs / 2 - 8); }
+    ctx.font = "800 " + fs + "px " + FONT; ctx.lineWidth = 7;
+    ctx.strokeText(s.text, tx, cy + 8); ctx.fillStyle = "#fff4d6"; ctx.fillText(s.text, tx, cy + 8);
     ctx.restore();
-  }
+  });
 }
-
 function drawWaveBanner() {
   if (waveBanner.boss && waveBanner.iconKey !== undefined) { drawBossBanner(); return; }
   ctx.save();
@@ -7719,12 +7724,12 @@ function render() {
       ctx.fillText(f.text, f.x, f.y);
     }
     ctx.globalAlpha = 1;
-    drawSpeeches();
     screenSpace(() => {
     if (battle.rewind) drawRewindOverlay(battle);
     if (battle.eraser && battle.eraser.cast) drawEraseLabel(battle);
     drawMetaVignette();
     drawWaveHud(battle);
+    drawSpeeches();
     if (battle.map) { drawRaidMinimap(); drawCamChips(); }
     for (const f of battle.fighters) {
       if (!f.cast || f.hp <= 0) continue;
