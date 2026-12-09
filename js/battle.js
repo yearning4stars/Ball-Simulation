@@ -51,6 +51,7 @@ class Battle {
 
     this.fighters = this._spawn(defs, teams);
     this.wave = null; // โหมดเอาชีวิตรอดเป็นคลื่น (เปิดด้วย startSurvival)
+    this.fm = null; // แนวรบของ Illager Lv.2 (_formation)
     this.fireRing = null; // ไฟล้อมสนาม (เวฟ 25 Raid Captain เผาสนาม): {t,width,dps,tick} คนฝั่งผู้เล่นที่เข้าแถบไฟเสียเลือด
 
     // บอลบนสนาม: สร้างเมื่อมีตัวละครที่มีสกิล ballkick (Isagi)
@@ -406,14 +407,16 @@ class Battle {
         f.frame = "idle";
         f.dashTimer = 0;
       } else {
-        if (!f.cast && !this._chaseHamster(f, fdt) && !this._chaseFlowers(f, enemy, fdt)) this._approach(f, enemy, fdt); // ว่างๆ: วิ่งไปเก็บดอกไม้ของตัวเอง ไม่งั้นเข้าหาศัตรูให้อยู่ในระยะสกิล
+        const fmHold = f.team === 1 && this.fm && !f.cast ? this._fmMove(f, fdt) : false; // แนวรบ: ยืนตำแหน่งของตัวเอง
+        f.fmHolding = fmHold;
+        if (!fmHold && !f.cast && !this._chaseHamster(f, fdt) && !this._chaseFlowers(f, enemy, fdt)) this._approach(f, enemy, fdt); // ว่างๆ: วิ่งไปเก็บดอกไม้ของตัวเอง ไม่งั้นเข้าหาศัตรูให้อยู่ในระยะสกิล
         // ไม่มีศัตรูจริง (เช่นช่วงพักระหว่างคลื่น) _target จะถอยไปเลือกเพื่อน/ตัวเอง: ห้ามเริ่มสกิลใส่เพื่อนเด็ดขาด
         const hasFoe = enemy.team !== f.team && enemy !== f;
-        if (f.def.followAllies && !f.cast) this._followAllies(f, fdt); // Enchanter: วิ่งหาเพื่อน (หนีศัตรูเฉพาะตอนถูกประชิด)
+        if (fmHold) { /* อยู่ในแนวรบ */ } else if (f.def.followAllies && !f.cast) this._followAllies(f, fdt); // Enchanter: วิ่งหาเพื่อน (หนีศัตรูเฉพาะตอนถูกประชิด)
         else if (f.def.kite && hasFoe && !f.cast) this._kite(f, fdt); // รักษาระยะ
         if (this.fireRing && f.team === 0 && !f.cast) this._avoidFire(f, fdt); // ฝั่งผู้เล่นหลบแถบไฟขอบสนาม
-        if (f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
-        if (this.map && hasFoe && !f.cast && !f.def.blind && !f.def.followAllies) { if (!this._tactic(f, enemy, fdt)) this._hunt(f, enemy, fdt); } // แผนที่ใหญ่: เดินเข้าหาเป้า/อ้อมกำแพง
+        if (!fmHold && f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
+        if (!fmHold && this.map && hasFoe && !f.cast && !f.def.blind && !f.def.followAllies) { if (!this._tactic(f, enemy, fdt)) this._hunt(f, enemy, fdt); } // แผนที่ใหญ่: เดินเข้าหาเป้า/อ้อมกำแพง
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
       }
       // มองเห็นอนาคตตลอดเวลา (Glitchmobile: แบบ Isagi แต่ไม่มีหมดเวลา) ระหว่างพุ่ง Blitz ไม่หลบ (ไม่งั้นท่าเพี้ยน)
@@ -447,6 +450,7 @@ class Battle {
     this._updateLooseBalls(dt);
     this._updateBalls(dt);
     this._teamwork(dt);
+    this._formation(dt);
     this._squad(dt);
     this._updateFlowers(dt);
     this._updateGuests(dt);
@@ -1696,6 +1700,87 @@ class Battle {
     if (f.spot && Math.hypot(f.spot.x - f.x, f.spot.y - f.y) > 50) this._steer(f, f.spot, 3.5 * dt);
   }
 
+  // ---------- แนวรบ (Formation) ของ Illager เลเวล 2 (หลังเวฟ 15): def.fmRole ตั้งที่ roles ใน waves.js ----------
+  //   front   Royal Guard  = กันด้านหน้า เดินเข้าหาผู้เล่นก่อน (ใช้ AI เดิม: ตั้งโล่/ฟาด)
+  //   back    Pillager Lv.2 = ยืนยิงอยู่หลังแนว Guard   support Enchanter = ยืนนิ่งหลังสุด คอยบัฟ
+  //   rush    Vindicator Lv.2 = ซ่อนอยู่หลัง Guard รอ Guard "เปิดทาง" (ฟาดโดน/โดนตี/สตั้น/ปะทะนานพอ) แล้วพุ่งไปบุกพร้อมกัน
+  // ไม่มี Guard เหลือ = แนวแตก ทุกตัวกลับไปใช้ AI เดิม (Vindicator บุกเอง Pillager/Enchanter ถอยยิงเอง)
+  _formation(dt) {
+    this.fm = null;
+    const W = this.wave;
+    if (!W || !W.cfg.formationFrom || W.n < W.cfg.formationFrom || W.state !== "fight") return;
+    const mem = this.fighters.filter((f) => f.team === 1 && f.hp > 0 && f.def.fmRole && !f.minion && !f.escaped);
+    const guards = mem.filter((f) => f.def.fmRole === "front");
+    const heroes = this.fighters.filter((f) => f.team === 0 && f.hp > 0);
+    if (!guards.length || mem.length < 2 || !heroes.length) { this.fmEngage = 0; return; }
+    let gx = 0, gy = 0;
+    for (const g of guards) { gx += g.x; gy += g.y; }
+    gx /= guards.length; gy /= guards.length;
+    let P = heroes[0];
+    for (const h of heroes) if (Math.hypot(h.x - gx, h.y - gy) < Math.hypot(P.x - gx, P.y - gy)) P = h;
+    const dl = Math.hypot(P.x - gx, P.y - gy) || 1, ux = (P.x - gx) / dl, uy = (P.y - gy) / dl, px = -uy, py = ux;
+    const cfg = { rush: { back: 60, gap: 62 }, back: { back: 115, gap: 90 }, support: { back: 225, gap: 0 } };
+    const marg = this.fireRing ? this.fireRing.width + 50 : 70;
+    const slots = new Map();
+    for (const role of Object.keys(cfg)) {
+      const lst = mem.filter((f) => f.def.fmRole === role).sort((a, b) => this.fighters.indexOf(a) - this.fighters.indexOf(b));
+      lst.forEach((f, i) => {
+        const c = cfg[role], lat = (i - (lst.length - 1) / 2) * c.gap;
+        const x = Math.max(marg, Math.min(this.w - marg, gx - ux * c.back + px * lat)), y = Math.max(marg, Math.min(this.h - marg, gy - uy * c.back + py * lat));
+        if (!this._pointInWall(x, y, f.r + 6)) slots.set(f, { x, y });
+      });
+    }
+    this.fm = { slots, P, G: { x: gx, y: gy }, guards };
+    // Guard เปิดทาง: ฟาดโดน/เสียเลือด/สตั้น หรือปะทะกับผู้เล่นนานพอ -> ปล่อย Vindicator ที่รออยู่ให้พุ่งพร้อมกัน
+    let opened = false;
+    for (const g of guards) {
+      if (g.fmHp === undefined) g.fmHp = g.hp;
+      if (g.hp < g.fmHp - 0.01 || g.stun > 0 || (g.cast && g.cast.sk.type === "slash")) opened = true;
+      g.fmHp = g.hp;
+    }
+    const engaged = guards.some((g) => Math.hypot(P.x - g.x, P.y - g.y) - P.r < 170);
+    this.fmEngage = engaged ? (this.fmEngage || 0) + dt : 0;
+    if (this.fmEngage > 2.2) opened = true;
+    this.fmCd = Math.max(0, (this.fmCd || 0) - dt);
+    if (!opened) return;
+    const go = mem.filter((f) => f.def.fmRole === "rush" && !f.fmFree && f.fmHoldT > 1.0);
+    if (!go.length) return;
+    for (const v of go) {
+      v.fmFree = true; v.fmHolding = false;
+      v.focus = { target: P, t: 5, by: guards[0] };
+      v.dashTimer = Math.max(v.dashTimer, 1.1); v.dashMult = 2.0; // พุ่งออกจากแนวหลัง Guard
+    }
+    const g0 = guards.reduce((b, g) => (!b || Math.hypot(g.x - P.x, g.y - P.y) < Math.hypot(b.x - P.x, b.y - P.y) ? g : b), null);
+    if (this.fmCd <= 0) {
+      this.fmCd = 3;
+      this._say(g0, ["เปิดทางแล้ว! พุ่งเลย!", "ช่องโหว่! บุก!", "ผ่านข้าไปเลย!"][Math.floor(this.rng() * 3)], "plan");
+      this.sqQ = this.sqQ || [];
+      this.sqQ.push({ t: 0.4, f: go[0], text: ["ไปเลย!", "รับทราบ!", "ฮึ่ม!"][Math.floor(this.rng() * 3)] });
+    }
+    this.events.push({ type: "squadCall", x: g0.x, y: g0.y, tx: P.x, ty: P.y, to: go.map((v) => ({ x: v.x, y: v.y })) });
+  }
+
+  // สมาชิกแนวรบที่ไม่ใช่ Guard: เดินไปยืนตำแหน่งของตัวเอง แล้วยืนนิ่งหันหาผู้เล่น (true = จัดการการเดินเองแล้ว) ถูกประชิดแล้วใช้ AI เดิมสู้/หนี
+  _fmMove(f, dt) {
+    const role = f.def.fmRole, fm = this.fm;
+    if (!fm || !role || role === "front" || f.fmFree) return false;
+    const slot = fm.slots.get(f);
+    if (!slot || f.stun > 0) return false;
+    if (this._nearestFoeDist(f) < 130) return false;
+    const d = Math.hypot(slot.x - f.x, slot.y - f.y);
+    f.dashTimer = Math.max(f.dashTimer, 0.1);
+    f.fmHoldT = d <= 70 ? (f.fmHoldT || 0) + dt : Math.max(0, (f.fmHoldT || 0) - dt * 0.5); // นับเวลาที่ถึงที่แล้ว (ตำแหน่งขยับตาม Guard เล็กน้อยไม่ทำให้นับใหม่)
+    if (d > 36) {
+      this._steer(f, { x: slot.x, y: slot.y }, 10 * dt);
+      f.dashMult = d > 120 ? 1.6 : 1.0;
+    } else {
+      f.dashMult = 0.05; // ยืนนิ่ง
+      this._steer(f, fm.P, 6 * dt); // หันหาผู้เล่น
+    }
+    f.fmHolding = true;
+    return true;
+  }
+
   // ---------- กองโจมตี (def.squad): Pillager กับ Vindicator สื่อสารกันจริง ----------
   // 1) Pillager เริ่มเล็งหน้าไม้ใส่ใคร -> ตะโกนเรียก Vindicator ทุกตัวให้พุ่งไปหาคนนั้น (_target ของ Vindicator ถูกบังคับ 4.5 วินาที)
   // 2) Vindicator โดนตี -> ร้องขอความช่วยเหลือ: Pillager ทุกตัวหันไปยิงคนที่อยู่ใกล้เขาที่สุดทันที (คูลดาวน์หน้าไม้เหลือ 0.3 วินาที)
@@ -1729,7 +1814,7 @@ class Battle {
       c.cast.sqCalled = true;
       const tgt = this._target(c);
       if (!tgt || tgt.team === c.team || c.callCd > 0) continue;
-      const near = rushers.filter((v) => !(v.focus && v.focus.target === tgt));
+      const near = rushers.filter((v) => !(v.focus && v.focus.target === tgt) && !v.fmHolding); // Vindicator ที่รออยู่ในแนวรบ ต้องรอ Guard เปิดทางก่อน
       if (!near.length) continue;
       c.callCd = 4;
       for (const v of near) v.focus = { target: tgt, t: 4.5, by: c };

@@ -186,7 +186,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // Enchanter: ยืนหลังเพื่อน เสกมนตร์เสริมพลังให้พวกเดียวกัน 3 ตัวที่ใกล้ที่สุด (ดาเมจ +40% วิ่งเร็ว +25% โดนดาเมจลด 30% นาน 8 วินาที) / ไม่มีใครให้เสริมและถูกประชิดก็ใช้สมุดเวทฟาดระยะใกล้
     enchanter: {
-      name: "Enchanter", color: "#5b6fd6", hp: 14, speed: 72, book: true,
+      name: "Enchanter", color: "#5b6fd6", hp: 14, speed: 72, book: true, fmRole: "support",
       squadRole: "support", // สื่อสารกับกอง: ตอบสัญญาณบุกด้วยการเสริมมนตร์ / โดนประชิดแล้วร้องเรียกให้พวกมาช่วย (battle.js _squad)
       kite: { keep: 340, flee: 9, strafe: 1.0, behind: true, maxDist: 430 }, // ใช้ตอนถูกประชิดเท่านั้น (หนี)
       followAllies: { stay: 110, fleeDist: 170, run: 1.5 }, // วิ่งเข้าหาเพื่อนร่วมทีม (ไม่วิ่งหาศัตรู) หนีเมื่อศัตรูเข้าใกล้ไม่เกิน 170px
@@ -214,15 +214,15 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     // เลเวล 2 (หลังเวฟ 15): ภาพ walker2.png / spitter2.png
     walker2: {
-      name: "Vindicator Lv.2", color: "#3a3a3e", hp: 22, speed: 90, squadRole: "rusher", // เลเวล 2 = ทนขึ้น/เร็วขึ้น ดาเมจเพิ่มแค่เล็กน้อย
+      name: "Vindicator Lv.2", color: "#3a3a3e", hp: 22, speed: 90, squadRole: "rusher", fmRole: "rush", // เลเวล 2 = ทนขึ้น/เร็วขึ้น ดาเมจเพิ่มแค่เล็กน้อย
       skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันขวาน", damage: 8, knockback: 190 })],
     },
     spitter2: {
-      name: "Pillager Lv.2", color: "#7a2f5a", hp: 20, squadRole: "caller",
+      name: "Pillager Lv.2", color: "#7a2f5a", hp: 20, squadRole: "caller", fmRole: "back",
       skills: [{ type: "projectile", name: "ยิงหน้าไม้ Lv.2", shape: "arrow", cooldown: 2.4, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 11, projectileSpeed: 1250, projectileRadius: 6, lead: true, knockback: 90 }],
     },
     royalguard: {
-      name: "Royal Guard", color: "#c9a64a", hp: 45, speed: 80, dmgScale: 0.5,
+      name: "Royal Guard", color: "#c9a64a", hp: 45, speed: 80, dmgScale: 0.5, fmRole: "front",
       skills: [
         { type: "shield", name: "ตั้งโล่", cooldown: 6, initialCooldown: 2, frame: "idle", duration: 2.4, reduce: 0.6, arcDeg: 150, shieldDist: 34, moveMult: 0.6, useNear: 230, threatRange: 420 },
         Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟาดกระบอง", damage: 10, knockback: 250 }),
@@ -360,6 +360,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     mcDeath: !!cat.mcDeath && !ov.decoy, // ตายแบบ Minecraft (ล้ม 90° เรืองแดง) ร่างเงาไม่ใช้
     squad: !!cat.squad, // กองโจมตี: สมาชิกสื่อสารกันได้ (battle.js _squad)
     squadRole: ov.squadRole || null,
+    fmRole: ov.fmRole || null, // บทบาทในแนวรบ (battle.js _formation): front | back | support | rush
     pack: minion ? 1 : ov.pack || 1, // เกิดทีละกี่ตัว (Vex = 3) นับเป็น 1 รายการในคลื่น
     skills: (ov.skills || tpl.skills).map((s) => {
       const o = Object.assign({}, s);
@@ -436,6 +437,7 @@ function surviveConfig(catId, total, heroes) {
   return {
     category: catId,
     total, // 0 = ไม่จำกัด
+    formationFrom: (ENEMY_CATEGORIES[catId] || {}).lvl2From || 0, // เวฟที่เริ่มตั้งแนวรบ (Illager เลเวล 2)
     maxAlive: 9, // อยู่บนสนามพร้อมกันไม่เกินนี้ ที่เหลือรอทยอยเข้า (ไม่เปลี่ยนตามจำนวนผู้เล่น)
     breakT: 3.2, // พักระหว่างคลื่น (วินาที)
     firstT: 2.5, // รอก่อนคลื่นแรก
@@ -447,6 +449,12 @@ function surviveConfig(catId, total, heroes) {
       const roster = waveRoster(n, heroes, rng, cat.mix, cat.extras, cat.schedule);
       for (const ls of cat.lateSpawn || []) { // Royal Guard / Mage โผล่ปนก่อนเวฟบอส (สุ่ม)
         if (n >= ls.from && rng() < ls.base + ls.step * (n - ls.from)) roster.splice(Math.floor(rng() * (roster.length + 1)), 0, { role: ls.role, boss: false });
+      }
+      if (cat.lvl2From && n >= cat.lvl2From) { // หลังเวฟ 15: ตั้งแนวรบ ต้องมี Royal Guard กันหน้าเสมอ (คนเยอะ = เพิ่ม) และมี Enchanter หนุนหลังเมื่อกองใหญ่พอ
+        const cnt = (r) => roster.filter((x) => x.role === r).length;
+        const wantG = Math.min(3, 1 + Math.floor(roster.length / 5));
+        for (let i = cnt("royalguard"); i < wantG; i++) roster.splice(Math.floor(rng() * (roster.length + 1)), 0, { role: "royalguard", boss: false });
+        if (roster.length >= 5 && !cnt("enchanter")) roster.splice(Math.floor(rng() * (roster.length + 1)), 0, { role: "enchanter", boss: false });
       }
       const up = cat.lvl2From && n >= cat.lvl2From ? { walker: "walker2", spitter: "spitter2" } : {};
       return roster.map((r) => makeEnemyDef(catId, up[r.role] || r.role, n, r.boss));
