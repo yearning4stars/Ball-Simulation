@@ -631,6 +631,18 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 .mo-cat:hover { border-color: var(--line2); color: var(--text); background: var(--panel); }
 .mo-cat.on { border-color: var(--mc, #7fae5a); color: var(--text); background: color-mix(in srgb, var(--mc, #7fae5a) 22%, var(--ink)); }
 .mo-cat-i { font-size: 1.15rem; line-height: 1; }
+.up-ov { position: fixed; inset: 0; z-index: 9000; background: rgba(5, 8, 14, 0.78); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.up-box { width: min(680px, 100%); max-height: 100%; overflow-y: auto; background: #151b28; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 16px; text-align: center; color: #eef2fa; }
+.up-title { font-size: 1.15rem; font-weight: 700; }
+.up-sub { font-size: 0.78rem; color: #98a3b8; margin: 2px 0 12px; }
+.up-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.up-card { flex: 1 1 180px; max-width: 210px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; background: #1e2638; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; color: inherit; cursor: pointer; font: inherit; }
+.up-card:hover { background: #26324b; border-color: #ffd65a; }
+.up-i { font-size: 2.2rem; line-height: 1; }
+.up-n { font-weight: 700; font-size: 0.95rem; }
+.up-d { font-size: 0.74rem; line-height: 1.45; color: #aab5cb; }
+.up-rand { margin-top: 12px; padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: #2a3550; color: #eef2fa; cursor: pointer; font: inherit; }
+.up-rand:hover { background: #36456a; }
 .mo-cat-desc { font-size: 0.68rem; line-height: 1.5; color: var(--mute); background: rgba(0,0,0,0.25); border-radius: 6px; padding: 7px 9px; max-height: 64px; overflow-y: auto; }
 .mode-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 2px solid var(--line); }
 .mode-sum { flex: 1; text-align: left; font-size: 0.8rem; color: var(--mute); }

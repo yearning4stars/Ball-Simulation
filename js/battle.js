@@ -538,8 +538,9 @@ class Battle {
     const W = this.wave;
     if (!W || this.winner !== null) return;
     const cfg = W.cfg;
-    const heroesAlive = this.fighters.some((f) => f.team === 0 && f.hp > 0);
+    const heroesAlive = this.fighters.some((f) => f.team === 0 && !f.ally && f.hp > 0);
     if (!heroesAlive) return; // _checkWinner จะตัดสินว่าแพ้
+    if (W.state === "upgrade") return; // รอผู้เล่นเลือกอัพเกรด (chooseUpgrade)
     if (W.state === "break") {
       W.t -= dt;
       if (W.t <= 0) {
@@ -548,6 +549,7 @@ class Battle {
         W.boss = W.queue.some((d) => d.boss);
         W.state = "fight";
         W.spawnT = 0.3;
+        this._refillAllies();
         this.events.push({ type: "waveStart", n: W.n, count: this._queueCount(), boss: W.boss, total: W.total });
       }
       return;
@@ -576,8 +578,91 @@ class Battle {
       } else {
         W.state = "break";
         W.t = cfg.breakT !== undefined ? cfg.breakT : 3.2;
+        if (W.n % 5 === 0) this._upgradeOffer(); // จบคลื่นที่หาร 5 ลงตัว: เปิดให้เลือกอัพเกรด
       }
     }
+  }
+
+  // ---------- อัพเกรดหลังคลื่นที่หาร 5 ลงตัว ----------
+  _upgradeOffer() {
+    const W = this.wave;
+    const heroes = this.fighters.filter((f) => f.team === 0 && !f.ally);
+    const pool = ["golem", "wolves", "bees", "revive", "totem"].filter((id) => id !== "revive" || heroes.some((f) => f.hp <= 0));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    W.offer = pool.slice(0, 3);
+    W.state = "upgrade";
+    this.events.push({ type: "upgradeOffer", n: W.n, options: W.offer });
+    if (W.cfg.upgradeMode === "random") this.chooseUpgrade(W.offer[Math.floor(this.rng() * W.offer.length)], true);
+  }
+
+  // ผู้เล่นเลือก (หรือระบบสุ่ม auto = true) แล้วเกมเดินต่อ
+  chooseUpgrade(id, auto) {
+    const W = this.wave;
+    if (!W || W.state !== "upgrade" || !W.offer || !W.offer.includes(id)) return false;
+    this._applyUpgrade(id);
+    this.events.push({ type: "upgradeApplied", id, auto: !!auto });
+    W.offer = null;
+    W.state = "break";
+    W.t = 2.5;
+    return true;
+  }
+
+  _applyUpgrade(id) {
+    const heroes = this.fighters.filter((f) => f.team === 0 && !f.ally);
+    const alive = heroes.filter((f) => f.hp > 0);
+    const cx = alive.length ? alive.reduce((s, f) => s + f.x, 0) / alive.length : this.w / 2;
+    const cy = alive.length ? alive.reduce((s, f) => s + f.y, 0) / alive.length : this.h / 2;
+    const kit = (role, n) => { const W = this.wave; W.kits = W.kits || {}; W.kits[role] = (W.kits[role] || 0) + n; this._spawnAllies(role, n, cx, cy); }; // จดโควตาพันธมิตรไว้ ตายแล้วเกิดใหม่ตอนเริ่มคลื่นถัดไป
+    if (id === "golem") kit("irongolem", 1);
+    else if (id === "wolves") kit("wolf", 3);
+    else if (id === "bees") kit("bee", 5);
+    else if (id === "revive") {
+      const d = heroes.find((f) => f.hp <= 0);
+      if (d) this._revive(d, 0.6, cx, cy);
+    } else if (id === "totem") {
+      for (const f of heroes) f.totems = (f.totems || 0) + 1; // คนละ 1 ครั้ง (เลือกซ้ำ = เพิ่มอีก 1 รอบ) ตัวที่ถูกชุบทีหลังก็ได้
+      this.events.push({ type: "totemGrant", list: alive.map((f) => ({ x: f.x, y: f.y })) });
+    }
+  }
+
+  // เริ่มคลื่นใหม่: พันธมิตรที่ตายไปแล้วเกิดใหม่ให้ครบโควตา (Iron Golem / Wolf Pack / Bee Hive ไม่หายถาวร)
+  _refillAllies() {
+    const W = this.wave;
+    if (!W || !W.kits) return;
+    const alive = this.fighters.filter((f) => f.team === 0 && !f.ally && f.hp > 0);
+    if (!alive.length) return;
+    const cx = alive.reduce((s, f) => s + f.x, 0) / alive.length, cy = alive.reduce((s, f) => s + f.y, 0) / alive.length;
+    for (const [role, n] of Object.entries(W.kits)) {
+      const have = this.fighters.filter((f) => f.ally && f.hp > 0 && f.def.__key === "mc_ally_" + role).length;
+      if (have < n) this._spawnAllies(role, n - have, cx, cy);
+    }
+  }
+
+  // พันธมิตร: ต่อสู้ฝั่งผู้เล่น ไม่นับเป็นผู้เล่น (ตายหมดแต่พันธมิตรเหลือ = แพ้) อยู่จนตาย
+  _spawnAllies(role, n, cx, cy) {
+    const def = makeEnemyDef("mc_ally", role, 1, false, true);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.rng() * 0.6;
+      const d = n > 1 ? 70 : 0;
+      const x = Math.max(def.radius, Math.min(this.w - def.radius, cx + Math.cos(a) * d));
+      const y = Math.max(def.radius, Math.min(this.h - def.radius, cy + Math.sin(a) * d));
+      const g = this._makeFighter(Object.assign({}, def), x, y, a);
+      g.team = 0; g.idx = -1; g.skin = def.skin; g.isEnemy = true;
+      g.ally = true; g.minion = true; g.owner = null; g.life = Infinity;
+      this.fighters.push(g);
+      this.events.push({ type: "allySpawn", x, y, color: def.color, big: role === "irongolem" });
+    }
+  }
+
+  _revive(f, frac, cx, cy) {
+    f.dead = false;
+    f.hp = Math.max(1, Math.round(f.maxHp * frac));
+    f.stun = 0; f.silence = 0; f.freezeT = 0; f.poisonT = 0; f.bleedT = 0; f.cast = null; f.frame = "idle"; f.mind = 0;
+    f.totemT = 1.5; // กันตายซ้ำช่วงแรก
+    f.x = cx; f.y = cy;
+    const a = this.rng() * Math.PI * 2;
+    f.vx = Math.cos(a) * f.def.speed; f.vy = Math.sin(a) * f.def.speed;
+    this.events.push({ type: "revive", x: f.x, y: f.y, color: f.def.color });
   }
 
   // ตัวคูณเวลาที่จุด (x,y) สำหรับของที่เป็นของ owner: 1 = ปกติ, น้อยกว่า 1 = อยู่ในวงชะลอเวลาของ Johan
@@ -3101,6 +3186,7 @@ class Battle {
 
   // ไฟล้อมสนาม: ฝั่งผู้เล่นที่เข้าแถบไฟขอบสนามเสียเลือดเป็นจังหวะ (หน่วงช่วงแรก 1.2 วิ ให้เห็นไฟลามก่อน)
   _tickFire(dt) {
+    for (const f of this.fighters) if (f.totemT > 0) f.totemT -= dt;
     const F = this.fireRing;
     if (!F) return;
     F.t += dt;
@@ -4860,6 +4946,7 @@ class Battle {
       if (!noEvent) this.events.push({ type: "phaseDodge", x: f.x, y: f.y });
       return;
     }
+    if (f.totemT > 0) return; // เพิ่งใช้ Totem / เพิ่งถูกชุบ: อมตะช่วงสั้นๆ
     if (f.enchantT > 0 && f.enchant && amount > 0) amount *= f.enchant.taken; // มนตร์ Enchanter: โดนดาเมจลด
     // Gentleman's Duel: ระหว่างดวล ดาเมจระยะใกล้ (แทง/ฟัน/พุ่งชน) ที่โดน Florentino ลดลง 50%
     if (melee && f.duel) amount *= 1 - (f.duel.resist || 0);
@@ -4894,6 +4981,13 @@ class Battle {
     const yg = f.def.yaminGuard;
     if (yg && !f.yaminGone && !noEvent && amount > 0 && f.hp > 0 && f.hp - amount <= 0) {
       this._yaminGuard(f, yg, x, y);
+      return;
+    }
+    if (f.totems > 0 && !f.dead && amount > 0 && f.hp > 0 && f.hp - amount <= 0) { // Totem of Undying: กันตาย 1 ครั้ง ฟื้น 50%
+      f.totems--;
+      f.hp = Math.round(f.maxHp * 0.5);
+      f.stun = 0; f.poisonT = 0; f.bleedT = 0; f.totemT = 1.2; f.hitFlash = 0.3;
+      this.events.push({ type: "totemPop", x: f.x, y: f.y });
       return;
     }
     if (f.def.fleeOnDeath && !f.escaped && f.hp > 0 && amount > 0 && f.hp - amount <= 0) { // Illusioner: จะตายแล้ววาร์ปหนีออกจากสนามแทน
@@ -4958,7 +5052,7 @@ class Battle {
     const alive = this.fighters.filter((f) => f.hp > 0);
     const teamsAlive = [...new Set(alive.map((f) => f.team))];
     if (this.wave) {
-      if (this.winner === null && !alive.some((f) => f.team === 0)) {
+      if (this.winner === null && !alive.some((f) => f.team === 0 && !f.ally)) {
         this.winner = 1; // ผู้เล่นตายหมด = ศัตรูชนะ (นับคลื่นที่ไปถึงจาก wave.n)
         this.wave.kills += this.fighters.filter((f) => f.team === 1 && f.hp <= 0).length;
       }

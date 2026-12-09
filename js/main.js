@@ -25,6 +25,7 @@ let floaters = [];
 let witherRings = []; // วงระเบิดของ Wither {x,y,r,t,life,blue}
 let speedMult = 1;
 try { const v = parseFloat(localStorage.getItem("bb_speed")); if ([0.5, 1, 2].includes(v)) speedMult = v; } catch (e) { /* ข้าม */ }
+let modalPause = false; // หยุดเกมระหว่างเปิดหน้าต่างเลือกอัพเกรด
 let paused = false; // หยุดเกมชั่วคราวตอนเปิดหน้าต่างตั้งค่าระหว่างสู้
 let lastTs = 0;
 let shake = 0;
@@ -115,7 +116,7 @@ const TEAM_INFO = [
 ];
 const FFA_COLORS = ["#ff6b6b", "#4db8ff", "#6bff9e", "#ffd35a", "#d28bff", "#ff9f5a"];
 // โหมดเอาชีวิตรอดเป็นคลื่น: หมวดศัตรู / จำนวนคลื่น (0 = ไม่จำกัด) / จำนวนผู้เล่น
-const waveCfg = { cat: DEFAULT_ENEMY_CATEGORY, total: 5, heroes: 2, arena: "themed" }; // arena: "normal" สนามปกติ | "themed" สนามประจำหมวดศัตรู
+const waveCfg = { cat: DEFAULT_ENEMY_CATEGORY, total: 5, heroes: 2, arena: "themed", upgrade: "pick" }; // upgrade: "pick" เลือกเอง | "random" ระบบสุ่มให้ (อัพเกรดหลังคลื่นที่หาร 5 ลงตัว) // arena: "normal" สนามปกติ | "themed" สนามประจำหมวดศัตรู
 function saveWavePrefs() { try { localStorage.setItem("bb_wave", JSON.stringify(waveCfg)); } catch (e) { /* ข้าม */ } }
 
 // อ่านโหมดที่เลือกอยู่ แล้วบอกว่ามีกี่คน ใครอยู่ทีมไหน ป้ายชื่อ และสีประจำตัว (colors = null: ไม่วาดวงสีใต้ตัวละคร)
@@ -160,7 +161,7 @@ function teamRatios(b) {
 function waveCharKey() {
   // ธีมประจำตัวละครของผู้เล่นที่ยังรอด (เลือกตัวที่เลือดเหลือมากที่สุดที่มีธีม)
   if (!battle) return null;
-  const heroes = battle.fighters.filter((f) => f.team === 0 && f.hp > 0).sort((x, y) => y.hp / y.maxHp - x.hp / x.maxHp);
+  const heroes = battle.fighters.filter((f) => f.team === 0 && !f.ally && f.hp > 0).sort((x, y) => y.hp / y.maxHp - x.hp / x.maxHp);
   for (const f of heroes) { const ck = charKey(f.def); for (const k of ["char:" + ck, "char:" + rootOf(ck)]) if (sfx.hasMusic(k)) return k; } // ร่างแยกไม่มีธีมของตัวเองใช้ธีมตัวหลัก
   return null;
 }
@@ -829,6 +830,7 @@ function openModePicker() {
         const cats = document.createElement("div");
         cats.className = "mo-cats";
         for (const [id, c] of Object.entries(ENEMY_CATEGORIES)) {
+          if (c.hidden) continue; // หมวดซ่อน (พันธมิตรจากอัพเกรด) ไม่ให้เลือกเล่น
           const cb = document.createElement("button");
           cb.type = "button";
           cb.className = "mo-cat" + (waveCfg.cat === id ? " on" : "");
@@ -842,6 +844,7 @@ function openModePicker() {
         dsc.textContent = cur.desc;
         opt.append(lab, cats, dsc,
           mkSeg("จำนวนคลื่น", WAVE_TOTAL_CHOICES.map((v) => ({ v, t: v ? String(v) : "ไม่จำกัด" })), waveCfg.total, (v) => { waveCfg.total = v; applyWave(); }),
+          mkSeg("อัพเกรดทุก 5 คลื่น", [{ v: "pick", t: "เลือกเอง" }, { v: "random", t: "สุ่มให้" }], waveCfg.upgrade, (v) => { waveCfg.upgrade = v; applyWave(); }),
           mkSeg("ผู้เล่น", [1, 2, 3, 4].map((v) => ({ v, t: v + " คน" })), waveCfg.heroes, (v) => { waveCfg.heroes = v; applyWave(); }),
           mkSeg("สนาม", [{ v: "themed", t: "ประจำหมวดศัตรู", d: "พื้นสนามเปลี่ยนตามหมวดที่เลือก (ตกแต่งอย่างเดียว ไม่มีผลต่อการเล่น)" }, { v: "normal", t: "ปกติ", d: "สนามซ้อมแบบเดียวกับทุกโหมด" }], waveCfg.arena, (v) => { waveCfg.arena = v; saveWavePrefs(); }));
         card.appendChild(opt);
@@ -1028,7 +1031,10 @@ function startBattle() {
   battle.layout = layout;
   waveBanner = null;
   if (layout.mode === "waves") {
-    battle.startSurvival(surviveConfig(waveCfg.cat, waveCfg.total, layout.n));
+    const wcfg = surviveConfig(waveCfg.cat, waveCfg.total, layout.n);
+    wcfg.upgradeMode = waveCfg.upgrade;
+    closeUpgradeModal();
+    battle.startSurvival(wcfg);
     waveMusicSet({ state: "break", n: 0, total: waveCfg.total, boss: false, category: waveCfg.cat });
   }
   camSnap();
@@ -1793,7 +1799,7 @@ function trackMoments(b) {
 }
 function onMidDeath(e) {
   if (!battle || battle.winner !== null || labMode || view !== "game") return;
-  if (battle.wave && e.fighter.team !== 0) return; // ศัตรูในโหมดคลื่นตายเยอะ ไม่ต้องบรรยายทุกตัว
+  if (battle.wave && (e.fighter.team !== 0 || e.fighter.ally)) return; // ศัตรูในโหมดคลื่นตายเยอะ ไม่ต้องบรรยายทุกตัว
   if (opts.killcam && !battle.wave) miniSlow = { t: 0, dur: 0.35 };
   const kN = e.by ? e.by.def.name : "";
   addCaption(e.fighter.def.name + " ตกรอบ!" + (kN ? (e.skill ? " (" + kN + " – " + e.skill + ")" : "") : ""), "#ff6b6b", 4, 2.2);
@@ -2350,6 +2356,33 @@ function handleEvents(events) {
       illSparks(e.x, e.y, "#f0d8ff", 16, 420, { ang: Math.atan2(-e.dy, -e.dx), spread: 1.0, life: 0.5, g: 200 });
       shake = Math.max(shake, 12);
       sfx.hit();
+    } else if (e.type === "upgradeOffer") { // จบคลื่นที่หาร 5 ลงตัว: เด้งหน้าต่างเลือกอัพเกรด (โหมดสุ่ม battle เลือกเองทันที)
+      if (!(battle.wave && battle.wave.cfg.upgradeMode === "random")) showUpgradeModal(e.n, e.options);
+    } else if (e.type === "upgradeApplied") {
+      const u = UPGRADES[e.id];
+      waveBanner = { text: u.icon + " " + u.name, sub: e.auto ? "สุ่มได้อัพเกรดนี้!" : "อัพเกรดแล้ว", t: 2.2, boss: false };
+      sfx.breakdown();
+    } else if (e.type === "allySpawn") { // พันธมิตรมาช่วย
+      illRing(e.x, e.y, e.big ? 150 : 80, "120,230,150", 0.6, 4, { flat: 0.8 });
+      spawnParticles(e.x, e.y, e.color || "#9fe8a8", e.big ? 18 : 8, e.big ? 300 : 180);
+      if (e.big) shake = Math.max(shake, 8);
+    } else if (e.type === "revive") { // ชุบชีวิตเพื่อน
+      illRune(e.x, e.y, 120, "255,150,200", 1.2, { pts: 6, spin: 1.8 });
+      illRing(e.x, e.y, 160, "255,180,220", 0.7, 5, { flat: 0.8 });
+      illSparks(e.x, e.y, "#ffd0e8", 24, 380, { ang: -Math.PI / 2, spread: 1.2, g: -80, life: 0.9, size: 3 });
+      floaters.push({ x: e.x, y: e.y - 60, text: "💖 ฟื้นคืนชีพ!", life: 1.6, color: "#ffb0d8", size: 28 });
+      sfx.breakdown();
+    } else if (e.type === "totemGrant") {
+      for (const p of e.list || []) { illRing(p.x, p.y, 70, "255,220,90", 0.5, 4, { flat: 0.8 }); floaters.push({ x: p.x, y: p.y - 50, text: "🗿 Totem", life: 1.2, color: "#ffe27a", size: 20 }); }
+    } else if (e.type === "totemPop") { // Totem ช่วยชีวิต: ทองวาบ
+      illRing(e.x, e.y, 200, "255,215,80", 0.6, 8, { flat: 0.85 });
+      illRing(e.x, e.y, 110, "255,255,200", 0.45, 4, { flat: 0.85, delay: 0.08 });
+      illSparks(e.x, e.y, "#ffe27a", 30, 460, { life: 0.8, g: 120, size: 3 });
+      spawnParticles(e.x, e.y, "#7dde6a", 14, 300);
+      floaters.push({ x: e.x, y: e.y - 62, text: "🗿 Totem of Undying!", life: 1.8, color: "#ffe27a", size: 28 });
+      shake = Math.max(shake, 10);
+      screenFlash = Math.max(screenFlash || 0, 0.18);
+      sfx.breakdown();
     } else if (e.type === "fireHurt") {
       spawnParticles(e.x, e.y, "#ff8a3a", 4, 140);
     } else if (e.type === "escape") { // Illusioner วาร์ปหนี: วงเวทฟ้า แสงพุ่งขึ้นฟ้า
@@ -2865,7 +2898,7 @@ function camUpdate(k) {
   const ky = (camKeys.ArrowDown || camKeys.KeyS ? 1 : 0) - (camKeys.ArrowUp || camKeys.KeyW ? 1 : 0);
   if (kx || ky) { cam.mode = "free"; cam.x += (kx * 11) / cam.zoom; cam.y += (ky * 11) / cam.zoom; clampCam(); return; } // ลูกศร/WASD = เลื่อนกล้องเอง
   if (cam.mode === "free") { clampCam(); return; }
-  const hs = battle.fighters.filter((f) => f.team === 0 && f.hp > 0);
+  const hs = battle.fighters.filter((f) => f.team === 0 && !f.ally && f.hp > 0);
   const toward = (px, py) => { cam.x += (Math.max(0, Math.min(m.w - VW, px - VW / 2)) - cam.x) * k; cam.y += (Math.max(0, Math.min(m.h - VH, py - VH / 2)) - cam.y) * k; };
   if (typeof cam.mode === "number") {
     const one = hs.filter((f) => f.idx === cam.mode);
@@ -3075,6 +3108,42 @@ function drawRaidMap() {
   roomFlash = roomFlash.filter((q) => q.t > 0);
 }
 // ไฟล้อมสนาม (เวฟ 25): แถบเรืองส้มตามขอบ + เปลวไฟเรียงรอบสนาม (สร้างภาพเปลวครั้งเดียว วาดซ้ำพร้อมกระพริบ ไม่ใช้ shadowBlur กันแลค)
+// ---------- หน้าต่างเลือกอัพเกรด (หลังคลื่นที่หาร 5 ลงตัว) ----------
+function closeUpgradeModal() {
+  const ov = document.querySelector(".up-ov");
+  if (ov) ov.remove();
+  modalPause = false;
+}
+function showUpgradeModal(n, options) {
+  closeUpgradeModal();
+  modalPause = true;
+  const ov = document.createElement("div");
+  ov.className = "up-ov";
+  const box = document.createElement("div");
+  box.className = "up-box";
+  box.innerHTML = '<div class="up-title">🎁 อัพเกรดหลังคลื่น ' + n + '</div><div class="up-sub">เลือก 1 อย่าง หรือกดสุ่ม</div>';
+  const row = document.createElement("div");
+  row.className = "up-row";
+  const pick = (id) => { sfx.unlock(); sfx.click(); const ok = battle && battle.chooseUpgrade(id); if (ok !== false) closeUpgradeModal(); };
+  for (const id of options) {
+    const u = UPGRADES[id];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "up-card";
+    b.innerHTML = '<span class="up-i">' + u.icon + '</span><span class="up-n">' + u.name + '</span><span class="up-d">' + u.desc + "</span>";
+    b.addEventListener("click", () => pick(id));
+    row.appendChild(b);
+  }
+  const rnd = document.createElement("button");
+  rnd.type = "button";
+  rnd.className = "up-rand";
+  rnd.textContent = "🎲 สุ่มให้เลย";
+  rnd.addEventListener("click", () => pick(options[Math.floor(Math.random() * options.length)]));
+  box.append(row, rnd);
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+
 let flameSpr = null;
 let blastQueue = []; // ระเบิดตามกำแพงตอนสนามถูกเผา: {x,y,s,t}
 function blastFx(x, y, s) { // ระเบิดหนึ่งจุด (s = ขนาด) เบาพอสำหรับเรียกหลายสิบจุด
@@ -7594,7 +7663,7 @@ function render() {
 
 function loop(ts) {
   const real = Math.min(0.033, (ts - lastTs) / 1000 || 0);
-  const dt = real * (paused ? 0 : speedMult * timeScale(paused ? 0 : real));
+  const dt = real * (paused || modalPause ? 0 : speedMult * timeScale(paused || modalPause ? 0 : real));
   lastTs = ts;
   if (battle) {
     if (labMode) labTick(dt);
@@ -7606,7 +7675,7 @@ function loop(ts) {
     }
   }
   updateEffects(dt);
-  updateCaptions(paused ? 0 : real);
+  updateCaptions(paused || modalPause ? 0 : real);
   if (battle && !labMode && view === "game") trackMoments(battle);
   render();
   if (rec) updateRecBtn();
@@ -7690,6 +7759,7 @@ try {
     if (WAVE_TOTAL_CHOICES.includes(sw.total)) waveCfg.total = sw.total;
     if ([1, 2, 3, 4].includes(sw.heroes)) waveCfg.heroes = sw.heroes;
     if (sw.arena === "normal" || sw.arena === "themed") waveCfg.arena = sw.arena;
+    if (sw.upgrade === "pick" || sw.upgrade === "random") waveCfg.upgrade = sw.upgrade;
   }
   const sc = localStorage.getItem("bb_ffa");
   if (sc && ["3", "4", "5", "6"].includes(sc)) selCount.value = sc;

@@ -373,6 +373,26 @@ function makeEnemyDef(catId, role, n, boss, minion) {
   };
 }
 
+// ---------- อัพเกรดหลังจบคลื่นที่หาร 5 ลงตัว (5, 10, 15, ...) ----------
+// ผู้เล่นเลือก 1 ใน 3 (สุ่มจากรายการนี้) หรือให้ระบบสุ่มให้ (waveCfg.upgrade = "random") ผลอยู่ตลอดรอบ ดู battle.js _applyUpgrade
+const UPGRADES = {
+  golem:  { icon: "🤖", name: "Iron Golem", desc: "เรียกไอรอนโกเลมมาช่วยสู้ ตัวใหญ่ทนมาก ทุบแรงจนศัตรูกระเด็น" },
+  wolves: { icon: "🐺", name: "Wolf Pack", desc: "หมาป่า 3 ตัววิ่งไวช่วยกัดศัตรู" },
+  bees:   { icon: "🐝", name: "Bee Hive", desc: "ฝูงผึ้ง 5 ตัวบินต่อยศัตรูไม่หยุด" },
+  revive: { icon: "💖", name: "ชุบชีวิตเพื่อน", desc: "ชุบเพื่อนที่ตายแล้วกลับมา เลือด 60% (ออกเฉพาะตอนมีเพื่อนตาย)" },
+  totem:  { icon: "🗿", name: "Totem of Undying", desc: "ทุกคนกันตายได้คนละ 1 ครั้ง ฟื้นเลือด 50%" },
+};
+
+// พันธมิตรของผู้เล่น (ได้จากอัพเกรด): วาดเป็นบอลสี ไม่ใช่หมวดที่เลือกเล่นได้ (hidden)
+ENEMY_CATEGORIES.mc_ally = {
+  name: "พันธมิตร", icon: "🛡️", desc: "", hidden: true, skin: "ball", imageDir: "assets/allies/",
+  roles: {
+    irongolem: { name: "Iron Golem", color: "#cfd3d6", hp: 170, speed: 70, radius: 36, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ทุบ", cooldown: 1.7, reach: 92, arcDeg: 130, maxRange: 110, damage: 14, knockback: 520 })] },
+    wolf: { name: "Wolf", color: "#b9b9b9", hp: 24, speed: 160, radius: 17, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กัด", cooldown: 0.85, initialCooldown: 0.3, reach: 52, arcDeg: 100, step: 160, maxRange: 66, damage: 5, knockback: 60 })] },
+    bee: { name: "Bee", color: "#f2c230", hp: 9, speed: 195, radius: 12, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ต่อย", cooldown: 0.7, initialCooldown: 0.2, reach: 40, arcDeg: 90, step: 140, maxRange: 52, damage: 3, knockback: 20 })] },
+  },
+};
+
 // รายชื่อศัตรูของคลื่นที่ n: [{role, boss}] heroes = จำนวนผู้เล่น (คนเยอะ = ศัตรูเยอะขึ้น)
 function waveRoster(n, heroes, rng, mix, extras, schedule) {
   rng = rng || Math.random;
