@@ -387,7 +387,7 @@ const UPGRADES = {
 
 // พันธมิตรของผู้เล่น (ได้จากอัพเกรด): วาดเป็นบอลสี ไม่ใช่หมวดที่เลือกเล่นได้ (hidden)
 ENEMY_CATEGORIES.mc_ally = {
-  name: "พันธมิตร", icon: "🛡️", desc: "", hidden: true, skin: "ball", imageDir: "assets/allies/",
+  name: "พันธมิตร", icon: "🛡️", desc: "", hidden: true, skin: "sprite", imageDir: "assets/allies/",
   roles: {
     irongolem: { name: "Iron Golem", color: "#cfd3d6", hp: 170, speed: 70, radius: 36, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ทุบ", cooldown: 1.7, reach: 92, arcDeg: 130, maxRange: 110, damage: 14, knockback: 520 })] },
     wolf: { name: "Wolf", color: "#b9b9b9", hp: 24, speed: 160, radius: 17, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กัด", cooldown: 0.85, initialCooldown: 0.3, reach: 52, arcDeg: 100, step: 160, maxRange: 66, damage: 5, knockback: 60 })] },
