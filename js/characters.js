@@ -279,6 +279,7 @@ const CHARACTERS = {
         wobbleFreq: 9,
         knockback: 70, // โน้ตผลักศัตรูถอยหลังเล็กน้อยทุกครั้งที่โดน
         sound: "note",
+        soundPass: true, // เสียงทะลุกำแพงได้ แต่ผ่านกำแพงแล้วดาเมจลดครึ่ง
         indestructible: true, // โน้ตของ Luka ทำลายไม่ได้ (ดาบปัดไม่ออก ชนกระสุนอื่นก็ไม่แตก)
         pierce: true, // โน้ตทะลุตัวศัตรูไปได้ (โดนแต่ละตัวครั้งเดียวต่อโน้ต 1 ตัว)
         hpRush: 4, // เลือดน้อย = คูลดาวน์เดินเร็ว (เลือดเต็ม 1 เท่า -> เลือดหมด 4 เท่า)
@@ -301,6 +302,7 @@ const CHARACTERS = {
         shape: "text",
         texts: ["Pururu🌟", "My savior✨", "I'm tellin' you blink, gone", "Blink, gone", "Tick-tock"],
         sound: "word",
+        soundPass: true, // เสียงทะลุกำแพงได้ แต่ผ่านกำแพงแล้วดาเมจ/สติลดครึ่ง
         indestructible: true, // คำพูดของ Luka ปัดไม่ได้ (เหมือนโน้ต) ทุกการโจมตีของ Luka ปัดป้องไม่ได้
         pierce: true, // คำพูดทะลุตัวศัตรูไปได้
         singRush: 2, // เลือดน้อย = พูดเร็วขึ้น
@@ -323,6 +325,7 @@ const CHARACTERS = {
         waveArcDeg: 80,
         knockback: 520,
         sound: "singerWave",
+        soundPass: true, // คลื่นเสียงผ่านกำแพงไปโดนได้ แต่ดาเมจลดครึ่ง
       },
     ],
   },

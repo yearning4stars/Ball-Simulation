@@ -2985,6 +2985,7 @@ class Battle {
   _shadowed(g, from) {
     const d = this.darkness;
     if (!d || g.team === from.team || !(g === d.owner || g.owner === d.owner)) return false;
+    if (from.def && from.def.blind) return false; // ตาบอด (Warden): ความมืดไม่มีผล ตรวจจับ/โจมตีคนในเงาได้ปกติ
     return Math.hypot(g.x - from.x, g.y - from.y) - g.r > (d.reveal || 150);
   }
 
@@ -3307,6 +3308,7 @@ class Battle {
       bleed: sk.bleed || 0, // โดนแล้วติดเลือดไหล/Wither กี่วินาที
       bleedDps: sk.bleedDps || 0,
       wither: !!sk.wither,
+      soundPass: !!sk.soundPass, // เสียง (Luka): ทะลุกำแพงได้ แต่ดาเมจ/สติที่ทำลดลงครึ่งหนึ่งหลังผ่าน
       blue: !!sk.blue, // ธนูน้ำเงิน (Illusioner ร่างจริง): เรืองแสงน้ำเงิน ระเบิดสีน้ำเงิน
       blastSelf: !!sk.blastSelf, // ระเบิดโดนตัวที่โดนยิงด้วย (นอกเหนือดาเมจตรง)
       blastR: sk.blastR || 0, // ระเบิดตอนโดน: ศัตรูอื่นในรัศมี (px) โดนดาเมจ blastMult เท่าและกระเด็น
@@ -3428,6 +3430,7 @@ class Battle {
       maxR: sk.waveRange,
       halfArc: ((sk.waveArcDeg || 80) * Math.PI) / 360, // ครึ่งหนึ่งของมุมกว้างของคลื่น
       damage: sk.damage, // ดาเมจเมื่อโดนที่ระยะใกล้
+      soundPass: !!sk.soundPass, // เสียง (Luka): คลื่นผ่านกำแพงไปโดนได้ แต่ดาเมจลดครึ่ง
       damageFar: sk.damageFar !== undefined ? sk.damageFar : sk.damage, // ดาเมจเมื่อโดนที่ปลายระยะ
       stunNear: sk.stunNear || 0, // ติดสตั้นกี่วินาที ถ้าโดนในระยะใกล้
       stunRange: sk.stunRange !== undefined ? sk.stunRange : 0.35, // "ใกล้" = คลื่นเดินทางไม่เกินสัดส่วนนี้ของระยะทั้งหมด
@@ -4453,7 +4456,14 @@ class Battle {
         this._dropBall(p.hoop, scored, p.r);
         continue;
       }
-      if (this.map && !p.dead && this._segBlocked(ox, oy, p.x, p.y, 0)) { // กระสุนชนกำแพง (ลูกที่ลอยสูง lob/hoop ผ่านไปแล้วข้างบน)
+      if (this.map && !p.dead && p.soundPass && !p.hoop && !p.lob && this._segBlocked(ox, oy, p.x, p.y, 0)) { // เสียงทะลุกำแพง: ผ่านไปได้ แต่ดาเมจ/สติลดครึ่ง (ครั้งเดียวต่อลูก)
+        if (!p.muffled) {
+          p.muffled = true;
+          p.damage = Math.max(1, Math.round(p.damage * 0.5));
+          if (p.mindDamage) p.mindDamage = Math.max(1, Math.round(p.mindDamage * 0.5));
+          this.events.push({ type: "soundMuffle", x: p.x, y: p.y });
+        }
+      } else if (this.map && !p.dead && this._segBlocked(ox, oy, p.x, p.y, 0)) { // กระสุนชนกำแพง (ลูกที่ลอยสูง lob/hoop ผ่านไปแล้วข้างบน)
         p.dead = true;
         this.events.push({ type: "projWall", x: p.x, y: p.y, dx: p.dx, dy: p.dy, color: p.color });
         continue;
@@ -4563,7 +4573,8 @@ class Battle {
             w.hits.push(t);
             // ยิ่งคลื่นเดินทางไกล ดาเมจยิ่งลดลงเป็นเส้นตรง จากค่า damage ไปจนถึง damageFar
             const travel = Math.max(0, Math.min(1, (w.r - w.r0) / (w.maxR - w.r0)));
-            const dmg = Math.max(1, Math.round(w.damage + (w.damageFar - w.damage) * travel));
+            let dmg = Math.max(1, Math.round(w.damage + (w.damageFar - w.damage) * travel));
+            if (w.soundPass && this.map && this._segBlocked(w.x, w.y, t.x, t.y, 0)) { dmg = Math.max(1, Math.round(dmg * 0.5)); this.events.push({ type: "soundMuffle", x: t.x, y: t.y }); } // เสียงผ่านกำแพงมา: ดาเมจลดครึ่ง
             this._damage(t, this._out(w.owner, dmg * this._dmgMult(w.owner, t)), t.x - (dx / dist) * t.r, t.y - (dy / dist) * t.r);
             this._knock(t, dx, dy, w.knockback);
             this._applyExtras(t, w);

@@ -2383,6 +2383,9 @@ function handleEvents(events) {
       shake = Math.max(shake, 10);
       screenFlash = Math.max(screenFlash || 0, 0.18);
       sfx.breakdown();
+    } else if (e.type === "soundMuffle") { // เสียงผ่านกำแพง: ดาเมจลดครึ่ง
+      illRing(e.x, e.y, 46, "200,210,235", 0.35, 3, { flat: 0.8 });
+      spawnParticles(e.x, e.y, "#cfd6e6", 4, 110);
     } else if (e.type === "fireHurt") {
       spawnParticles(e.x, e.y, "#ff8a3a", 4, 140);
     } else if (e.type === "escape") { // Illusioner วาร์ปหนี: วงเวทฟ้า แสงพุ่งขึ้นฟ้า
