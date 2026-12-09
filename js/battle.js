@@ -411,6 +411,7 @@ class Battle {
         const hasFoe = enemy.team !== f.team && enemy !== f;
         if (f.def.followAllies && !f.cast) this._followAllies(f, fdt); // Enchanter: วิ่งหาเพื่อน (หนีศัตรูเฉพาะตอนถูกประชิด)
         else if (f.def.kite && hasFoe && !f.cast) this._kite(f, fdt); // รักษาระยะ
+        if (this.fireRing && f.team === 0 && !f.cast) this._avoidFire(f, fdt); // ฝั่งผู้เล่นหลบแถบไฟขอบสนาม
         if (f.def.seek && hasFoe && !f.cast && !f.def.blind) this._steer(f, enemy, f.def.seek * fdt); // ตัวสายประชิด: ค่อยๆ เลี้ยวเข้าหาศัตรู (def.seek เรเดียน/วินาที)
         if (this.map && hasFoe && !f.cast && !f.def.blind && !f.def.followAllies) { if (!this._tactic(f, enemy, fdt)) this._hunt(f, enemy, fdt); } // แผนที่ใหญ่: เดินเข้าหาเป้า/อ้อมกำแพง
         if (!(f.def.blind && !f.hear && !f.cast) && (f.cast || hasFoe)) this._updateSkill(f, enemy, cdt); // ตาบอดและยังไม่ได้ยินอะไร: ยังไม่ร่ายสกิล
@@ -3190,6 +3191,23 @@ class Battle {
     }
     this.fireRing = { t: 0, width: 110, dps: 8, tick: 0 };
     this.events.push({ type: "burn", w: this.w, h: this.h, blasts: blasts.slice(0, 90), ox: this.fighters.find((g) => g.def.finale) ? this.fighters.find((g) => g.def.finale).x : this.w / 2, oy: this.fighters.find((g) => g.def.finale) ? this.fighters.find((g) => g.def.finale).y : this.h / 2 });
+  }
+
+  // หลบไฟ: เข้าใกล้แถบไฟขอบสนามก็เลี้ยวกลับเข้าใน ยิ่งใกล้/อยู่ในแถบแล้วยิ่งเลี้ยวไว (ไม่ทำตอนกำลังร่ายสกิล เพื่อไม่ให้ท่าเพี้ยน)
+  _avoidFire(f, dt) {
+    const F = this.fireRing, margin = F.width + 70;
+    const dl = f.x - f.r * 0.4, dr = this.w - f.x - f.r * 0.4, dt_ = f.y - f.r * 0.4, db = this.h - f.y - f.r * 0.4;
+    const edge = Math.min(dl, dr, dt_, db);
+    if (edge >= margin) return;
+    let nx = 0, ny = 0; // ทิศพาออกจากขอบที่ใกล้ (รวมหลายขอบตอนอยู่มุม)
+    if (dl < margin) nx += (margin - dl) / margin;
+    if (dr < margin) nx -= (margin - dr) / margin;
+    if (dt_ < margin) ny += (margin - dt_) / margin;
+    if (db < margin) ny -= (margin - db) / margin;
+    const inside = edge < F.width, press = Math.min(1, (margin - edge) / margin);
+    const heading = f.vx * nx + f.vy * ny;
+    if (!inside && heading > 0) return; // กำลังเดินเข้าด้านในอยู่แล้ว
+    this._steer(f, { x: f.x + nx * 200, y: f.y + ny * 200 }, (inside ? 14 : 5 + 7 * press) * dt);
   }
 
   // ไฟล้อมสนาม: ฝั่งผู้เล่นที่เข้าแถบไฟขอบสนามเสียเลือดเป็นจังหวะ (หน่วงช่วงแรก 1.2 วิ ให้เห็นไฟลามก่อน)
