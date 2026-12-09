@@ -167,7 +167,7 @@ ENEMY_CATEGORIES.mc_pillager = {
       ],
     },
     illusioner: {
-      name: "Illusioner", color: "#4a5fa8", hp: 16, bossHp: 32, // เป็นบอสคลื่น 10: เลือดเยอะขึ้น
+      name: "Illusioner", icon: "icon_illusioner", color: "#4a5fa8", hp: 16, bossHp: 32, // เป็นบอสคลื่น 10: เลือดเยอะขึ้น
       fleeOnDeath: true, // เลือดหมดแล้วไม่ตาย: วาร์ปหนีออกจากสนามและออกจากการต่อสู้ (battle.js _escape)
       kite: { keep: 340, flee: 9, strafe: 1.4 }, // ฉลาดขึ้น: พยายามอยู่ห่างผู้เล่น ≥ 340 px ถอยเมื่อโดนเข้าใกล้ วนรอบเป้าเมื่ออยู่ระยะพอดี
       evade: { chance: 0.35, cd: 2.2, dur: 0.25, slide: 110 }, // มีโอกาสหลบเมื่อโดนตี
@@ -205,7 +205,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     // ---- เวฟ 15: Raid Captain เป่าแตร -> เรียก Royal Guard 2 + Mage 1 -> เผาสนาม (กำแพงหาย เหลือพื้นที่โล่ง มีไฟล้อมรอบ) ----
     // ภาพ: ใช้ captain.png เดิมของกัปตัน / royalguard.png / mage.png (ยังไม่มีไฟล์ = เห็นเป็นบอลสี)
     raidcaptain: {
-      name: "Raid Captain", color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, dmgScale: 0.5,
+      name: "Pillager Raid Captain Lv.3", icon: "icon_raidcaptain", imgScale: 1.6, color: "#8a2f2f", hp: 90, bossHp: 140, speed: 88, dmgScale: 0.5,
       finale: { hornDelay: 2.0, summon: ["royalguard", "royalguard", "mage"], summonDelay: 1.3, burnDelay: 1.5 },
       skills: [
         { type: "projectile", name: "ยิงหน้าไม้ (Raid Captain)", shape: "arrow", cooldown: 2.0, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 10, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 90 },
@@ -260,7 +260,7 @@ ENEMY_CATEGORIES.mc_pillager = {
   const R = ENEMY_CATEGORIES.mc_pillager.roles, ill = R.illusioner.skills;
   const castFrame = (s, extra) => Object.assign({}, s, { frame: "cast" }, extra || {});
   R.illusioner2 = {
-    name: "Illusioner (ร่างจริง)", color: "#5aa0ff", hp: 160, bossHp: 240, speed: 96, radius: 34,
+    name: "Illusioner (ร่างจริง)", icon: "icon_illusioner2", color: "#5aa0ff", hp: 160, bossHp: 240, speed: 96, radius: 34,
     frames: { shoot: "illusioner2_shoot", cast: "illusioner2_cast" },
     kite: { keep: 340, flee: 9, strafe: 1.4 },
     evade: { chance: 0.3, cd: 2.4, dur: 0.25, slide: 120 },
@@ -354,6 +354,8 @@ function makeEnemyDef(catId, role, n, boss, minion) {
     boss: !!boss, // true เฉพาะมินิบอสตอน brute เปิดตัว (HUD แถบเลือดแดง/เพลงบอส/แบนเนอร์)
     frames: Object.assign({ idle: cat.skin === "sprite" ? cat.imageDir + (ov.imageRole || role) + ".png" : "" },
       cat.skin === "sprite" && ov.frames ? Object.fromEntries(Object.entries(ov.frames).map(([k, v]) => [k, cat.imageDir + v + ".png"])) : {}), // ท่าอื่น (ยิง/ร่าย) ของศัตรูที่มีหลายภาพ
+    icon: cat.skin === "sprite" && ov.icon ? cat.imageDir + ov.icon + ".png" : "", // รูปหน้าไว้โชว์ตอนมินิบอสมา
+    imgScale: ov.imgScale || 1, // คูณขนาดภาพตอนวาด (ภาพที่มีธง/ของยื่นสูง: ขยายให้ "หน้า" ใหญ่เท่าตัวอื่น ส่วนธงปล่อยให้เกินออกไป)
     decoy: !!ov.decoy, // ภาพลวงตา: วาดโปร่งแสงกะพริบ
     mcDeath: !!cat.mcDeath && !ov.decoy, // ตายแบบ Minecraft (ล้ม 90° เรืองแดง) ร่างเงาไม่ใช้
     squad: !!cat.squad, // กองโจมตี: สมาชิกสื่อสารกันได้ (battle.js _squad)
@@ -500,6 +502,7 @@ function enemyImageList() {
       out.push({
         key: enemyKey(cid, role),
         src: cat.skin === "sprite" ? cat.imageDir + (rd.imageRole || role) + ".png" : null,
+        icon: cat.skin === "sprite" && rd.icon ? cat.imageDir + rd.icon + ".png" : null, // รูปหน้าตอนมินิบอสมา
         extra: cat.skin === "sprite" && rd.frames ? Object.fromEntries(Object.entries(rd.frames).map(([k, v]) => [k, cat.imageDir + v + ".png"])) : null, // ท่าอื่นของศัตรู เช่น shoot / cast
       });
     }

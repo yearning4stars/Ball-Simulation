@@ -83,8 +83,14 @@ function loadAllImages() {
   }
   // ศัตรูโหมดคลื่น: หมวดที่ใช้ PNG (เช่น สกิบิดี้) โหลดรูปของคุณ ไม่มีไฟล์ = ได้บอลสีเปล่า / หมวดวาดด้วยโค้ดไม่ต้องโหลดอะไร
   if (typeof enemyImageList === "function") {
-    for (const { key, src, extra } of enemyImageList()) {
+    for (const { key, src, extra, icon } of enemyImageList()) {
       images[key] = {};
+      if (icon) jobs.push(new Promise((resolve) => { // รูปหน้าไว้โชว์ตอนมินิบอสมา
+        const im = new Image();
+        im.onload = () => { enemyIcons[key] = im; resolve(); };
+        im.onerror = () => resolve();
+        im.src = icon;
+      }));
       fxImages[key] = {};
       for (const [fr, path] of Object.entries(extra || {})) { // ท่าอื่นของศัตรู (shoot / cast) ไม่มีไฟล์ = ใช้ท่ายืนแทน
         jobs.push(new Promise((resolve) => {
@@ -2412,7 +2418,10 @@ function handleEvents(events) {
       spawnParticles(e.x, e.y, e.boss ? "#ff6a5a" : "#9fbf7a", e.boss ? 18 : 5, e.boss ? 260 : 110);
       if (e.boss) shake = Math.max(shake, 8);
     } else if (e.type === "waveStart") {
-      waveBanner = { text: "คลื่นที่ " + e.n + (e.total ? " / " + e.total : ""), sub: e.boss ? "👑 มินิบอสมาแล้ว!" : "ศัตรู " + e.count + " ตัว", t: 2.2, boss: e.boss };
+      waveBanner = e.boss && e.bossName
+        ? { text: e.bossName, sub: "👑 มินิบอสมาแล้ว!", small: "คลื่นที่ " + e.n + (e.total ? " / " + e.total : ""), t: 3.6, dur: 3.6, boss: true, iconKey: e.bossKey }
+        : { text: "คลื่นที่ " + e.n + (e.total ? " / " + e.total : ""), sub: e.boss ? "👑 มินิบอสมาแล้ว!" : "ศัตรู " + e.count + " ตัว", t: 2.2, boss: e.boss };
+      if (e.boss) shake = Math.max(shake, 10);
       waveMusicSet({ state: "fight", n: e.n, total: e.total, boss: e.boss, category: battle.wave ? battle.wave.cfg.category : null });
     } else if (e.type === "waveClear") {
       waveBanner = { text: "เคลียร์คลื่น " + e.n + "!", sub: e.total && e.n >= e.total ? "" : "ฟื้นเลือดเล็กน้อย", t: 2.2, boss: false };
@@ -4018,7 +4027,7 @@ function drawFighter(f, key) {
     const asp = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
     let dw = size, dh = size, top = -size / 2;
     if (f.isEnemy && Math.abs(asp - 1) > 0.08) {
-      if (asp < 1) { dh = size * 1.25; dw = dh * asp; } else { dw = size; dh = dw / asp; }
+      if (asp < 1) { dh = size * 1.25 * ((f.def && f.def.imgScale) || 1); dw = dh * asp; } else { dw = size; dh = dw / asp; }
       top = f.r * 1.05 - dh; // ขอบล่างของภาพอยู่ที่เท้า
     }
     if (f.hitFlash > 0) {
@@ -4385,7 +4394,8 @@ function drawTimeLabel(txt, color) {
 
 // วงสีทีม/ผู้เล่นใต้ตัวละคร + เลขผู้เล่น (โหมด 2v2 และ ffa)
 // ---------- โหมดคลื่น: แถบสถานะบนสนาม / แถบเลือดศัตรู / ป้ายใหญ่ตอนเริ่มคลื่น ----------
-let waveBanner = null; // {text, sub, t, boss}
+let waveBanner = null; // {text, sub, t, dur, boss, iconKey}
+const enemyIcons = {}; // key -> รูปหน้ามินิบอส
 
 function drawReinforceMark(f) { // วงเรืองใต้เท้าของกองเสริม
   const t = performance.now() / 1000;
@@ -4482,7 +4492,45 @@ function drawWaveHud(b) {
   if (waveBanner) drawWaveBanner();
   ctx.restore();
 }
+function drawBossBanner() { // มินิบอสมาแล้ว: แถบมืดกลางจอ + รูปหน้าบอส + ชื่อตัวใหญ่
+  const b = waveBanner, dur = b.dur || 3.6, el = dur - b.t;
+  const inK = Math.min(1, el / 0.35), outK = Math.min(1, b.t / 0.5);
+  const ease = 1 - Math.pow(1 - inK, 3);
+  const icon = enemyIcons[b.iconKey] || (images[b.iconKey] && images[b.iconKey].idle) || null;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, outK);
+  const cy = H * 0.42, bh = 190 * ease;
+  const g = ctx.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.18, "rgba(10,0,0,0.78)"); g.addColorStop(0.82, "rgba(10,0,0,0.78)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, cy - bh / 2, W, bh);
+  ctx.fillStyle = "rgba(255,90,70,0.85)"; ctx.fillRect(W * (0.5 - 0.5 * ease), cy - bh / 2 + 28, W * ease, 2); ctx.fillRect(W * (0.5 - 0.5 * ease), cy + bh / 2 - 30, W * ease, 2);
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  const ih = icon ? 150 : 0, iw = icon ? Math.min(150, ih * (icon.naturalWidth / icon.naturalHeight || 1)) : 0;
+  const ihh = icon ? iw / (icon.naturalWidth / icon.naturalHeight || 1) : 0;
+  const gap = icon ? 26 : 0;
+  let fs = Math.min(64, Math.round(W / 13)), nameW;
+  for (; fs > 22; fs -= 2) { ctx.font = "800 " + fs + "px " + FONT; nameW = ctx.measureText(b.text).width; if (iw + gap + nameW <= W * 0.9) break; } // ชื่อยาวก็ลดขนาดตัวอักษรให้พอดีจอ
+  const total = iw + gap + nameW;
+  let x0 = W / 2 - total / 2 + (1 - ease) * -90;
+  if (icon) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.shadowColor = "rgba(255,70,50,0.9)"; ctx.shadowBlur = 24 + 8 * Math.sin(performance.now() / 120);
+    ctx.drawImage(icon, x0, cy - ihh / 2, iw, ihh);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(255,200,170,0.9)"; ctx.lineWidth = 3; ctx.strokeRect(x0 - 3, cy - ihh / 2 - 3, iw + 6, ihh + 6);
+  }
+  const tx = x0 + iw + gap;
+  ctx.font = "600 20px " + FONT; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.8)";
+  ctx.strokeText(b.small || "", tx, cy - 54); ctx.fillStyle = "#ffd9a0"; ctx.fillText(b.small || "", tx, cy - 54);
+  ctx.font = "800 " + fs + "px " + FONT; ctx.lineWidth = 8;
+  ctx.strokeText(b.text, tx, cy); ctx.fillStyle = "#ff7a6a"; ctx.fillText(b.text, tx, cy);
+  ctx.font = "700 26px " + FONT; ctx.lineWidth = 5;
+  ctx.strokeText(b.sub || "", tx, cy + 52); ctx.fillStyle = "#ffe08a"; ctx.fillText(b.sub || "", tx, cy + 52);
+  ctx.restore();
+}
 function drawWaveBanner() {
+  if (waveBanner.boss && waveBanner.iconKey !== undefined) { drawBossBanner(); return; }
   ctx.save();
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   {

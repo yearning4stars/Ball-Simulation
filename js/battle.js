@@ -550,7 +550,8 @@ class Battle {
         W.state = "fight";
         W.spawnT = 0.3;
         this._refillAllies();
-        this.events.push({ type: "waveStart", n: W.n, count: this._queueCount(), boss: W.boss, total: W.total });
+        const bd = W.boss ? W.queue.find((d) => d.boss) : null; // มินิบอสของคลื่นนี้ (ไว้โชว์ป้ายกลางจอ)
+        this.events.push({ type: "waveStart", n: W.n, count: this._queueCount(), boss: W.boss, total: W.total, bossKey: bd ? bd.__key : null, bossName: bd ? bd.name : null });
       }
       return;
     }
