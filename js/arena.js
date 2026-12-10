@@ -3,7 +3,7 @@
 
 // ---------- วาด ----------
 // ---------- ป้อม Raid (แผนที่ใหญ่ + กล้องตามผู้เล่น): วาดพื้น/กำแพง/ประตูลงแคนวาสใหญ่ครั้งเดียวแล้วตัดเฉพาะส่วนที่กล้องเห็น ----------
-let cam = { x: 0, y: 0, on: false, mode: "auto", zoom: 1 }; // mode: "auto" (ตามกลุ่ม) | "free" (เลื่อนเอง) | เลข = โฟกัสผู้เล่นคนนั้น (idx)
+let cam = { x: 0, y: 0, on: false, mode: "auto", zoom: 1, baseZoom: 1 }; // mode: "auto" (ตามกลุ่ม) | "free" (เลื่อนเอง) | เลข = โฟกัสผู้เล่นคนนั้น (idx)
 const camKeys = {};
 let camChips = [];
 let raidArt = null; // { map, cv, torches }
@@ -11,7 +11,7 @@ let roomFlash = []; // ห้องที่เพิ่งมีศัตรู
 function camSnap() {
   cam.on = !!(battle && battle.map);
   cam.mode = "auto";
-  cam.zoom = 1;
+  cam.zoom = 1; cam.baseZoom = 1; cam.autoI = 0; cam.autoT = 0;
   if (cam.on) camUpdate(1);
 }
 function camUpdate(k) {
@@ -20,24 +20,44 @@ function camUpdate(k) {
   const kx = (camKeys.ArrowRight || camKeys.KeyD ? 1 : 0) - (camKeys.ArrowLeft || camKeys.KeyA ? 1 : 0); // ใช้ e.code (ตำแหน่งปุ่ม) ไม่ใช้ e.key เพราะแป้นพิมพ์ไทยจะได้ตัวอักษรไทยแทน
   const ky = (camKeys.ArrowDown || camKeys.KeyS ? 1 : 0) - (camKeys.ArrowUp || camKeys.KeyW ? 1 : 0);
   if (kx || ky) { cam.mode = "free"; cam.x += (kx * 11) / cam.zoom; cam.y += (ky * 11) / cam.zoom; clampCam(); return; } // ลูกศร/WASD = เลื่อนกล้องเอง
-  if (cam.mode === "free") { clampCam(); return; }
+  if (cam.mode === "free") { cam.baseZoom = cam.zoom; clampCam(); return; }
   const hs = battle.fighters.filter((f) => f.team === 0 && !f.ally && f.hp > 0);
   const toward = (px, py) => { cam.x += (Math.max(0, Math.min(m.w - VW, px - VW / 2)) - cam.x) * k; cam.y += (Math.max(0, Math.min(m.h - VH, py - VH / 2)) - cam.y) * k; };
   if (typeof cam.mode === "number") {
+    cam.zoom += (cam.baseZoom - cam.zoom) * Math.min(1, k * 0.6);
     const one = hs.filter((f) => f.idx === cam.mode);
     if (one.length) { toward(one[0].x, one[0].y); return; }
     cam.mode = "auto"; // คนที่โฟกัสตายแล้ว: กลับโหมดอัตโนมัติ
   }
   if (!hs.length) return;
-  let sx = 0, sy = 0;
-  for (const f of hs) { sx += f.x; sy += f.y; }
-  sx /= hs.length; sy /= hs.length;
-  if (hs.some((f) => Math.hypot(f.x - sx, f.y - sy) > Math.min(VW, VH) * 0.42)) { sx = hs[0].x; sy = hs[0].y; } // แยกกันไกลเกินจอ: ตามคนแรกที่ยังรอด
-  toward(sx, sy);
+  // โหมดอัตโนมัติ: ซูมออกให้เห็นผู้เล่นทุกคนพร้อมกัน ถ้าแยกกันไกลจนซูมไม่พอ จะสลับโฟกัสไปทีละกลุ่ม (ไม่ล็อก P1 อย่างเดียว)
+  const MINZ = 0.5, PAD = 140;
+  const minX = Math.min(...hs.map((f) => f.x)), maxX = Math.max(...hs.map((f) => f.x));
+  const minY = Math.min(...hs.map((f) => f.y)), maxY = Math.max(...hs.map((f) => f.y));
+  const fitZ = Math.min(W / (maxX - minX + PAD * 2), H / (maxY - minY + PAD * 2));
+  let tz, cx, cy;
+  if (fitZ >= MINZ) { // ทุกคนอยู่ในจอเดียวกันได้
+    tz = Math.min(cam.baseZoom, fitZ);
+    cx = (minX + maxX) / 2; cy = (minY + maxY) / 2;
+    cam.autoI = 0; cam.autoT = 0;
+  } else { // กระจายกันไกลเกินไป: ตามทีละกลุ่ม สลับทุก 4.5 วินาที
+    tz = Math.min(cam.baseZoom, 0.7);
+    cam.autoT = (cam.autoT || 0) + k; // k คือค่าหน่วงต่อเฟรม ใช้เป็นตัวนับเฟรมคร่าวๆ
+    if (cam.autoT > 4.5 * 60 * 0.12) { cam.autoT = 0; cam.autoI = (cam.autoI || 0) + 1; }
+    const anchor = hs[(cam.autoI || 0) % hs.length];
+    const reach = Math.min(W, H) / tz * 0.42;
+    const grp = hs.filter((f) => Math.hypot(f.x - anchor.x, f.y - anchor.y) < reach);
+    cx = grp.reduce((a, f) => a + f.x, 0) / grp.length; cy = grp.reduce((a, f) => a + f.y, 0) / grp.length;
+  }
+  cam.zoom += (tz - cam.zoom) * Math.min(1, k * 0.6); // ซูมค่อยๆ เลื่อน ไม่กระชาก
+  const VW2 = W / cam.zoom, VH2 = H / cam.zoom;
+  cam.x += (Math.max(0, Math.min(m.w - VW2, cx - VW2 / 2)) - cam.x) * k;
+  cam.y += (Math.max(0, Math.min(m.h - VH2, cy - VH2 / 2)) - cam.y) * k;
 }
 function camZoomBy(f) { // ซูมโดยคงจุดกึ่งกลางจอไว้
   const cx = cam.x + W / cam.zoom / 2, cy = cam.y + H / cam.zoom / 2;
   cam.zoom = Math.max(0.4, Math.min(1.6, cam.zoom * f));
+  cam.baseZoom = cam.zoom; // ผู้เล่นปรับซูมเอง: ถือเป็นระดับซูมหลัก (โหมดอัตโนมัติซูมออกได้ไม่เกินนี้)
   cam.x = cx - W / cam.zoom / 2; cam.y = cy - H / cam.zoom / 2;
   if (battle && battle.map) { cam.x = Math.max(0, Math.min(battle.map.w - W / cam.zoom, cam.x)); cam.y = Math.max(0, Math.min(battle.map.h - H / cam.zoom, cam.y)); }
 }
