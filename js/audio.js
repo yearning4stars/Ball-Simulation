@@ -468,11 +468,19 @@ class SoundFX {
   musicReset() { this.musicStop(0.4); this.resume = {}; }
 }
 
+// เสียง Pillager: ไม่มีเสียงสังเคราะห์ของตัวเอง (ไม่ใส่ไฟล์ = เงียบ ยกเว้นยิงที่ใช้เสียงยิงปกติแทน)
+SoundFX.prototype.pillagerIdle = function () {};
+SoundFX.prototype.pillagerReload = function () {};
+SoundFX.prototype.pillagerHurt = function () {};
+SoundFX.prototype.pillagerDeath = function () {};
+SoundFX.prototype.pillagerShoot = function () { this.shoot(); };
+
 // ชื่อเสียงที่ปรับแต่งได้ (ชื่อเมธอด -> คำอธิบายภาษาไทย) ใช้ในหน้า "ตั้งค่าเสียง" และ js/sound-config.js
 const SFX_LABELS = {
   click: "กดปุ่ม", start: "เริ่มสู้", shoot: "ยิงปืน", kick: "เตะบอล", meta: "Meta Vision", dodge: "หลบ",
   hit: "โดนตี", dash: "พุ่ง", note: "โน้ตดนตรี", wave: "คลื่นเสียง", singerWave: "คลื่นเสียง Singer", deflect: "ปัดกระสุน/ผลักกระสุน",
   slash: "ฟันดาบ", riftSlash: "ปาดมิติ (FuNx Prime)", riftWarp: "วาร์ปมิติ (FuNx Prime)", sealLock: "กล่องผนึกล็อก (Yamin)", yamin: "Yamin ปรากฏ", erase: "ตัดเวลา", rewind: "ย้อนเวลา", accel: "เร่งเวลา", slow: "ชะลอเวลา",
+  pillagerIdle: "Pillager: ร้องเฉยๆ", pillagerReload: "Pillager: ใส่ลูกธนู", pillagerShoot: "Pillager: ยิงหน้าไม้", pillagerHurt: "Pillager: เจ็บ", pillagerDeath: "Pillager: ตาย",
   word: "คำพูดบั่นทอนใจ", breakdown: "สติแตก", ko: "น็อก", win: "ชนะ", draw: "เสมอ",
 };
 // ครอบทุกเสียง: ถ้ามีไฟล์ของผู้เล่นให้เล่นไฟล์นั้น ไม่มีก็ใช้เสียงสังเคราะห์เดิม

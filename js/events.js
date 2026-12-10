@@ -14,6 +14,7 @@ function handleEvents(events) {
       if (e.sound === "note") sfx.note();
       else if (e.sound === "kick") sfx.kick();
       else if (e.sound === "word") sfx.word();
+      else if (e.sound === "pillagerShoot") sfx.pillagerShoot();
       else sfx.shoot();
     } else if (e.type === "deflect") {
       spawnParticles(e.x, e.y, "#ffffff", 8, 220);
@@ -732,6 +733,7 @@ function handleEvents(events) {
       screenFlash = 0.35;
       sfx.rewind();
     } else if (e.type === "death") {
+      if (isPillager(e.fighter)) sfx.pillagerDeath();
       // ตายกลางแมตช์: แตกเป็นเศษภาพ (คนที่เหลือสู้ต่อ)
       const f = e.fighter;
       if (f.exploded) { // Creeper ระเบิดตัวเองไปแล้ว: ไม่ต้องล้ม (เอฟเฟกต์ระเบิดวาดตอน event explosion)
@@ -758,7 +760,26 @@ function handleEvents(events) {
   }
 }
 
+// ---------- เสียง Pillager: ใส่ใหม่ (ใส่ใน assets/sfx/pillager/ แล้วตั้งชื่อใน js/sound-config.js) ----------
+// ยิง = muzzle (sound: "pillagerShoot") / ตาย = death / ที่เหลือจับจากสถานะตัว: เริ่มท่ายิง = ใส่ลูกธนู, เลือดลด = เจ็บ, สุ่มร้องเฉยๆ
+const isPillager = (f) => !!(f && f.def && (f.def.__key === "mc_pillager_spitter" || f.def.__key === "mc_pillager_spitter2"));
+let pillagerIdleT = 3;
+function pillagerSfx(dt) {
+  if (!battle || labMode || paused || modalPause) return;
+  const ps = battle.fighters.filter((f) => isPillager(f) && f.hp > 0);
+  for (const f of ps) {
+    const s = f._sfx || (f._sfx = { hp: f.hp, cast: null, hurtT: 0 });
+    s.hurtT -= dt;
+    if (f.cast && f.cast !== s.cast && f.cast.sk && f.cast.sk.type === "projectile") sfx.pillagerReload();
+    s.cast = f.cast || null;
+    if (f.hp < s.hp - 0.01 && s.hurtT <= 0) { sfx.pillagerHurt(); s.hurtT = 0.25; }
+    s.hp = f.hp;
+  }
+  pillagerIdleT -= dt;
+  if (pillagerIdleT <= 0) { pillagerIdleT = 3 + Math.random() * 4; if (ps.length) sfx.pillagerIdle(); }
+}
 function updateEffects(dt) {
+  pillagerSfx(dt);
   for (const p of particles) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;

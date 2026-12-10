@@ -132,7 +132,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     spitter: {
       name: "Pillager", color: "#6f7478", hp: 12, squadRole: "caller",
       // ยิงลูกธนูจริง: ความเร็วเท่าธนู Minecraft (~60 บล็อก/วิ ≈ 14 เท่าของความเร็วเดินของ Vindicator 82px/s => 1200px/s) เห็นเส้นเล็งก่อนยิง 0.55 วินาที
-      skills: [{ type: "projectile", name: "ยิงหน้าไม้", shape: "arrow", cooldown: 2.6, initialCooldown: 1.2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 80 }],
+      skills: [{ type: "projectile", name: "ยิงหน้าไม้", sound: "pillagerShoot", shape: "arrow", cooldown: 2.6, initialCooldown: 1.2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 8, projectileSpeed: 1200, projectileRadius: 6, lead: true, knockback: 80 }],
     },
     brute: {
       name: "Ravager", color: "#5f4b45", hp: 50, speed: 105, // วิ่งไวขึ้นมาก (เดิม 60)
@@ -219,7 +219,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     },
     spitter2: {
       name: "Pillager Lv.2", color: "#7a2f5a", hp: 20, squadRole: "caller", fmRole: "back",
-      skills: [{ type: "projectile", name: "ยิงหน้าไม้ Lv.2", shape: "arrow", cooldown: 2.4, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 11, projectileSpeed: 1250, projectileRadius: 6, lead: true, knockback: 90 }],
+      skills: [{ type: "projectile", name: "ยิงหน้าไม้ Lv.2", sound: "pillagerShoot", shape: "arrow", cooldown: 2.4, initialCooldown: 1.0, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 11, projectileSpeed: 1250, projectileRadius: 6, lead: true, knockback: 90 }],
     },
     royalguard: {
       name: "Royal Guard", color: "#c9a64a", hp: 45, speed: 80, dmgScale: 0.5, fmRole: "front",

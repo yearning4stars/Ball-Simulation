@@ -18,6 +18,12 @@ const SOUND_CONFIG = {
     slow: "assets/sfx/slow.mp3",
     accel: "assets/sfx/accel.mp3",
     singerWave: "assets/sfx/singer-wave.mp3",
+    // เสียง Pillager (หมวด Minecraft · Pillager): ใส่เป็นรายการ จะสุ่มเล่นทีละไฟล์
+    pillagerIdle: ["assets/sfx/pillager/pillageridle001.ogg", "assets/sfx/pillager/pillageridle002.ogg", "assets/sfx/pillager/pillageridle003.ogg"],
+    pillagerReload: ["assets/sfx/pillager/pillagerreload001.ogg", "assets/sfx/pillager/pillagerreload002.ogg"],
+    pillagerShoot: ["assets/sfx/pillager/pillagershoot001.mp3", "assets/sfx/pillager/pillagershoot002.mp3"],
+    pillagerHurt: ["assets/sfx/pillager/pillagerhurt001.ogg", "assets/sfx/pillager/pillagerhurt002.ogg"],
+    pillagerDeath: ["assets/sfx/pillager/pillagerdeath001.ogg", "assets/sfx/pillager/pillagerdeath003.ogg"],
     // singerWave: "assets/sfx/singer-wave.mp3", // คลื่นเสียงของ Singer (ไม่ใส่ = ใช้เสียงสังเคราะห์ของ Singer เอง)
     // shoot: "assets/sfx/shoot.mp3",
     // hit: ["assets/sfx/hit1.mp3", "assets/sfx/hit2.mp3"],
