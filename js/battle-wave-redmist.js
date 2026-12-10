@@ -1,0 +1,549 @@
+// battle-wave-redmist.js — คลื่นเสียง / Red Mist
+// ส่วนหนึ่งของ class Battle (แยกมาจาก battle.js เดิม) ต่อเมธอดเข้า Battle.prototype ผ่าน mixin()
+// ต้องโหลดหลัง battle.js
+mixin(Battle, class {
+
+  // ---------- คลื่นเสียง ----------
+  _updateWaves(dt) {
+    for (const w of this.waves) {
+      // ดูที่แนวหน้าคลื่น: ถ้าคลื่นของศัตรูเข้าไปในวงชะลอเวลา คลื่นจะแผ่ช้าลง
+      const ws = this._timeScale(w.x + Math.cos(w.ang) * w.r, w.y + Math.sin(w.ang) * w.r, w.owner);
+      w.r += w.speed * dt * ws;
+      for (const t of this._foes(w.owner)) {
+        if (w.hits.includes(t) || t === this.eraser || this._evaded(w, t)) continue; // โดนไปแล้ว / ตัดเวลาอยู่ / หลบไปแล้ว: คลื่นทะลุผ่านตัวไป
+        {
+          const dx = t.x - w.x;
+          const dy = t.y - w.y;
+          const dist = Math.hypot(dx, dy) || 0.0001;
+          // ศัตรูอยู่ในมุมของคลื่นหรือไม่ (เผื่อขนาดตัวศัตรูด้วย)
+          let da = Math.atan2(dy, dx) - w.ang;
+          while (da > Math.PI) da -= Math.PI * 2;
+          while (da < -Math.PI) da += Math.PI * 2;
+          const slack = Math.asin(Math.min(1, t.r / dist));
+          if (Math.abs(da) <= w.halfArc + slack && dist - t.r <= w.r) {
+            w.hits.push(t);
+            // ยิ่งคลื่นเดินทางไกล ดาเมจยิ่งลดลงเป็นเส้นตรง จากค่า damage ไปจนถึง damageFar
+            const travel = Math.max(0, Math.min(1, (w.r - w.r0) / (w.maxR - w.r0)));
+            let dmg = Math.max(1, Math.round(w.damage + (w.damageFar - w.damage) * travel));
+            if (w.soundPass && this.map && this._segBlocked(w.x, w.y, t.x, t.y, 0)) { dmg = Math.max(1, Math.round(dmg * 0.5)); this.events.push({ type: "soundMuffle", x: t.x, y: t.y }); } // เสียงผ่านกำแพงมา: ดาเมจลดครึ่ง
+            this._damage(t, this._out(w.owner, dmg * this._dmgMult(w.owner, t)), t.x - (dx / dist) * t.r, t.y - (dy / dist) * t.r);
+            this._knock(t, dx, dy, w.knockback);
+            this._applyExtras(t, w);
+            if (w.mind) this._hurtMind(t, w.mind, t.x, t.y);
+            if (w.style === "sonicboom") this.events.push({ type: "sonicHit", x: t.x, y: t.y, ang: w.ang });
+            // โดนคลื่นในระยะใกล้ตัวผู้ปล่อย = ติดสตั้น (ขยับช้า ใช้สกิลไม่ได้)
+            if (w.stunNear && travel <= w.stunRange) {
+              t.stun = Math.max(t.stun, w.stunNear);
+              this.events.push({ type: "waveStun", x: t.x, y: t.y });
+            }
+          }
+        }
+      }
+    }
+    this._waveVsProjectiles(dt);
+    this.waves = this.waves.filter((w) => w.r < w.maxR);
+  }
+
+  // คลื่นเสียงปะทะกระสุนของ "ศัตรู" ที่เข้ามาในส่วนโค้ง: ผลักออกไป หรือทำลายทิ้ง (ตาม projectileEffect)
+  _waveVsProjectiles(dt) {
+    let changed = false;
+    for (const w of this.waves) {
+      if (w.projectileEffect === "none") continue;
+      const band = w.speed * dt + 16; // ความหนาของแนวคลื่นที่ปะทะกระสุนได้
+      for (const p of this.projectiles) {
+      if (p.owner.team === w.owner.team || p.dead || p.hitByWave || p.unblockable || p.hoop) continue;
+        const dx = p.x - w.x;
+        const dy = p.y - w.y;
+        const d = Math.hypot(dx, dy) || 0.0001;
+        if (Math.abs(d - w.r) > band + p.r) continue;
+        let da = Math.atan2(dy, dx) - w.ang;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        if (Math.abs(da) > w.halfArc + 0.1) continue;
+
+        p.hitByWave = true; // กระสุนลูกหนึ่งโดนคลื่นลูกเดียวกันได้ครั้งเดียว
+        if (w.projectileEffect === "stop" && !p.indestructible) {
+          p.dead = true;
+          changed = true;
+        } else {
+          // ผลัก: เปลี่ยนทิศให้พุ่งออกจากตัวผู้ปล่อยคลื่น และช้าลง
+          p.bx = p.x;
+          p.by = p.y;
+          p.wobble = 0;
+          p.dx = dx / d;
+          p.dy = dy / d;
+          p.speed = Math.max(160, p.speed * 0.7);
+        }
+        this.events.push({ type: "deflect", x: p.x, y: p.y, effect: w.projectileEffect });
+      }
+    }
+    // คลื่นเสียงโดนบอลที่ศัตรูเตะ: สะท้อนออกไปทางด้านหน้าคลื่น (ไปหาคนเตะ)
+    for (const w of this.waves) {
+      if (w.projectileEffect === "none") continue;
+      for (const b of this.balls) {
+        if (!b.hot || b.owner.team === w.owner.team || b.reflectCd > 0) continue;
+        const dx = b.x - w.x;
+        const dy = b.y - w.y;
+        const d = Math.hypot(dx, dy) || 0.0001;
+        if (Math.abs(d - w.r) > w.speed * dt + 16 + b.r) continue;
+        let da = Math.atan2(dy, dx) - w.ang;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        if (Math.abs(da) > w.halfArc + 0.1) continue;
+        this._reflectBall(b, w.owner, b.x + (dx / d) * 100, b.y + (dy / d) * 100, 520);
+      }
+    }
+    if (changed) this.projectiles = this.projectiles.filter((p) => !p.dead);
+  }
+
+  // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
+  _out(f, dmg) {
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1)));
+  }
+
+  // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)
+  //   +4 เลือดตัวเอง <= 44 | +4 อีกชั้น เลือด <= 4 | +4 ถ้าในสนามมีใครเลือดเป็น 4 / 44 / 444 หรือมีกระสุนในสนามครบ 4 ลูกพอดี
+  _fourBonus(f) {
+    if (!f.def.fourPower) return 0;
+    const p = f.def.fourPower;
+    const is4 = (v) => { const r = Math.round(v); return r === 4 || r === 44 || r === 444; };
+    let n = 0;
+    if (f.hp <= 44) n += p;
+    if (f.hp <= 4) n += p;
+    if (this.fighters.some((g) => g.hp > 0 && is4(g.hp)) || this.projectiles.length === 4) n += p;
+    if (n !== (f._four || 0)) {
+      f._four = n;
+      if (n > 0) this.events.push({ type: "four", x: f.x, y: f.y, bonus: n });
+    }
+    return n;
+  }
+
+  // แฮมสเตอร์หลุดมือ: ยกเลิกท่า วิ่งหนีออกจากศัตรู เด้งกำแพง ถ้าวิ่งชนศัตรูจะลดสติของศัตรู
+  _dropHamster(f) {
+    const sk = f.cast.sk;
+    const foe = this._target(f);
+    const hx = f.x + (f.facing || 1) * f.r * 0.95;
+    const hy = f.y - f.r * 0.15;
+    const away = foe ? Math.atan2(hy - foe.y, hx - foe.x) : this.rng() * Math.PI * 2;
+    this.hamsters.push({
+      x: hx, y: hy, ang: away, speed: sk.hamsterSpeed || 300, r: 14, t: 0,
+      life: sk.hamsterLife || 6, mind: sk.hamsterMind || 25, damage: sk.hamsterDamage !== undefined ? sk.hamsterDamage : 1, owner: f, cd: {}, vx: 0, flip: 1,
+    });
+    f.cast = null;
+    f.frame = "idle";
+    f.gcd = 0.4;
+    this.events.push({ type: "hamsterDrop", x: hx, y: hy });
+  }
+
+  // แฮมสเตอร์ที่หลุดลงพื้นล่อศัตรู: ตอนว่าง (ไม่ได้ร่ายสกิล) ศัตรูจะวิ่งไล่แฮมสเตอร์ตัวที่ใกล้สุดแทนการเข้าหาตัวจริง (ตาบอดไม่โดนล่อ)
+  _chaseHamster(f, dt) {
+    if (f.stun > 0 || f.def.blind || !this.hamsters.length) return false;
+    let best = null;
+    let bd = Infinity;
+    for (const h of this.hamsters) {
+      if (h.owner.team === f.team) continue;
+      const d = Math.hypot(h.x - f.x, h.y - f.y);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (!best) return false;
+    this._steer(f, best, 6 * dt);
+    f.dashTimer = Math.max(f.dashTimer, 0.1);
+    f.dashMult = 1.3;
+    return true;
+  }
+
+  _updateHamsters(dt) {
+    for (const h of this.hamsters) {
+      h.t += dt;
+      h.ang += (this.rng() - 0.5) * 7 * dt; // ตื่นตกใจ วิ่งส่าย
+      let vx = Math.cos(h.ang) * h.speed;
+      let vy = Math.sin(h.ang) * h.speed;
+      h.x += vx * dt;
+      h.y += vy * dt;
+      if (h.x < h.r) { h.x = h.r; h.ang = Math.PI - h.ang; }
+      if (h.x > this.w - h.r) { h.x = this.w - h.r; h.ang = Math.PI - h.ang; }
+      if (h.y < h.r) { h.y = h.r; h.ang = -h.ang; }
+      if (h.y > this.h - h.r) { h.y = this.h - h.r; h.ang = -h.ang; }
+      h.flip = Math.cos(h.ang) >= 0 ? 1 : -1;
+      for (const k of Object.keys(h.cd)) h.cd[k] = Math.max(0, h.cd[k] - dt);
+      this.fighters.forEach((g, gi) => {
+        if (g.hp <= 0 || g.team === h.owner.team) return;
+        if ((h.cd[gi] || 0) > 0) return;
+        const d = Math.hypot(g.x - h.x, g.y - h.y);
+        if (d < g.r + h.r) {
+          h.cd[gi] = 1.4;
+          this._hurtMind(g, h.mind, g.x, g.y); // ชนศัตรู: สติลด
+          if (h.damage > 0) this._damage(g, h.damage, h.x, h.y); // และเสียเลือดนิดหน่อย (ปกติ 1)
+          h.ang = Math.atan2(h.y - g.y, h.x - g.x) + (this.rng() - 0.5); // เด้งออก
+          this.events.push({ type: "hamsterBump", x: h.x, y: h.y });
+        }
+      });
+    }
+    this.hamsters = this.hamsters.filter((h) => h.t < h.life);
+  }
+
+  _hurtMind(f, amount, x, y) {
+    f.mind = Math.min(100, f.mind + amount);
+    f.mindHold = MIND_HOLD;
+    this.events.push({ type: "mind", x, y, amount });
+    if (f.mind >= 100 && f.stun <= 0) {
+      f.stun = 1.2; // สติแตก
+      f.mind = 45;
+      this.events.push({ type: "breakdown", x: f.x, y: f.y });
+    }
+  }
+
+  // ---------- Red Mist (def.analyst): วิเคราะห์การโจมตีของศัตรู ทายท่าถัดไป แล้วเลือกท่าที่เหมาะสม ----------
+  // ดูศัตรูร่ายท่าอะไรอยู่ (ท่าที่กำลังร่ายคือคำตอบแน่นอน) จำประวัติลำดับท่า (หลังท่า A มักตามด้วยท่า B) แล้วทายท่าถัดไป
+  _observe() {
+    for (const g of this.fighters) {
+      const c = g.hp > 0 ? g.cast : null;
+      if (!c) { g._seenCast = null; continue; }
+      if (g._seenCast === c) continue;
+      g._seenCast = c; // เพิ่งเริ่มร่ายท่าใหม่
+      for (const a of this.fighters) if (a.def.analyst && a.hp > 0 && a.team !== g.team) this._noteCast(a, g, c.sk);
+    }
+  }
+
+  _noteCast(a, g, sk) {
+    if (!a.read) a.read = new Map();
+    let m = a.read.get(g);
+    if (!m) { m = { last: null, count: {}, trans: {} }; a.read.set(g, m); }
+    const n = sk.name || sk.type;
+    m.count[n] = (m.count[n] || 0) + 1;
+    if (m.last) { const t = (m.trans[m.last] = m.trans[m.last] || {}); t[n] = (t[n] || 0) + 1; }
+    m.last = n;
+    if (this._threatDamage(sk) > 0 || this._threatKind(sk) !== "utility") {
+      a.readAlert = 0.8; // อ่านท่าออกแล้ว: ช่วงสั้นๆ นี้หลบได้ง่ายขึ้น
+      if (a.readT <= 0) {
+        a.readT = 0.5;
+        this.events.push({ type: "analyze", fighter: g, owner: a, name: n, kind: this._threatKind(sk), certain: true });
+      }
+    }
+  }
+
+  _threatKind(sk) {
+    if (sk.type === "projectile" || sk.type === "ballkick" || sk.type === "feintkick") return "ranged";
+    if (sk.type === "shockwave") return (sk.waveArcDeg || 0) >= 360 ? "aoe" : "ranged";
+    if (["dash", "slash", "duel", "triplethreat", "katana", "timeerase", "plungerstab"].includes(sk.type)) return "melee";
+    return "utility";
+  }
+
+  _threatDamage(sk) {
+    return (sk.damage || 0) * (sk.count || 1);
+  }
+
+  // ทายท่าถัดไปของศัตรู g (มองจากฝั่ง a): ท่าที่กำลังร่าย = แน่นอน ไม่งั้นดูท่าที่ "พร้อมใช้ในเร็วๆ นี้" + ประวัติลำดับท่า
+  _predictFoe(a, g) {
+    if (g.cast && g.cast.sk) return { sk: g.cast.sk, certain: true, eta: Math.max(0, (g.cast.sk.fireDelay || 0) - g.cast.t) };
+    if (!g.skills || !g.cds || g.stun > 0 || g.freezeT > 0 || !g.skills.length) return null; // ภาพลวงของ FuNx ตอนตัดเวลา ไม่มีสกิล
+    const m = a.read && a.read.get(g);
+    const dist = Math.hypot(g.x - a.x, g.y - a.y);
+    let best = null;
+    let bw = 0;
+    let rank = 0;
+    g.skills.forEach((k) => {
+      const i = g.skills.indexOf(k);
+      const wait = Math.max(0, g.cds[i]) + Math.max(0, g.gcd || 0);
+      if (wait > 0.8) return; // ยังไม่พร้อมในเร็วๆ นี้
+      const n = k.name || k.type;
+      let w = 2 / (1 + rank++); // เกมเลือกท่าแรกที่พร้อม: ลำดับต้นๆ น่าจะถูกใช้ก่อน
+      if (m) w += 3 * ((m.trans[m.last] || {})[n] || 0) + 0.6 * (m.count[n] || 0);
+      if (k.maxRange && dist > k.maxRange) w *= 0.3;
+      if (this._threatKind(k) === "utility" && !this._threatDamage(k)) w *= 0.5;
+      if (w > bw) { bw = w; best = { sk: k, certain: false, eta: wait }; }
+    });
+    return best;
+  }
+
+  // ดาเมจที่คาดว่าจะได้จากท่านี้กับเป้านี้ (รวมตัวคูณ E.G.O./Strength/Red Mist/เป้าเลือดต่ำของ Onrush/เลือดไหล)
+  _expectedDamage(f, sk, t) {
+    let m = this._dmgMult(f, t);
+    if (sk.grantsEgo && !f.ego && f.def.egoMult) m *= f.def.egoMult;
+    if (sk.lowHpMult && t.hp < t.maxHp * (sk.lowHpBelow || 0.5)) m *= sk.lowHpMult;
+    if (sk.maxMult) m = Math.min(sk.maxMult, m);
+    let d = (sk.damage || 0) * m * (sk.count || 1);
+    if (sk.bleed) d += sk.bleed * (sk.bleedDps || 2) * 0.8;
+    return d;
+  }
+
+  // เลือกท่าจาก cands: ดาเมจคาดการณ์สูงสุดก่อน + โบนัสถ้าท่านั้นรับมือท่าที่ศัตรูกำลังจะใช้ได้ดี + ปิดฉากถ้าฆ่าได้
+  _analystPick(f, enemy, cands) {
+    const real = enemy && enemy !== f && enemy.team !== f.team && enemy.skills && enemy.cds;
+    const pred = real ? this._predictFoe(f, enemy) : null;
+    const kind = pred ? this._threatKind(pred.sk) : "utility";
+    const inc = pred ? this._threatDamage(pred.sk) * (pred.certain ? 1 : 0.7) : 0;
+    let best = -1;
+    let bs = -Infinity;
+    let top = -1; // ท่าที่ดาเมจสูงสุดล้วนๆ (ไว้เทียบว่าเลือกเพราะตอบโต้หรือไม่)
+    let tb = -Infinity;
+    for (const i of cands) {
+      const sk = f.skills[i];
+      const dmg = this._expectedDamage(f, sk, enemy);
+      let s = dmg;
+      if (dmg >= enemy.hp && real) s += 1000; // ฆ่าได้ = ปิดฉากก่อน
+      if (dmg > tb) { tb = dmg; top = i; }
+      if (pred && inc > 0) {
+        if (sk.guard && (kind === "melee" || kind === "aoe")) s += inc * sk.guard.reduce * 1.3 + (f.def.retaliate ? f.def.retaliate.damage * 0.5 : 0); // ตั้งการ์ดรับท่าที่กำลังมา
+        if (sk.projectileEffect === "stop" && (kind === "ranged" || kind === "aoe")) s += inc * 0.9; // ฟันทำลายกระสุน/คลื่น
+        if (sk.cdPenalty) s += inc * (pred.certain ? 0.7 : 0.5); // บั่นทอนทุกสกิล: ท่าที่ทายไว้โดนแน่
+        if (sk.breakOne && real) s += (inc * (pred.certain ? 0.6 : 0.5)) / Math.max(1, enemy.cds.length * 0.5); // ทำลายสกิลเดียวสุ่ม
+      }
+      if (s > bs) { bs = s; best = i; }
+    }
+    if (f.readT <= 0 && best >= 0) {
+      f.readT = 0.5;
+      if (pred && real) this.events.push({ type: "analyze", fighter: enemy, owner: f, name: pred.sk.name || pred.sk.type, kind, certain: pred.certain, next: true });
+      this.events.push({ type: "rmPick", fighter: f, name: f.skills[best].name || f.skills[best].type, why: bs >= 1000 ? "finish" : best !== top ? "counter" : "max" });
+    }
+    return best;
+  }
+
+  // Strength: ฟาดโดนแล้วได้ชั้นพลังเพิ่ม (st.add ต่อครั้ง สูงสุด st.max) นาน st.dur วินาที ชั้นละ st.pct ของดาเมจ
+  _gainStrength(f, st) {
+    f.strength = Math.min(st.max, (f.strength || 0) + st.add);
+    f.strengthT = st.dur;
+    f.strengthPct = st.pct;
+    this.events.push({ type: "strength", x: f.x, y: f.y, stacks: f.strength });
+  }
+
+  // Red Mist stacks (passive ตอน E.G.O.): ฆ่าศัตรูได้ +1 ชั้น (สูงสุด def.redMist.max)
+  _noteKill(f) {
+    const rm = f.def.redMist;
+    if (!rm || !f.ego || (f.redMist || 0) >= rm.max) return;
+    f.redMist = (f.redMist || 0) + 1;
+    this.events.push({ type: "redMistStack", x: f.x, y: f.y, stacks: f.redMist });
+  }
+
+  // Retaliate (passive): โดนตีระยะประชิดแล้วสวนกลับด้วยฟันทันที (ศัตรูต้องอยู่ในระยะ reach) แล้วพัก cd วินาที
+  _retaliate(f) {
+    const rt = f.def.retaliate;
+    let best = null;
+    let bd = Infinity;
+    for (const t of this._foes(f)) {
+      if (t === this.eraser) continue;
+      const d = Math.hypot(t.x - f.x, t.y - f.y) - t.r;
+      if (d < bd) { bd = d; best = t; }
+    }
+    if (!best || bd > rt.reach) return; // ไกลเกิน (โดนกระสุน/ของระยะไกล) = สวนไม่ได้
+    f.retaliateCd = rt.cd;
+    const dx = best.x - f.x;
+    const dy = best.y - f.y;
+    const dist = Math.hypot(dx, dy) || 0.0001;
+    const hx = best.x - (dx / dist) * best.r;
+    const hy = best.y - (dy / dist) * best.r;
+    this.events.push({ type: "slashFx", x: f.x, y: f.y, ang: Math.atan2(dy, dx), arc: 70, reach: rt.reach, fx: "counter", color: f.def.color, owner: f });
+    this.events.push({ type: "retaliate", x: f.x, y: f.y });
+    this._damage(best, this._out(f, rt.damage * this._dmgMult(f, best)), hx, hy, true);
+    this._knock(best, dx, dy, rt.knockback || 0);
+    this.events.push({ type: "slash", x: hx, y: hy, ang: Math.atan2(dy, dx) });
+    this.events.push({ type: "impact", x: hx, y: hy, ang: Math.atan2(dy, dx), power: rt.damage, fx: "counter", owner: f });
+    if (best.hp <= 0) this._noteKill(f);
+  }
+
+  // ผลพ่วงของสกิล: เลือดไหล (bleed/bleedDps) และทำลายสกิลศัตรู (cdPenalty) ใช้ร่วมกันทั้งการพุ่งและคลื่น
+  _applyExtras(t, src) {
+    if (src.poison) { // พิษ (ต่างจาก bleed): ต่อเวลาถ้าโดนซ้ำ ไม่ฆ่าเป้า
+      t.poisonT = Math.max(t.poisonT, src.poison);
+      t.poisonDps = Math.max(t.poisonDps, src.poisonDps || 2);
+      this.events.push({ type: "poison", x: t.x, y: t.y });
+    }
+    if (src.bleed) {
+      t.bleedT = Math.max(t.bleedT, src.bleed);
+      t.bleedDps = Math.max(t.bleedDps, src.bleedDps || 2);
+      t.bleedKind = src.wither ? "wither" : "blood";
+      this.events.push({ type: "bleed", x: t.x, y: t.y, kind: t.bleedKind });
+    }
+    if (src.cdPenalty) {
+      for (let i = 0; i < t.cds.length; i++) t.cds[i] += src.cdPenalty;
+      this.events.push({ type: "cdBreak", x: t.x, y: t.y });
+    }
+    if (src.breakOne && t.cds.length) { // Greater Split: Vertical: ทำลาย "สกิลเดียว" แบบสุ่ม (คูลดาวน์พุ่งเพิ่ม breakOne วินาที)
+      t.cds[Math.floor(this.rng() * t.cds.length)] += src.breakOne;
+      this.events.push({ type: "cdBreak", x: t.x, y: t.y });
+    }
+  }
+
+  // ระเบิดของกระสุน (กะโหลก Wither): ศัตรูอื่นในรัศมี blastR โดนดาเมจและกระเด็น (ตัวที่โดนตรงไม่โดนซ้ำ)
+  _blast(p, hitTarget) {
+    this.events.push({ type: "explosion", x: p.x, y: p.y, r: p.blastR, blue: p.r > 20 || !!p.blue });
+    if (p.blastSelf && hitTarget && !hitTarget.dead && hitTarget !== this.eraser) { // ระเบิดซ้ำที่ตัวที่โดนยิง
+      this._damage(hitTarget, p.damage * p.blastMult, p.x, p.y);
+      this._knock(hitTarget, p.dx, p.dy, p.knockback || 200);
+    }
+    for (const t of this._foes(p.owner)) {
+      if (t === hitTarget || t.dead || t === this.eraser) continue;
+      const d = Math.hypot(t.x - p.x, t.y - p.y);
+      if (d > p.blastR + t.r) continue;
+      // ระเบิดไม่ติด Wither (ติดเฉพาะโดนกะโหลกตรงๆ); เกราะ Wither กันกระสุนรวมถึงแรงระเบิดของกระสุน
+      const mult = t.armor && t.def.armorProjMult !== undefined ? t.def.armorProjMult : 1;
+      this._damage(t, p.damage * p.blastMult * mult, p.x, p.y);
+      if (mult < 1) this.events.push({ type: "armorBlock", x: t.x, y: t.y });
+      this._knock(t, (t.x - p.x) / (d || 1), (t.y - p.y) / (d || 1), p.knockback || 200);
+    }
+  }
+
+  // Wither: เลือดลดถึง armorAt ครั้งแรก = เกราะขึ้น + ระเบิดรอบตัวครั้งเดียว (เหมือนตอน Wither ชาร์จใน Minecraft)
+  _witherArmor(f) {
+    f.armor = true;
+    const b = f.def.armorBurst || {};
+    this.events.push({ type: "witherArmor", x: f.x, y: f.y, r: b.radius || 300 });
+    for (const t of this._foes(f)) {
+      if (t.dead || t === this.eraser) continue;
+      const d = Math.hypot(t.x - f.x, t.y - f.y);
+      if (d > (b.radius || 300) + t.r) continue;
+      this._damage(t, this._out(f, b.damage || 14), t.x, t.y); // ระเบิดตอนเกราะขึ้นไม่ติด Wither
+      this._knock(t, (t.x - f.x) / (d || 1), (t.y - f.y) / (d || 1), b.knockback || 520);
+    }
+  }
+
+  _damage(f, amount, x, y, melee, noEvent) {
+    // โล่ของ FuNx (Prime): ตรีศูล/หอกวาร์ปยังอยู่นอกมือ = iframe ไม่โดนอะไรเลย
+    if (f.tridentAway > 0 && f.def.tridentShield) {
+      if (!noEvent) this.events.push({ type: "shieldBlock", x: f.x, y: f.y });
+      return;
+    }
+    // แดชมิติ (riftdash): ช่วงเฟส/วาร์ปไม่โดนอะไรเลย
+    if (f.phaseT > 0) {
+      if (!noEvent) this.events.push({ type: "phaseDodge", x: f.x, y: f.y });
+      return;
+    }
+    if (f.totemT > 0) return; // เพิ่งใช้ Totem / เพิ่งถูกชุบ: อมตะช่วงสั้นๆ
+    if (f.enchantT > 0 && f.enchant && amount > 0) amount *= f.enchant.taken; // มนตร์ Enchanter: โดนดาเมจลด
+    // Gentleman's Duel: ระหว่างดวล ดาเมจระยะใกล้ (แทง/ฟัน/พุ่งชน) ที่โดน Florentino ลดลง 50%
+    if (melee && f.duel) amount *= 1 - (f.duel.resist || 0);
+    // ป้องกันตัว (def.evade / def.block): ทำได้ตอนไม่ได้ใช้สกิล และไม่ใช้กับเลือดไหล
+    if (!noEvent && !f.cast && !f.dead) {
+      const ev = f.def.evade;
+      if (ev && f.evadeCd <= 0 && this.rng() < ev.chance + (f.readAlert > 0 && f.def.analyst ? f.def.analyst.evadeBonus || 0 : 0)) { // หลบพ้น: ไม่เสียเลือด สไลด์หนี
+        f.evadeT = ev.dur;
+        f.evadeCd = ev.cd;
+        const a = this.rng() * Math.PI * 2;
+        this._knock(f, Math.cos(a), Math.sin(a), ev.slide || 0);
+        this.events.push({ type: "evade", x: f.x, y: f.y });
+        return;
+      }
+      const bl = f.def.block;
+      if (bl && f.blockCd <= 0) { // ยกการ์ด: ลดดาเมจ
+        amount *= 1 - bl.reduce;
+        f.blockT = bl.dur;
+        f.blockCd = bl.cd;
+        this.events.push({ type: "block", x, y });
+      }
+    }
+    if (!noEvent && f.shieldT > 0 && x !== undefined && y !== undefined) { // โล่ Shielder: โดนจากด้านหน้าลดดาเมจ
+      let da = Math.abs(Math.atan2(y - f.y, x - f.x) - f.shieldAng);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      if (da <= f.shieldArc / 2 + 0.25) amount *= 1 - (f.shieldReduce || 0.5);
+    }
+    if (!noEvent && f.guardT > 0) amount *= 1 - f.guardReduce; // ตั้งการ์ดจากสกิล (Focus Spirit)
+    // อึด (toughMax): ยิ่งเลือดน้อยยิ่งลดดาเมจที่โดน เลือดเต็ม = ไม่ลด -> เลือดหมด = ลด toughMax (เช่น 0.6 = ลด 60%) FuNx (Prime)
+    if (f.def.toughMax) amount *= 1 - f.def.toughMax * (1 - Math.max(0, f.hp) / f.maxHp);
+    // Yamin ปกป้อง: ดาเมจที่จะทำให้ตาย (ครั้งเดียวต่อแมตช์) Yamin โผล่มารับแทน ฟื้นเลือดบางส่วน ไม่โดนอะไรชั่วครู่ ผลักศัตรูออก แล้วเธอถูกลบไปจริงๆ
+    const yg = f.def.yaminGuard;
+    if (yg && !f.yaminGone && !noEvent && amount > 0 && f.hp > 0 && f.hp - amount <= 0) {
+      this._yaminGuard(f, yg, x, y);
+      return;
+    }
+    if (f.totems > 0 && !f.dead && amount > 0 && f.hp > 0 && f.hp - amount <= 0) { // Totem of Undying: กันตาย 1 ครั้ง ฟื้น 50%
+      f.totems--;
+      f.hp = Math.round(f.maxHp * 0.5);
+      f.stun = 0; f.poisonT = 0; f.bleedT = 0; f.totemT = 1.2; f.hitFlash = 0.3;
+      this.events.push({ type: "totemPop", x: f.x, y: f.y });
+      return;
+    }
+    if (f.def.fleeOnDeath && !f.escaped && f.hp > 0 && amount > 0 && f.hp - amount <= 0) { // Illusioner: จะตายแล้ววาร์ปหนีออกจากสนามแทน
+      this._escape(f);
+      return;
+    }
+    if (!noEvent) f.hurtT = 0.3;
+    // Kali (passive egoFloor): ก่อน E.G.O. ปรากฏ เลือดไม่ลดต่ำกว่าเส้น egoAt (ตายไม่ได้ ต้องเข้า E.G.O. ก่อน)
+    const hpFloor = f.def.egoFloor && f.def.egoAt && !f.egoUsed ? Math.min(f.hp, f.maxHp * f.def.egoAt) : 0;
+    f.hp = Math.max(hpFloor, f.hp - amount);
+    f.hitFlash = 0.15;
+    f.combatT = 0;
+    this.events.push({ type: "hit", x, y, amount });
+    // กำลังบีบแฮมสเตอร์แล้วโดนดาเมจ = ท่าถูกยกเลิก แฮมสเตอร์หลุดวิ่งหนี
+    if (f.cast && f.cast.sk.type === "squeeze" && amount > 0) this._dropHamster(f);
+    if (f.def.armorAt && !f.armor && f.hp > 0 && f.hp <= f.maxHp * f.def.armorAt) this._witherArmor(f);
+    // The Red Mist: เลือดต่ำกว่า egoAt = E.G.O. ปรากฏ (ครั้งเดียว) ดาเมจแรงขึ้นและปลดล็อกท่าของ E.G.O.
+    if (f.def.egoAt && !f.egoUsed && f.hp > 0 && f.hp <= f.maxHp * f.def.egoAt) {
+      f.egoUsed = true;
+      f.ego = true;
+      f.stun = 0;
+      f.silence = 0;
+      f.mind = 0; // E.G.O. ปรากฏ = ฟื้นสติ/Stagger เต็ม
+      f.mindHold = 0;
+      this.events.push({ type: "ego", x: f.x, y: f.y });
+    }
+    // Retaliate: โดนตีจริง (ไม่ใช่เลือดไหล) แล้วสวนกลับ
+    if (!noEvent && amount > 0 && f.def.retaliate && f.retaliateCd <= 0 && f.hp > 0 && f.stun <= 0 && f.freezeT <= 0 && f !== this.eraser) this._retaliate(f);
+    if (f.hp <= 0 && !f.dead) {
+      // ตายกลางแมตช์ (โหมดหลายคน): หยุดสกิล แล้วให้ตัววาดทำให้แตกกระจาย
+      f.dead = true;
+      // คู่ดวลของ Florentino ตาย = ได้พลังโจมตีถาวรเพิ่ม (สูงสุด 10 ครั้ง)
+      for (const g of this.fighters) {
+        if (g.duel && g.duel.target === f) {
+          g.adStacks = Math.min(10, g.adStacks + 1);
+          g.duel = null;
+          this.events.push({ type: "adStack", x: g.x, y: g.y, stacks: g.adStacks });
+        }
+      }
+      f.cast = null;
+      f.frame = "idle";
+      f.dashTimer = 0;
+      this._lastDeath = f;
+      const kl = this._killerOf(f);
+      this.events.push({ type: "death", fighter: f, x: f.x, y: f.y, by: kl.by, skill: kl.skill });
+    }
+  }
+
+  // ประมาณว่าใครเป็นคนปิดเกม: ศัตรูที่ใช้สกิลล่าสุด (ถ้าใช้ไม่เกิน 4 วินาทีก่อนหน้าถึงจะบอกชื่อสกิล)
+  _killerOf(victim) {
+    let best = null;
+    for (const g of this.fighters) {
+      if (g === victim || g.team === victim.team || g.lastSkillAt === undefined) continue;
+      if (!best || g.lastSkillAt > best.lastSkillAt) best = g;
+    }
+    if (!best) return { by: null, skill: null };
+    return { by: best, skill: this.time - best.lastSkillAt <= 4 ? best.lastSkillName : null };
+  }
+
+  _checkWinner() {
+    // ผู้ชนะ = เลขทีมที่เหลือรอดทีมเดียว (1v1 / ffa เลขทีม = ลำดับผู้เล่น) ตายหมดพร้อมกัน = เสมอ
+    const alive = this.fighters.filter((f) => f.hp > 0);
+    const teamsAlive = [...new Set(alive.map((f) => f.team))];
+    if (this.wave) {
+      if (this.winner === null && !alive.some((f) => f.team === 0 && !f.ally)) {
+        this.winner = 1; // ผู้เล่นตายหมด = ศัตรูชนะ (นับคลื่นที่ไปถึงจาก wave.n)
+        this.wave.kills += this.fighters.filter((f) => f.team === 1 && f.hp <= 0).length;
+      }
+    } else if (!alive.length) this.winner = "draw";
+    else if (teamsAlive.length === 1) this.winner = teamsAlive[0];
+    if (this.winner !== null) {
+      const koV = this._lastDeath || null;
+      const koK = koV ? this._killerOf(koV) : { by: null, skill: null };
+      this.events.push({ type: "ko", victim: koV, by: koK.by, skill: koK.skill });
+      this.projectiles = []; // กระสุนและคลื่นที่ค้างอยู่หายไปพร้อมจบแมตช์
+      this.balls = [];
+      this.flowers = [];
+      this.guests = [];
+      this.spirits = [];
+      this.seals = [];
+      this.waves = [];
+      this.hamsters = [];
+      this.fangs = [];
+      this.darkness = null;
+      this.rewind = null;
+      this.eraser = null;
+      this.dazedList = [];
+      this.slower = null;
+      this.phantom = null;
+      for (const f of this.fighters) {
+        f.cast = null;
+        f.frame = "idle";
+        f.dashTimer = 0;
+      }
+    }
+  }
+});
