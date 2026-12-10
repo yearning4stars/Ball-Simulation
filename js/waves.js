@@ -380,6 +380,7 @@ function makeEnemyDef(catId, role, n, boss, minion) {
 // ---------- อัพเกรดหลังจบคลื่นที่หาร 5 ลงตัว (5, 10, 15, ...) ----------
 // ผู้เล่นเลือก 1 ใน 3 (สุ่มจากรายการนี้) หรือให้ระบบสุ่มให้ (waveCfg.upgrade = "random") ผลอยู่ตลอดรอบ ดู battle.js _applyUpgrade
 // ระดับความหายาก: ยิ่งสูงยิ่งออกยาก  w = น้ำหนักสุ่มพื้นฐาน, grow = น้ำหนักที่เพิ่มต่อคลื่น (ยิ่งเล่นลึกยิ่งมีโอกาสเจอของดี)
+const ALLY_RESPAWN_WAVES = 3; // พันธมิตรจากอัพเกรด (Golem / Wolf / Bee) ตายแล้วกลับมาอีกกี่คลื่นถัดไป
 const UPGRADE_TIERS = {
   common:    { name: "Common",    th: "ธรรมดา",   color: "#b8c2d0", w: 50, grow: 0 },
   rare:      { name: "Rare",      th: "หายาก",    color: "#4aa3ff", w: 30, grow: 0.3 },

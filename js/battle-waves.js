@@ -74,6 +74,13 @@ mixin(Battle, class {
     const heroesAlive = this.fighters.some((f) => f.team === 0 && !f.ally && f.hp > 0);
     if (!heroesAlive) return; // _checkWinner จะตัดสินว่าแพ้
     if (W.state === "upgrade") return; // รอผู้เล่นเลือกอัพเกรด (chooseUpgrade)
+    for (const f of this.fighters) { // พันธมิตรตาย: ต้องรออีก 3 คลื่นถึงจะกลับมา
+      if (!f.ally || f.hp > 0 || f.respawnQueued) continue;
+      f.respawnQueued = true;
+      const role = String((f.def && f.def.__key) || "").replace("mc_ally_", "");
+      (W.allyBack = W.allyBack || []).push({ role, at: W.n + ALLY_RESPAWN_WAVES });
+      this.events.push({ type: "allyDown", x: f.x, y: f.y, name: f.def.name, at: W.n + ALLY_RESPAWN_WAVES });
+    }
     if (W.beacon && W.beaconPos) { // Beacon กลางแมพ: ยิ่งอยู่ใกล้ยิ่งฟื้นเลือดเร็ว (3%/วิ ที่ตัวบีคอน ลดเป็น 0 ที่ขอบวง)
       for (const f of this.fighters) {
         if (f.team !== 0 || f.ally || f.hp <= 0) continue;
@@ -196,17 +203,17 @@ mixin(Battle, class {
     }
   }
 
-  // เริ่มคลื่นใหม่: พันธมิตรที่ตายไปแล้วเกิดใหม่ให้ครบโควตา (Iron Golem / Wolf Pack / Bee Hive ไม่หายถาวร)
+  // เริ่มคลื่นใหม่: พันธมิตรที่ตายไปแล้วจะกลับมาเกิดใหม่ "อีก 3 คลื่นถัดไป" นับจากคลื่นที่ตาย (ตายคลื่น 5 -> กลับมาตอนเริ่มคลื่น 8)
+  // รายการรอเกิดอยู่ใน W.allyBack = [{ role, at }] (ถูกใส่ใน _tickSurvival ตอนจับได้ว่าพันธมิตรตาย)
   _refillAllies() {
     const W = this.wave;
-    if (!W || !W.kits) return;
+    if (!W || !W.allyBack || !W.allyBack.length) return;
     const alive = this.fighters.filter((f) => f.team === 0 && !f.ally && f.hp > 0);
     if (!alive.length) return;
     const cx = alive.reduce((s, f) => s + f.x, 0) / alive.length, cy = alive.reduce((s, f) => s + f.y, 0) / alive.length;
-    for (const [role, n] of Object.entries(W.kits)) {
-      const have = this.fighters.filter((f) => f.ally && f.hp > 0 && f.def.__key === "mc_ally_" + role).length;
-      if (have < n) this._spawnAllies(role, n - have, cx, cy);
-    }
+    const due = W.allyBack.filter((q) => q.at <= W.n);
+    W.allyBack = W.allyBack.filter((q) => q.at > W.n);
+    for (const q of due) this._spawnAllies(q.role, 1, cx, cy);
   }
 
   // พันธมิตร: ต่อสู้ฝั่งผู้เล่น ไม่นับเป็นผู้เล่น (ตายหมดแต่พันธมิตรเหลือ = แพ้) อยู่จนตาย

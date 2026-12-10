@@ -363,6 +363,8 @@ function handleEvents(events) {
       const tr = UPGRADE_TIERS[u.tier] || UPGRADE_TIERS.common;
       waveBanner = { text: u.icon + " " + u.name, sub: (e.auto ? "สุ่มได้อัพเกรดนี้! " : "อัพเกรดแล้ว ") + "[" + tr.name + "]", t: 2.2, boss: false };
       sfx.breakdown();
+    } else if (e.type === "allyDown") { // พันธมิตรตาย: บอกว่าจะกลับมาตอนคลื่นไหน
+      floaters.push({ x: e.x, y: e.y - 40, text: e.name + " ล้ม · กลับมาคลื่น " + e.at, life: 2.2, color: "#ffb0b0", size: 20 });
     } else if (e.type === "allySpawn") { // พันธมิตรมาช่วย
       illRing(e.x, e.y, e.big ? 150 : 80, "120,230,150", 0.6, 4, { flat: 0.8 });
       spawnParticles(e.x, e.y, e.color || "#9fe8a8", e.big ? 18 : 8, e.big ? 300 : 180);
