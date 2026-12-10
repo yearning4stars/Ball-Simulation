@@ -218,25 +218,49 @@ function render() {
   drawCaption();
 }
 
+// ถ้ามีเฟรมไหนเกิด error: แสดงข้อความแดงมุมจอ (ถ่ายภาพส่งมาให้ดูได้) แล้วเล่นต่อ ไม่ให้ลูปหยุดหรือภาพค้างเป็นรอยลาก
+let errCount = 0;
+function reportError(where, e) {
+  try { console.error("[Ball Battle] " + where, e); } catch (x) { /* ข้าม */ }
+  if (++errCount > 30 || typeof document === "undefined") return;
+  let el = document.getElementById("bbErr");
+  if (!el) {
+    el = document.createElement("div"); el.id = "bbErr";
+    el.style.cssText = "position:fixed;left:8px;bottom:8px;max-width:92vw;z-index:99999;background:rgba(150,20,20,.92);color:#fff;font:12px/1.4 monospace;padding:6px 10px;border-radius:6px;pointer-events:none;white-space:pre-wrap";
+    document.body.appendChild(el);
+  }
+  const st = String((e && e.stack) || "").split("\n").slice(1, 3).join("\n");
+  el.textContent = "[" + where + " x" + errCount + "] " + (e && e.message) + "\n" + st;
+  clearTimeout(reportError.t); reportError.t = setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 20000);
+}
 function loop(ts) {
   const real = Math.min(0.033, (ts - lastTs) / 1000 || 0);
   const dt = real * (paused || modalPause ? 0 : speedMult * timeScale(paused || modalPause ? 0 : real));
   lastTs = ts;
-  if (battle) {
-    if (labMode) labTick(dt);
-    // แบ่งก้าวย่อย กันกระสุนเร็วทะลุตัว
-    const steps = Math.max(1, Math.ceil(dt / 0.008));
-    for (let i = 0; i < steps; i++) {
-      battle.update(dt / steps);
-      handleEvents(battle.events);
+  try {
+    if (battle) {
+      if (labMode) labTick(dt);
+      // แบ่งก้าวย่อย กันกระสุนเร็วทะลุตัว
+      const steps = Math.max(1, Math.ceil(dt / 0.008));
+      for (let i = 0; i < steps; i++) {
+        battle.update(dt / steps);
+        handleEvents(battle.events);
+      }
     }
+    updateEffects(dt);
+    updateCaptions(paused || modalPause ? 0 : real);
+    if (battle && !labMode && view === "game") trackMoments(battle);
+  } catch (e) { reportError("update", e); if (battle && battle.events) battle.events.length = 0; }
+  try {
+    render();
+  } catch (e) {
+    reportError("render", e);
+    canvas.width = canvas.width; // รีเซ็ตสถานะแคนวาสทั้งหมด (transform / save ที่ค้าง) แล้วเฟรมถัดไปวาดใหม่
   }
-  updateEffects(dt);
-  updateCaptions(paused || modalPause ? 0 : real);
-  if (battle && !labMode && view === "game") trackMoments(battle);
-  render();
-  if (rec) updateRecBtn();
-  if (battle && !labMode) { updateHud(battle); updateMusic(battle); } else if (sfx.music) sfx.musicStop(0.8); // ออกจากด่าน (เมนู/หน้าเตรียมสู้/แล็บ) = เพลงหยุด
+  try {
+    if (rec) updateRecBtn();
+    if (battle && !labMode) { updateHud(battle); updateMusic(battle); } else if (sfx.music) sfx.musicStop(0.8); // ออกจากด่าน (เมนู/หน้าเตรียมสู้/ห้องทดลอง) เพลงธีมหยุด
+  } catch (e) { reportError("hud", e); }
   requestAnimationFrame(loop);
 }
 
