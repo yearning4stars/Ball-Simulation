@@ -122,8 +122,15 @@ mixin(Battle, class {
     const W = this.wave;
     const heroes = this.fighters.filter((f) => f.team === 0 && !f.ally);
     const pool = ["golem", "wolves", "bees", "revive", "totem"].filter((id) => id !== "revive" || heroes.some((f) => f.hp <= 0));
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    W.offer = pool.slice(0, 3);
+    // สุ่มแบบถ่วงน้ำหนักตามระดับ (Common ออกบ่อย Legendary ออกยาก) ไม่ซ้ำกัน 3 อย่าง; เล่นลึกขึ้นของดีออกง่ายขึ้น (ดู UPGRADE_TIERS ใน waves.js)
+    const wt = (id) => { const t = UPGRADE_TIERS[UPGRADES[id].tier] || UPGRADE_TIERS.common; return t.w + t.grow * W.n; };
+    const offer = [];
+    while (offer.length < 3 && pool.length) {
+      let r = this.rng() * pool.reduce((a, id) => a + wt(id), 0), k = 0;
+      for (; k < pool.length - 1; k++) { r -= wt(pool[k]); if (r <= 0) break; }
+      offer.push(pool.splice(k, 1)[0]);
+    }
+    W.offer = offer;
     W.state = "upgrade";
     this.events.push({ type: "upgradeOffer", n: W.n, options: W.offer });
     if (W.cfg.upgradeMode === "random") this.chooseUpgrade(W.offer[Math.floor(this.rng() * W.offer.length)], true);

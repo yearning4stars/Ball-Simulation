@@ -379,12 +379,19 @@ function makeEnemyDef(catId, role, n, boss, minion) {
 
 // ---------- อัพเกรดหลังจบคลื่นที่หาร 5 ลงตัว (5, 10, 15, ...) ----------
 // ผู้เล่นเลือก 1 ใน 3 (สุ่มจากรายการนี้) หรือให้ระบบสุ่มให้ (waveCfg.upgrade = "random") ผลอยู่ตลอดรอบ ดู battle.js _applyUpgrade
+// ระดับความหายาก: ยิ่งสูงยิ่งออกยาก  w = น้ำหนักสุ่มพื้นฐาน, grow = น้ำหนักที่เพิ่มต่อคลื่น (ยิ่งเล่นลึกยิ่งมีโอกาสเจอของดี)
+const UPGRADE_TIERS = {
+  common:    { name: "Common",    th: "ธรรมดา",   color: "#b8c2d0", w: 50, grow: 0 },
+  rare:      { name: "Rare",      th: "หายาก",    color: "#4aa3ff", w: 30, grow: 0.3 },
+  epic:      { name: "Epic",      th: "เอปิก",    color: "#b866ff", w: 14, grow: 0.5 },
+  legendary: { name: "Legendary", th: "ตำนาน",    color: "#ffc233", w: 5,  grow: 0.4 },
+};
 const UPGRADES = {
-  golem:  { icon: "🤖", name: "Iron Golem", desc: "เรียกไอรอนโกเลมมาช่วยสู้ ตัวใหญ่ทนมาก ทุบแรงจนศัตรูกระเด็น" },
-  wolves: { icon: "🐺", name: "Wolf Pack", desc: "หมาป่า 3 ตัววิ่งไวช่วยกัดศัตรู" },
-  bees:   { icon: "🐝", name: "Bee Hive", desc: "ฝูงผึ้ง 5 ตัวบินต่อยศัตรูไม่หยุด" },
-  revive: { icon: "💖", name: "ชุบชีวิตเพื่อน", desc: "ชุบเพื่อนที่ตายแล้วกลับมา เลือด 60% (ออกเฉพาะตอนมีเพื่อนตาย)" },
-  totem:  { icon: "🗿", name: "Totem of Undying", desc: "ทุกคนกันตายได้คนละ 1 ครั้ง ฟื้นเลือด 50%" },
+  golem:  { tier: "epic", icon: "🤖", name: "Iron Golem", desc: "เรียกไอรอนโกเลมมาช่วยสู้ ตัวใหญ่ทนมาก ทุบแรงจนศัตรูกระเด็น" },
+  wolves: { tier: "rare", icon: "🐺", name: "Wolf Pack", desc: "หมาป่า 3 ตัววิ่งไวช่วยกัดศัตรู" },
+  bees:   { tier: "common", icon: "🐝", name: "Bee Hive", desc: "ฝูงผึ้ง 5 ตัวบินต่อยศัตรูไม่หยุด" },
+  revive: { tier: "epic", icon: "💖", name: "ชุบชีวิตเพื่อน", desc: "ชุบเพื่อนที่ตายแล้วกลับมา เลือด 60% (ออกเฉพาะตอนมีเพื่อนตาย)" },
+  totem:  { tier: "legendary", icon: "🗿", name: "Totem of Undying", desc: "ทุกคนกันตายได้คนละ 1 ครั้ง ฟื้นเลือด 50%" },
 };
 
 // พันธมิตรของผู้เล่น (ได้จากอัพเกรด): วาดเป็นบอลสี ไม่ใช่หมวดที่เลือกเล่นได้ (hidden)

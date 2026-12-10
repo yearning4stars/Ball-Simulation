@@ -277,8 +277,10 @@ function showUpgradeModal(n, options) {
     const u = UPGRADES[id];
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "up-card";
-    b.innerHTML = '<span class="up-i">' + u.icon + '</span><span class="up-n">' + u.name + '</span><span class="up-d">' + u.desc + "</span>";
+    const tier = UPGRADE_TIERS[u.tier] || UPGRADE_TIERS.common;
+    b.className = "up-card tier-" + (u.tier || "common");
+    b.style.setProperty("--tier", tier.color);
+    b.innerHTML = '<span class="up-t">' + tier.name + " · " + tier.th + '</span><span class="up-i">' + u.icon + '</span><span class="up-n">' + u.name + '</span><span class="up-d">' + u.desc + "</span>";
     b.addEventListener("click", () => pick(id));
     row.appendChild(b);
   }

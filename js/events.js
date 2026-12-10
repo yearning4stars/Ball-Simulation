@@ -359,7 +359,8 @@ function handleEvents(events) {
       if (!(battle.wave && battle.wave.cfg.upgradeMode === "random")) showUpgradeModal(e.n, e.options);
     } else if (e.type === "upgradeApplied") {
       const u = UPGRADES[e.id];
-      waveBanner = { text: u.icon + " " + u.name, sub: e.auto ? "สุ่มได้อัพเกรดนี้!" : "อัพเกรดแล้ว", t: 2.2, boss: false };
+      const tr = UPGRADE_TIERS[u.tier] || UPGRADE_TIERS.common;
+      waveBanner = { text: u.icon + " " + u.name, sub: (e.auto ? "สุ่มได้อัพเกรดนี้! " : "อัพเกรดแล้ว ") + "[" + tr.name + "]", t: 2.2, boss: false };
       sfx.breakdown();
     } else if (e.type === "allySpawn") { // พันธมิตรมาช่วย
       illRing(e.x, e.y, e.big ? 150 : 80, "120,230,150", 0.6, 4, { flat: 0.8 });
