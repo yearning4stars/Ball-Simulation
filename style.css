@@ -658,3 +658,11 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 .mode-btn .mc-ico { width: 38px; height: 38px; font-size: 1.35rem; border-radius: 10px; }
 .mode-btn { gap: 10px; border-radius: 8px; background: linear-gradient(160deg, #3a3017 0%, #2a2517 70%); }
 .mode-btn .mc-txt b { font-size: 0.95rem; }
+
+/* ระดับความหายากของอัพเกรด (Common / Rare / Epic / Legendary) สีมาจาก --tier ที่ตั้งใน showUpgradeModal */
+.up-card { border-color: var(--tier, rgba(255, 255, 255, 0.16)); position: relative; }
+.up-t { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tier, #b8c2d0); }
+.up-card.tier-rare { box-shadow: 0 0 10px -2px var(--tier); }
+.up-card.tier-epic { box-shadow: 0 0 16px -2px var(--tier); }
+.up-card.tier-legendary { background: linear-gradient(180deg, #3a2e12, #1e2638 70%); box-shadow: 0 0 22px 0 var(--tier); animation: upLegend 1.8s ease-in-out infinite; }
+@keyframes upLegend { 50% { box-shadow: 0 0 34px 3px var(--tier); } }
