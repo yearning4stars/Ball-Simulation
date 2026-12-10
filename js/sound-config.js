@@ -18,7 +18,8 @@ const SOUND_CONFIG = {
     slow: "assets/sfx/slow.mp3",
     accel: "assets/sfx/accel.mp3",
     singerWave: "assets/sfx/singer-wave.mp3",
-    // เสียง Pillager (หมวด Minecraft · Pillager): ใส่เป็นรายการ จะสุ่มเล่นทีละไฟล์
+    // เสียง Pillager (หมวด Minecraft · Pillager): ใส่เป็นรายการ จะสุ่มเล่นทีละไฟล์ / ดัง-เบาตามระยะจากกลางจอ
+    // pillagerIdle = เสียงตอน Pillager สื่อสารกับพวก (ตะโกนเรียก Vindicator / ตอบรับ)
     pillagerIdle: ["assets/sfx/pillager/pillageridle001.ogg", "assets/sfx/pillager/pillageridle002.ogg", "assets/sfx/pillager/pillageridle003.ogg"],
     pillagerReload: ["assets/sfx/pillager/pillagerreload001.ogg", "assets/sfx/pillager/pillagerreload002.ogg"],
     pillagerShoot: ["assets/sfx/pillager/pillagershoot001.mp3", "assets/sfx/pillager/pillagershoot002.mp3"],

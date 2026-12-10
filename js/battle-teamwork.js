@@ -5,7 +5,7 @@ mixin(Battle, class {
 
   // ---------- ปฏิกิริยาเคมี (def.teamwork): เพื่อนร่วมทีมสื่อสารแผน + เตือนหลบท่าศัตรู + สะสม chem เพิ่มดาเมจ ----------
   _say(f, text, kind) {
-    this.events.push({ type: "say", x: f.x, y: f.y, text, kind: kind || "plan" });
+    this.events.push({ type: "say", who: f, x: f.x, y: f.y, text, kind: kind || "plan" }); // who = คนพูด (ใช้เล่นเสียง Pillager ตอนสื่อสารกัน)
   }
 
   // คำพูดของมินิบอส/ศัตรู: กล่องคำพูดลอยเหนือหัว มีไอคอนหน้า (main.js วาดตาม fighter)

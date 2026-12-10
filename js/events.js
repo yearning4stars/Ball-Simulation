@@ -14,7 +14,7 @@ function handleEvents(events) {
       if (e.sound === "note") sfx.note();
       else if (e.sound === "kick") sfx.kick();
       else if (e.sound === "word") sfx.word();
-      else if (e.sound === "pillagerShoot") sfx.pillagerShoot();
+      else if (e.sound === "pillagerShoot") pillagerPlay("pillagerShoot", e.x, e.y);
       else sfx.shoot();
     } else if (e.type === "deflect") {
       spawnParticles(e.x, e.y, "#ffffff", 8, 220);
@@ -56,6 +56,7 @@ function handleEvents(events) {
       speeches = speeches.filter((s) => s.who !== e.who);
       speeches.push({ who: e.who, text: e.text, name: e.name, key: e.key, t: e.life, life: e.life, x: e.who.x, y: e.who.y });
     } else if (e.type === "say") {
+      if (isPillager(e.who)) pillagerPlay("pillagerIdle", e.x, e.y); // Pillager พูดคุยกับพวก (เรียก/ตอบรับ) = เสียง idle
       const col = e.kind === "warn" ? "#ff8a8a" : e.kind === "ack" ? "#7dffb0" : "#ffe27a";
       floaters.push({ x: e.x, y: e.y - 96, text: "💬 " + e.text, life: 1.3, color: col, size: e.kind === "warn" ? 30 : 24 });
     } else if (e.type === "warn") {
@@ -734,7 +735,7 @@ function handleEvents(events) {
       screenFlash = 0.35;
       sfx.rewind();
     } else if (e.type === "death") {
-      if (isPillager(e.fighter)) sfx.pillagerDeath();
+      if (isPillager(e.fighter)) pillagerPlay("pillagerDeath", e.fighter.x, e.fighter.y);
       // ตายกลางแมตช์: แตกเป็นเศษภาพ (คนที่เหลือสู้ต่อ)
       const f = e.fighter;
       if (f.exploded) { // Creeper ระเบิดตัวเองไปแล้ว: ไม่ต้องล้ม (เอฟเฟกต์ระเบิดวาดตอน event explosion)
@@ -761,23 +762,32 @@ function handleEvents(events) {
   }
 }
 
-// ---------- เสียง Pillager: ใส่ใหม่ (ใส่ใน assets/sfx/pillager/ แล้วตั้งชื่อใน js/sound-config.js) ----------
-// ยิง = muzzle (sound: "pillagerShoot") / ตาย = death / ที่เหลือจับจากสถานะตัว: เริ่มท่ายิง = ใส่ลูกธนู, เลือดลด = เจ็บ, สุ่มร้องเฉยๆ
+// ---------- เสียง Pillager (ไฟล์เสียงใส่ใน assets/sfx/pillager/ แล้วตั้งชื่อใน js/sound-config.js) ----------
+// ยิง = muzzle (sound: "pillagerShoot") / ตาย = death / สื่อสารกับพวก (ตะโกนเรียก Vindicator / ตอบรับ) = say ที่ผู้พูดเป็น Pillager
+// ที่เหลือจับจากสถานะตัว: เริ่มท่ายิง = ใส่ลูกธนู, เลือดลด = เจ็บ  ทุกเสียงดัง/เบาตามระยะจากกลางจอ
 const isPillager = (f) => !!(f && f.def && (f.def.__key === "mc_pillager_spitter" || f.def.__key === "mc_pillager_spitter2"));
-let pillagerIdleT = 3;
+// ความดังตามระยะจากกึ่งกลางภาพที่เห็น: กลางจอ = 1, ขอบจอ ≈ 0.15, ไกลกว่านั้นเงียบ (กล้อง Raid ใช้กลางภาพที่กล้องมองอยู่ ซูมแล้วก็เปลี่ยนตาม)
+function sfxVolAt(x, y) {
+  let cx = battle.w / 2, cy = battle.h / 2, R = Math.hypot(battle.w, battle.h) / 2;
+  if (cam.on && battle.map) {
+    const VW = W / cam.zoom, VH = H / cam.zoom;
+    cx = cam.x + VW / 2; cy = cam.y + VH / 2; R = Math.hypot(VW, VH) / 2;
+  }
+  const d = Math.hypot(x - cx, y - cy) / R;
+  return Math.pow(Math.max(0, 1 - d / 1.4), 1.5);
+}
+const pillagerPlay = (name, x, y) => { if (battle) sfx.playAt(name, sfxVolAt(x, y)); };
 function pillagerSfx(dt) {
   if (!battle || labMode || paused || modalPause) return;
-  const ps = battle.fighters.filter((f) => isPillager(f) && f.hp > 0);
-  for (const f of ps) {
+  for (const f of battle.fighters) {
+    if (!isPillager(f) || f.hp <= 0) continue;
     const s = f._sfx || (f._sfx = { hp: f.hp, cast: null, hurtT: 0 });
     s.hurtT -= dt;
-    if (f.cast && f.cast !== s.cast && f.cast.sk && f.cast.sk.type === "projectile") sfx.pillagerReload();
+    if (f.cast && f.cast !== s.cast && f.cast.sk && f.cast.sk.type === "projectile") pillagerPlay("pillagerReload", f.x, f.y);
     s.cast = f.cast || null;
-    if (f.hp < s.hp - 0.01 && s.hurtT <= 0) { sfx.pillagerHurt(); s.hurtT = 0.25; }
+    if (f.hp < s.hp - 0.01 && s.hurtT <= 0) { pillagerPlay("pillagerHurt", f.x, f.y); s.hurtT = 0.25; }
     s.hp = f.hp;
   }
-  pillagerIdleT -= dt;
-  if (pillagerIdleT <= 0) { pillagerIdleT = 3 + Math.random() * 4; if (ps.length) sfx.pillagerIdle(); }
 }
 function updateEffects(dt) {
   pillagerSfx(dt);
