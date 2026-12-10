@@ -74,6 +74,14 @@ mixin(Battle, class {
     const heroesAlive = this.fighters.some((f) => f.team === 0 && !f.ally && f.hp > 0);
     if (!heroesAlive) return; // _checkWinner จะตัดสินว่าแพ้
     if (W.state === "upgrade") return; // รอผู้เล่นเลือกอัพเกรด (chooseUpgrade)
+    if (W.beacon && W.beaconPos) { // Beacon กลางแมพ: ยิ่งอยู่ใกล้ยิ่งฟื้นเลือดเร็ว (3%/วิ ที่ตัวบีคอน ลดเป็น 0 ที่ขอบวง)
+      for (const f of this.fighters) {
+        if (f.team !== 0 || f.ally || f.hp <= 0) continue;
+        const s = Math.max(0, 1 - Math.hypot(f.x - W.beaconPos.x, f.y - W.beaconPos.y) / W.beaconRange);
+        f.beaconS = s; // ความแรงบัฟตอนนี้ 0-1 (ไว้วาดเส้นเชื่อม/ประกาย)
+        if (s > 0) f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.03 * W.beacon * s * dt);
+      }
+    }
     if (W.state === "break") {
       W.t -= dt;
       if (W.t <= 0) {
@@ -121,7 +129,7 @@ mixin(Battle, class {
   _upgradeOffer() {
     const W = this.wave;
     const heroes = this.fighters.filter((f) => f.team === 0 && !f.ally);
-    const pool = ["golem", "wolves", "bees", "revive", "totem"].filter((id) => id !== "revive" || heroes.some((f) => f.hp <= 0));
+    const pool = ["golem", "wolves", "bees", "revive", "totem", "apple", "beacon"].filter((id) => id !== "revive" || heroes.some((f) => f.hp <= 0));
     // สุ่มแบบถ่วงน้ำหนักตามระดับ (Common ออกบ่อย Legendary ออกยาก) ไม่ซ้ำกัน 3 อย่าง; เล่นลึกขึ้นของดีออกง่ายขึ้น (ดู UPGRADE_TIERS ใน waves.js)
     const wt = (id) => { const t = UPGRADE_TIERS[UPGRADES[id].tier] || UPGRADE_TIERS.common; return t.w + t.grow * W.n; };
     const offer = [];
@@ -160,8 +168,30 @@ mixin(Battle, class {
     else if (id === "revive") {
       const d = heroes.find((f) => f.hp <= 0);
       if (d) this._revive(d, 0.6, cx, cy);
+    } else if (id === "apple") { // Enchanted Golden Apple: เลือดสูงสุด +50% ฟื้นเลือด + ชุบเพื่อนที่ตายเต็มเลือด
+      for (const f of heroes) {
+        if (f.hp <= 0) { this._revive(f, 1, cx, cy); }
+        const gain = Math.round(f.maxHp * 0.5);
+        f.maxHp += gain; f.hp = f.maxHp;
+      }
+      this.events.push({ type: "appleGrant", list: heroes.map((f) => ({ x: f.x, y: f.y })) });
+    } else if (id === "beacon") {
+      const W = this.wave;
+      W.beacon = (W.beacon || 0) + 1;
+      if (!W.beaconPos) { // วางกลางแมพครั้งแรก (เลือกซ้ำ = ตัวเดิมแรงขึ้น) ถ้าตรงกับกำแพงให้ขยับหาที่โล่งใกล้ๆ
+        const mw = this.map ? this.map.w : this.w, mh = this.map ? this.map.h : this.h;
+        W.beaconPos = { x: mw / 2, y: mh / 2 };
+        W.beaconRange = Math.max(450, 0.35 * Math.min(mw, mh));
+        if (this.map && this.map.walls) {
+          search: for (let r = 0; r <= 420; r += 30) for (let k = 0; k < (r ? 12 : 1); k++) {
+            const a = (k / 12) * Math.PI * 2, x = mw / 2 + Math.cos(a) * r, y = mh / 2 + Math.sin(a) * r;
+            if (!this._pointInWall(x, y, 50)) { W.beaconPos = { x, y }; break search; }
+          }
+        }
+      }
+      this.events.push({ type: "beaconPlace", x: W.beaconPos.x, y: W.beaconPos.y, range: W.beaconRange, n: W.beacon });
     } else if (id === "totem") {
-      for (const f of heroes) f.totems = (f.totems || 0) + 1; // คนละ 1 ครั้ง (เลือกซ้ำ = เพิ่มอีก 1 รอบ) ตัวที่ถูกชุบทีหลังก็ได้
+      for (const f of heroes) { f.totems = (f.totems || 0) + 1; f.totemGot = (f.totemGot || 0) + 1; } // คนละ 1 ครั้ง (เลือกซ้ำ = เพิ่มอีก 1 รอบ) ตัวที่ถูกชุบทีหลังก็ได้
       this.events.push({ type: "totemGrant", list: alive.map((f) => ({ x: f.x, y: f.y })) });
     }
   }

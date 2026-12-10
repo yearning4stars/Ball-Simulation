@@ -385,13 +385,17 @@ const UPGRADE_TIERS = {
   rare:      { name: "Rare",      th: "หายาก",    color: "#4aa3ff", w: 30, grow: 0.3 },
   epic:      { name: "Epic",      th: "เอปิก",    color: "#b866ff", w: 14, grow: 0.5 },
   legendary: { name: "Legendary", th: "ตำนาน",    color: "#ffc233", w: 5,  grow: 0.4 },
+  ancient:   { name: "Ancient",   th: "โบราณ",    color: "#ff5a3c", w: 2,  grow: 0.2 },
+  unique:    { name: "Unique",    th: "ยูนีค",     color: "#38e8d0", w: 1,  grow: 0.1 },
 };
 const UPGRADES = {
-  golem:  { tier: "epic", icon: "🤖", name: "Iron Golem", desc: "เรียกไอรอนโกเลมมาช่วยสู้ ตัวใหญ่ทนมาก ทุบแรงจนศัตรูกระเด็น" },
-  wolves: { tier: "rare", icon: "🐺", name: "Wolf Pack", desc: "หมาป่า 3 ตัววิ่งไวช่วยกัดศัตรู" },
-  bees:   { tier: "common", icon: "🐝", name: "Bee Hive", desc: "ฝูงผึ้ง 5 ตัวบินต่อยศัตรูไม่หยุด" },
+  golem:  { tier: "epic", img: "assets/upgrades/golem.png", icon: "🤖", name: "Iron Golem", desc: "เรียกไอรอนโกเลมมาช่วยสู้ ตัวใหญ่ทนมาก ทุบแรงจนศัตรูกระเด็น" },
+  wolves: { tier: "rare", img: "assets/upgrades/wolves.png", icon: "🐺", name: "Wolf Pack", desc: "หมาป่า 3 ตัววิ่งไวช่วยกัดศัตรู" },
+  bees:   { tier: "common", img: "assets/upgrades/bees.png", icon: "🐝", name: "Bee Hive", desc: "ฝูงผึ้ง 5 ตัวบินต่อยศัตรูไม่หยุด" },
   revive: { tier: "epic", icon: "💖", name: "ชุบชีวิตเพื่อน", desc: "ชุบเพื่อนที่ตายแล้วกลับมา เลือด 60% (ออกเฉพาะตอนมีเพื่อนตาย)" },
-  totem:  { tier: "legendary", icon: "🗿", name: "Totem of Undying", desc: "ทุกคนกันตายได้คนละ 1 ครั้ง ฟื้นเลือด 50%" },
+  apple:  { tier: "ancient", icon: "🍏", name: "Enchanted Golden Apple", desc: "ทุกคนเลือดสูงสุด +50% และฟื้นเลือด (เพื่อนที่ตายถูกชุบเต็มเลือด)" },
+  beacon: { tier: "unique", img: "assets/upgrades/beacon.png", icon: "🔆", name: "Beacon", desc: "ตั้งกลางแมพ ยิ่งอยู่ใกล้ยิ่งฟื้นเลือดเร็ว (สูงสุด 3%/วิ) ยิ่งห่างยิ่งลดลงจนไม่ได้เลย (เลือกซ้ำ = แรงขึ้น)" },
+  totem:  { tier: "legendary", img: "assets/upgrades/totem.png", icon: "🗿", name: "Totem of Undying", desc: "ทุกคนกันตายได้คนละ 1 ครั้ง ฟื้นเลือด 50%" },
 };
 
 // พันธมิตรของผู้เล่น (ได้จากอัพเกรด): วาดเป็นบอลสี ไม่ใช่หมวดที่เลือกเล่นได้ (hidden)

@@ -150,6 +150,16 @@ function updateHud(b) {
     h.panel.style.borderColor = layout && layout.colors && !won ? layout.colors[i] : "";
     h.name.textContent = f.def.name;
     h.name.style.color = f.def.color;
+    // ป้าย Totem of Undying: พร้อมใช้ (จำนวน) / แตกแล้ว
+    if (!h.totem) { h.totem = document.createElement("span"); h.totem.className = "tbadge"; h.totem.style.display = "none"; h.name.parentNode.appendChild(h.totem); }
+    const tGot = f.totemGot || 0, tAct = f.totems || 0, tKey = tGot + ":" + tAct;
+    if (h.totemKey !== tKey) {
+      h.totemKey = tKey;
+      h.totem.style.display = tGot ? "" : "none";
+      h.totem.className = "tbadge " + (tAct > 0 ? "on" : "off");
+      h.totem.title = tAct > 0 ? "Totem of Undying พร้อมใช้ " + tAct + " ครั้ง" : "Totem of Undying แตกไปแล้ว";
+      h.totem.innerHTML = '<img src="assets/upgrades/totem.png" alt="">' + (tAct > 1 ? "×" + tAct : tAct > 0 ? "พร้อม" : "แตกแล้ว");
+    }
 
     const ratio = f.hp / f.maxHp;
     const trail = (f.trailHp === undefined ? f.hp : f.trailHp) / f.maxHp;

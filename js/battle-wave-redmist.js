@@ -447,9 +447,10 @@ mixin(Battle, class {
     }
     if (f.totems > 0 && !f.dead && amount > 0 && f.hp > 0 && f.hp - amount <= 0) { // Totem of Undying: กันตาย 1 ครั้ง ฟื้น 50%
       f.totems--;
+      f.totemUsed = (f.totemUsed || 0) + 1;
       f.hp = Math.round(f.maxHp * 0.5);
       f.stun = 0; f.poisonT = 0; f.bleedT = 0; f.totemT = 1.2; f.hitFlash = 0.3;
-      this.events.push({ type: "totemPop", x: f.x, y: f.y });
+      this.events.push({ type: "totemPop", x: f.x, y: f.y, who: f });
       return;
     }
     if (f.def.fleeOnDeath && !f.escaped && f.hp > 0 && amount > 0 && f.hp - amount <= 0) { // Illusioner: จะตายแล้ววาร์ปหนีออกจากสนามแทน

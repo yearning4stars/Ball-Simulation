@@ -666,3 +666,14 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 .up-card.tier-epic { box-shadow: 0 0 16px -2px var(--tier); }
 .up-card.tier-legendary { background: linear-gradient(180deg, #3a2e12, #1e2638 70%); box-shadow: 0 0 22px 0 var(--tier); animation: upLegend 1.8s ease-in-out infinite; }
 @keyframes upLegend { 50% { box-shadow: 0 0 34px 3px var(--tier); } }
+.up-card.tier-ancient { background: linear-gradient(180deg, #3a1812, #1e2638 70%); box-shadow: 0 0 26px 0 var(--tier); animation: upLegend 1.6s ease-in-out infinite; }
+.up-card.tier-unique { background: linear-gradient(180deg, #10332f, #1e2638 70%); box-shadow: 0 0 28px 0 var(--tier); animation: upLegend 1.4s ease-in-out infinite, upUnique 5s linear infinite; }
+@keyframes upUnique { to { filter: hue-rotate(360deg); } }
+
+/* ป้าย Totem ที่แผงผู้เล่น + ไอคอนในการ์ดอัพเกรด */
+.tbadge { display: inline-flex; align-items: center; gap: 3px; margin: 0 6px; padding: 1px 6px 1px 3px; border-radius: 999px; font-size: 0.62rem; font-weight: 700; white-space: nowrap; flex: none; }
+.tbadge img { width: 15px; height: 15px; image-rendering: pixelated; }
+.tbadge.on { background: rgba(255, 194, 51, 0.18); color: #ffd65a; border: 1px solid rgba(255, 194, 51, 0.5); }
+.tbadge.off { background: rgba(255, 255, 255, 0.06); color: #8b93a6; border: 1px solid rgba(255, 255, 255, 0.12); text-decoration: line-through; }
+.tbadge.off img { filter: grayscale(1) opacity(0.55); }
+.up-img { width: 64px; height: 64px; object-fit: contain; display: block; }

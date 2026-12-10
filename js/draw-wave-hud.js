@@ -216,3 +216,68 @@ function drawTeamMark(f, color, num) {
   ctx.textBaseline = "alphabetic";
   ctx.restore();
 }
+
+// ---------- ไอคอนอัพเกรด (โหลดครั้งเดียว ยังโหลดไม่เสร็จ = null) ----------
+const upgImgs = {};
+function upgImg(src) {
+  let im = upgImgs[src];
+  if (!im) { im = new Image(); im.src = src; upgImgs[src] = im; }
+  return im.complete && im.naturalWidth ? im : null;
+}
+
+// ---------- Beacon กลางแมพ: วงบัฟ + คลื่น + เส้นเชื่อมไปผู้เล่นที่ได้รับบัฟ (เส้นหนา/สว่างตามความแรง) ----------
+function drawBeacon(b) {
+  const Wv = b.wave;
+  if (!Wv || !Wv.beaconPos) return;
+  const { x, y } = Wv.beaconPos, R = Wv.beaconRange, t = performance.now() / 1000;
+  ctx.save();
+  const g = ctx.createRadialGradient(x, y, 10, x, y, R);
+  g.addColorStop(0, "rgba(56,232,208,0.2)"); g.addColorStop(1, "rgba(56,232,208,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(127,243,224,0.3)"; ctx.lineWidth = 2; ctx.setLineDash([10, 12]); ctx.lineDashOffset = -t * 20;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  for (let i = 0; i < 2; i++) { // คลื่นแผ่ออกจากตัวบีคอน
+    const p = (t * 0.4 + i * 0.5) % 1;
+    ctx.strokeStyle = "rgba(160,255,240," + (0.35 * (1 - p)).toFixed(3) + ")"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, R * p, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "lighter";
+  for (const f of b.fighters) {
+    if (f.team !== 0 || f.ally || f.hp <= 0 || !(f.beaconS > 0.02)) continue;
+    ctx.strokeStyle = "rgba(127,243,224," + (0.55 * f.beaconS).toFixed(3) + ")"; ctx.lineWidth = 1 + 3 * f.beaconS;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(f.x, f.y); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  const im = upgImg("assets/upgrades/beacon.png"), S = 84 + 4 * Math.sin(t * 2);
+  ctx.shadowColor = "rgba(56,232,208,0.9)"; ctx.shadowBlur = 26;
+  if (im) ctx.drawImage(im, x - (S * im.naturalWidth) / im.naturalHeight / 2, y - S / 2, (S * im.naturalWidth) / im.naturalHeight, S);
+  else { ctx.fillStyle = "#38e8d0"; ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fill(); }
+  ctx.shadowBlur = 0;
+  if (Wv.beacon > 1) { ctx.font = "800 18px " + FONT; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.fillStyle = "#7ff3e0"; ctx.strokeText("x" + Wv.beacon, x, y + S / 2 + 16); ctx.fillText("x" + Wv.beacon, x, y + S / 2 + 16); }
+  ctx.restore();
+}
+
+// ---------- Totem ของผู้เล่น: พร้อมใช้ = ไอคอนทองลอยเหนือหัว / แตกแล้ว = ไอคอนเทาขีดแดงค้างสั้นๆ แล้วจางไป (ป้ายถาวรอยู่ที่แผงผู้เล่น) ----------
+function drawTotemMark(f) {
+  if (f.team !== 0 || f.ally || f.hp <= 0) return;
+  const im = upgImg("assets/upgrades/totem.png");
+  if (!im) return;
+  const now = performance.now(), active = f.totems || 0;
+  const popAge = f._popAt ? (now - f._popAt) / 1000 : 99;
+  if (!active && popAge > 3.5) return;
+  const S = 26, y = f.y - f.r - 22 + Math.sin(now / 400 + f.x) * 2;
+  ctx.save();
+  if (active) {
+    ctx.shadowColor = "rgba(255,200,60,0.9)"; ctx.shadowBlur = 10;
+    ctx.drawImage(im, f.x - S / 2, y - S / 2, S, S);
+    if (active > 1) { ctx.shadowBlur = 0; ctx.font = "800 14px " + FONT; ctx.textAlign = "left"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.8)"; ctx.fillStyle = "#ffe27a"; ctx.strokeText("x" + active, f.x + S / 2 - 2, y + 6); ctx.fillText("x" + active, f.x + S / 2 - 2, y + 6); }
+  } else {
+    ctx.globalAlpha = Math.min(1, (3.5 - popAge) / 1.2);
+    ctx.filter = "grayscale(1) brightness(0.8)";
+    ctx.drawImage(im, f.x - S / 2, y - S / 2, S, S);
+    ctx.filter = "none";
+    ctx.strokeStyle = "#ff4a4a"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(f.x - S / 2, y - S / 2); ctx.lineTo(f.x + S / 2, y + S / 2); ctx.moveTo(f.x + S / 2, y - S / 2); ctx.lineTo(f.x - S / 2, y + S / 2); ctx.stroke();
+  }
+  ctx.restore();
+}

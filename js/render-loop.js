@@ -12,6 +12,7 @@ function render() {
   drawArena();
   if (battle) {
     labelRow = 0;
+    drawBeacon(battle); // Beacon กลางแมพ (วาดใต้ตัวละคร)
     const keyOf = (def) => charKey(def) || Object.keys(CHARACTERS)[0];
     if (battle.winner !== null && !killCam) screenSpace(() => drawWinnerBanner(battle));
     if (battle.eraser && battle.eraser.cast) screenSpace(() => drawEraseBackdrop(battle));
@@ -60,6 +61,7 @@ function render() {
       if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
       drawFighter(f, keyOf(f.def));
       ctx.globalAlpha = 1;
+      drawTotemMark(f); // Totem พร้อมใช้ / แตกแล้ว เหนือหัว
       if (f.isEnemy && !f.def.decoy) drawEnemyBar(f);
       ctx.globalAlpha = 1;
       if (f === battle.eraser) ctx.filter = "none";

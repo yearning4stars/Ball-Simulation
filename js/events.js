@@ -375,7 +375,17 @@ function handleEvents(events) {
       sfx.breakdown();
     } else if (e.type === "totemGrant") {
       for (const p of e.list || []) { illRing(p.x, p.y, 70, "255,220,90", 0.5, 4, { flat: 0.8 }); floaters.push({ x: p.x, y: p.y - 50, text: "🗿 Totem", life: 1.2, color: "#ffe27a", size: 20 }); }
-    } else if (e.type === "totemPop") { // Totem ช่วยชีวิต: ทองวาบ
+    } else if (e.type === "appleGrant") {
+      for (const p of e.list || []) { illRing(p.x, p.y, 110, "255,90,60", 0.7, 5, { flat: 0.8 }); illSparks(p.x, p.y, "#ff9a6a", 16, 300, { ang: -Math.PI / 2, spread: 1.2, g: -60, life: 0.9, size: 3 }); floaters.push({ x: p.x, y: p.y - 50, text: "🍏 HP +50%", life: 1.4, color: "#ff9a7a", size: 22 }); }
+    } else if (e.type === "beaconPlace") { // วาง/เพิ่ม Beacon กลางแมพ
+      illRing(e.x, e.y, e.range * 0.6, "56,232,208", 0.9, 6, { flat: 0.9 });
+      illRing(e.x, e.y, 90, "200,255,248", 0.6, 4, { flat: 0.9, delay: 0.1 });
+      illSparks(e.x, e.y, "#7ff3e0", 28, 420, { life: 0.9, g: -40, size: 3 });
+      floaters.push({ x: e.x, y: e.y - 70, text: "🔆 Beacon" + (e.n > 1 ? " x" + e.n : "") + " · ยิ่งใกล้ยิ่งฟื้นเลือด", life: 2.2, color: "#7ff3e0", size: 24 });
+      shake = Math.max(shake, 6);
+    } else if (e.type === "totemPop") {
+      if (e.who) e.who._popAt = performance.now(); // Totem แตก: ไอคอนเหนือหัวเปลี่ยนเป็นเทาขีดแดง
+ // Totem ช่วยชีวิต: ทองวาบ
       illRing(e.x, e.y, 200, "255,215,80", 0.6, 8, { flat: 0.85 });
       illRing(e.x, e.y, 110, "255,255,200", 0.45, 4, { flat: 0.85, delay: 0.08 });
       illSparks(e.x, e.y, "#ffe27a", 30, 460, { life: 0.8, g: 120, size: 3 });
@@ -791,6 +801,9 @@ function pillagerSfx(dt) {
 }
 function updateEffects(dt) {
   pillagerSfx(dt);
+  if (battle && battle.wave && battle.wave.beacon) { // ประกายเล็กๆ ที่ผู้เล่นที่กำลังได้รับบัฟ Beacon (ยิ่งใกล้ยิ่งถี่)
+    for (const f of battle.fighters) if (f.team === 0 && !f.ally && f.hp > 0 && f.beaconS > 0.05 && Math.random() < f.beaconS * dt * 10) spawnParticles(f.x, f.y - f.r * 0.3, "#7ff3e0", 1, 50);
+  }
   for (const p of particles) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
