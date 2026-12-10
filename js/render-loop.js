@@ -2,6 +2,9 @@
 // (แยกมาจาก main.js เดิม โหลดต่อกันตามลำดับใน index.html ใช้ตัวแปรร่วมกัน)
 
 function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none";
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); // ล้างจอทุกเฟรม กันภาพเฟรมก่อนค้างเป็นรอยลากถ้ามีส่วนที่พื้นหลังวาดไม่ถึง
   ctx.save();
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   applyKillZoom();

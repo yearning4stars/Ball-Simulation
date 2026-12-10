@@ -14,7 +14,12 @@ function camSnap() {
   cam.zoom = 1; cam.baseZoom = 1; cam.autoI = 0; cam.autoT = 0;
   if (cam.on) camUpdate(1);
 }
+function camMinZoom() { // ซูมออกได้ไม่เกินจนเห็นพื้นที่นอกแผนที่ (ไม่งั้นมีส่วนที่ไม่ถูกวาดแล้วเกิดรอยลาก)
+  const m = battle && battle.map;
+  return m ? Math.max(0.4, W / m.w, H / m.h) : 0.4;
+}
 function camUpdate(k) {
+  if (cam.zoom < camMinZoom()) cam.zoom = camMinZoom();
   const m = battle.map, VW = W / cam.zoom, VH = H / cam.zoom; // พื้นที่โลกที่เห็นบนจอ (ซูมออก = เห็นกว้างขึ้น)
   const clampCam = () => { cam.x = Math.max(0, Math.min(m.w - VW, cam.x)); cam.y = Math.max(0, Math.min(m.h - VH, cam.y)); };
   const kx = (camKeys.ArrowRight || camKeys.KeyD ? 1 : 0) - (camKeys.ArrowLeft || camKeys.KeyA ? 1 : 0); // ใช้ e.code (ตำแหน่งปุ่ม) ไม่ใช้ e.key เพราะแป้นพิมพ์ไทยจะได้ตัวอักษรไทยแทน
@@ -31,17 +36,17 @@ function camUpdate(k) {
   }
   if (!hs.length) return;
   // โหมดอัตโนมัติ: ซูมออกให้เห็นผู้เล่นทุกคนพร้อมกัน ถ้าแยกกันไกลจนซูมไม่พอ จะสลับโฟกัสไปทีละกลุ่ม (ไม่ล็อก P1 อย่างเดียว)
-  const MINZ = 0.5, PAD = 140;
+  const MINZ = Math.max(0.5, camMinZoom()), PAD = 140;
   const minX = Math.min(...hs.map((f) => f.x)), maxX = Math.max(...hs.map((f) => f.x));
   const minY = Math.min(...hs.map((f) => f.y)), maxY = Math.max(...hs.map((f) => f.y));
   const fitZ = Math.min(W / (maxX - minX + PAD * 2), H / (maxY - minY + PAD * 2));
   let tz, cx, cy;
   if (fitZ >= MINZ) { // ทุกคนอยู่ในจอเดียวกันได้
-    tz = Math.min(cam.baseZoom, fitZ);
+    tz = Math.max(MINZ, Math.min(cam.baseZoom, fitZ));
     cx = (minX + maxX) / 2; cy = (minY + maxY) / 2;
     cam.autoI = 0; cam.autoT = 0;
   } else { // กระจายกันไกลเกินไป: ตามทีละกลุ่ม สลับทุก 4.5 วินาที
-    tz = Math.min(cam.baseZoom, 0.7);
+    tz = Math.max(MINZ, Math.min(cam.baseZoom, 0.7));
     cam.autoT = (cam.autoT || 0) + k; // k คือค่าหน่วงต่อเฟรม ใช้เป็นตัวนับเฟรมคร่าวๆ
     if (cam.autoT > 4.5 * 60 * 0.12) { cam.autoT = 0; cam.autoI = (cam.autoI || 0) + 1; }
     const anchor = hs[(cam.autoI || 0) % hs.length];
@@ -56,7 +61,7 @@ function camUpdate(k) {
 }
 function camZoomBy(f) { // ซูมโดยคงจุดกึ่งกลางจอไว้
   const cx = cam.x + W / cam.zoom / 2, cy = cam.y + H / cam.zoom / 2;
-  cam.zoom = Math.max(0.4, Math.min(1.6, cam.zoom * f));
+  cam.zoom = Math.max(camMinZoom(), Math.min(1.6, cam.zoom * f));
   cam.baseZoom = cam.zoom; // ผู้เล่นปรับซูมเอง: ถือเป็นระดับซูมหลัก (โหมดอัตโนมัติซูมออกได้ไม่เกินนี้)
   cam.x = cx - W / cam.zoom / 2; cam.y = cy - H / cam.zoom / 2;
   if (battle && battle.map) { cam.x = Math.max(0, Math.min(battle.map.w - W / cam.zoom, cam.x)); cam.y = Math.max(0, Math.min(battle.map.h - H / cam.zoom, cam.y)); }
