@@ -81,17 +81,17 @@ function drawCamChips() { // ปุ่มเลือกโฟกัสกล้
   for (const it of items) {
     const w = it.mode === "auto" ? 80 : 40, on = cam.mode === it.mode;
     ctx.globalAlpha = it.dead ? 0.4 : 1;
-    ctx.fillStyle = on ? "#f2b53a" : "rgba(20,16,14,0.8)"; ctx.fillRect(x, y + 4, w, h);
-    ctx.strokeStyle = "rgba(242,181,58,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x, y + 4, w, h);
-    ctx.fillStyle = on ? "#1a1208" : "#f2e6c4"; ctx.fillText(it.t, x + w / 2, y + 4 + h / 2 + 1);
+    ctx.fillStyle = on ? "#f2f5ef" : "rgba(8,26,28,0.82)"; ctx.fillRect(x, y + 4, w, h);
+    ctx.strokeStyle = "rgba(242,245,239,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x, y + 4, w, h);
+    ctx.fillStyle = on ? "#0a1d1f" : "#eef3ee"; ctx.fillText(it.t, x + w / 2, y + 4 + h / 2 + 1);
     camChips.push({ x, y: y + 4, w, h, mode: it.mode, dead: it.dead });
     x += w + 6;
   }
   for (const z of [{ t: "−", f: 1 / 1.25 }, { t: "+", f: 1.25 }]) { // ปุ่มซูมออก/เข้า
     const w = 30;
-    ctx.fillStyle = "rgba(20,16,14,0.8)"; ctx.fillRect(x + 6, y + 4, w, h);
-    ctx.strokeStyle = "rgba(242,181,58,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x + 6, y + 4, w, h);
-    ctx.fillStyle = "#f2e6c4"; ctx.font = "700 20px " + FONT; ctx.fillText(z.t, x + 6 + w / 2, y + 4 + h / 2 + 1);
+    ctx.fillStyle = "rgba(8,26,28,0.82)"; ctx.fillRect(x + 6, y + 4, w, h);
+    ctx.strokeStyle = "rgba(242,245,239,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x + 6, y + 4, w, h);
+    ctx.fillStyle = "#eef3ee"; ctx.font = "700 20px " + FONT; ctx.fillText(z.t, x + 6 + w / 2, y + 4 + h / 2 + 1);
     camChips.push({ x: x + 6, y: y + 4, w, h, zoom: z.f });
     x += w + 6;
   }
@@ -224,7 +224,7 @@ function buildRaidArt(map) {
   }
   // กรอบขอบโลก + ไฟมุมมืด
   c.strokeStyle = "#1a1614"; c.lineWidth = 28; c.strokeRect(0, 0, map.w, map.h);
-  c.strokeStyle = "rgba(242,181,58,0.5)"; c.lineWidth = 4; c.strokeRect(16, 16, map.w - 32, map.h - 32);
+  c.strokeStyle = "rgba(242,245,239,0.5)"; c.lineWidth = 4; c.strokeRect(16, 16, map.w - 32, map.h - 32);
   return { map, cv, torches };
 }
 function drawRaidMap() {
@@ -344,7 +344,7 @@ function drawRaidMinimap() { // แผนที่ย่อมุมขวาล
   ctx.globalAlpha = 0.9;
   ctx.fillStyle = "rgba(10,8,8,0.7)"; ctx.fillRect(x0 - 3, y0 - 3, S + 6, S + 6);
   if (raidArt) ctx.drawImage(raidArt.cv, x0, y0, S, S);
-  ctx.strokeStyle = "rgba(242,181,58,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x0 - 3, y0 - 3, S + 6, S + 6);
+  ctx.strokeStyle = "rgba(242,245,239,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(x0 - 3, y0 - 3, S + 6, S + 6);
   ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + cam.x * k, y0 + cam.y * k, (W / cam.zoom) * k, (H / cam.zoom) * k);
   for (const f of battle.fighters) {
     if (f.hp <= 0 || f.def.decoy) continue;
@@ -477,25 +477,25 @@ function drawArena() {
   const theme = arenaThemeNow();
   if (theme) { // สนามประจำหมวดศัตรู (เลือกได้ในหน้าต่างเลือกโหมด) + มุมทองเหมือนเดิม
     drawThemedArena(theme);
-    ctx.strokeStyle = "rgba(242,181,58,0.38)"; ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(242,245,239,0.38)"; ctx.lineWidth = 3;
     const mm = 10, LL = 26;
     for (const [cx, cy, dx, dy] of [[mm, mm, 1, 1], [W - mm, mm, -1, 1], [mm, H - mm, 1, -1], [W - mm, H - mm, -1, -1]]) { ctx.beginPath(); ctx.moveTo(cx + dx * LL, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * LL); ctx.stroke(); }
     return;
   }
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#1a2032");
-  g.addColorStop(1, "#121624");
+  g.addColorStop(0, "#17595a"); // พื้นสนามฟุตซอล
+  g.addColorStop(1, "#0f4041");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = "rgba(255,255,255,0.04)";
   ctx.lineWidth = 1;
   for (let x = 0; x <= W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   for (let y = 0; y <= H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  ctx.strokeStyle = "rgba(255,255,255,0.07)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(242,245,239,0.22)"; // เส้นสนามสีขาว
+  ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
   ctx.beginPath(); ctx.arc(W / 2, H / 2, H * 0.17, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = "rgba(242,181,58,0.38)";
+  ctx.strokeStyle = "rgba(242,245,239,0.38)";
   ctx.lineWidth = 3;
   const m = 10, L = 26;
   for (const [cx, cy, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
