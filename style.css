@@ -1,38 +1,34 @@
 /* ============================================================
    Ball Battle — สไตล์หน้าจอ
-   แนวคิด: สนามฟุตซอลตอนค่ำ — เส้นสนามสีขาวบอกสถานะที่เลือก ปุ่มหลักสีส้มกรวยปุ่มเดียวต่อหน้างเป็นสีเน้นเดียว
+   แนวคิด: กระดานคะแนน/ห้องซ้อมต่อสู้ — ขอบคม เงาแข็ง ปุ่มกดแล้วยุบลง สีทองเป็นสีเน้นเดียว
    สีทั้งหมดอยู่ใน :root ด้านล่าง แก้ที่เดียวเปลี่ยนทั้งเกม
    ============================================================ */
 :root {
-  /* สนามฟุตซอลตอนค่ำ: พื้นยางเขียวน้ำเงินเข้ม + เส้นสนามสีขาว + ส้มกรวยเฉพาะปุ่มหลัก */
-  --ink: #0a1d1f;
-  --bg2: #0f2a2c;
-  --panel: #123234;
-  --panel2: #17403f;
-  --panel3: #1f504d;
-  --line: #2a5655;
-  --line2: #4a807c;
-  --paint: #f2f5ef;
-  --text: #eef3ee;
-  --mute: #a9c0bb;
-  --dim: #7f9a95;
-  --accent: #ff6b2c;
-  --accent-hi: #ff9560;
-  --accent-d: #a8400f;
-  --accent-ink: #1d0c03;
-  --shadow: #061214;
+  --ink: #111218;
+  --bg2: #171920;
+  --panel: #1c1e26;
+  --panel2: #252833;
+  --panel3: #2f3340;
+  --line: #363a48;
+  --line2: #4b5062;
+  --text: #efe9da;
+  --mute: #a5a090;
+  --dim: #7f7c70;
+  --gold: #f2b53a;
+  --gold-hi: #ffd47a;
+  --gold-d: #a8741a;
+  --gold-ink: #231905;
+  --shadow: #090a0d;
   --red: #ff6b6b;
   --blue: #4db8ff;
-  --r: 6px;
-  --r-panel: 12px;
-  --display: "Chakra Petch", "Prompt", "Noto Sans Thai", system-ui, sans-serif;
+  --r: 5px;
 }
 
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::selection { background: var(--accent); color: var(--accent-ink); }
+::selection { background: var(--gold); color: var(--gold-ink); }
 
 body {
   margin: 0;
@@ -61,7 +57,7 @@ h1 { margin: 0 0 4px; font-size: 0.95rem; letter-spacing: 1px; color: var(--dim)
   align-items: center; justify-content: center;
   margin-bottom: 8px; font-size: 0.75rem;
 }
-.vs { font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+.vs { font-weight: 800; color: var(--gold); letter-spacing: 1px; }
 
 /* ---------- ปุ่ม: กดแล้วยุบลงเหมือนปุ่มตู้เกม ---------- */
 select, button {
@@ -75,15 +71,15 @@ select, button {
 }
 button {
   cursor: pointer;
-  background: var(--accent);
-  border-color: var(--accent-hi);
-  color: var(--accent-ink);
+  background: var(--gold);
+  border-color: var(--gold-hi);
+  color: var(--gold-ink);
   font-weight: 700;
-  box-shadow: 0 3px 0 var(--accent-d);
+  box-shadow: 0 3px 0 var(--gold-d);
   transition: transform 0.06s, box-shadow 0.06s, background 0.12s, border-color 0.12s;
 }
-button:hover { background: var(--accent-hi); }
-button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent-d); }
+button:hover { background: var(--gold-hi); }
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--gold-d); }
 button.secondary {
   background: var(--panel2);
   border-color: var(--line2);
@@ -91,10 +87,10 @@ button.secondary {
   font-weight: 600;
   box-shadow: 0 3px 0 var(--shadow);
 }
-button.secondary:hover { background: var(--panel3); border-color: var(--line2); }
+button.secondary:hover { background: var(--panel3); border-color: #65708a; }
 button.secondary:active { box-shadow: 0 1px 0 var(--shadow); }
 button:disabled { opacity: 0.4; cursor: default; transform: none; }
-button:focus-visible, select:focus-visible, input:focus-visible, .pk-card:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+button:focus-visible, select:focus-visible, input:focus-visible, .pk-card:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 
 /* ปุ่มที่หน้าตาเป็นการ์ด/แท็บ ไม่ต้องมีเงาแข็ง */
 button.pick, button.pk-card, .pk-tab, .ctab, .skrow, .mc-main, .mode-btn, .mc-n, .setup-tabs button, .seg button, .lab-btns button.on, .skin-btn { box-shadow: none; }
@@ -110,7 +106,7 @@ canvas {
   border-radius: 4px;
   border: 3px solid var(--shadow);
   outline: 1px solid var(--line2);
-  background: #0b2224;
+  background: #141824;
   box-shadow: 0 5px 0 rgba(0, 0, 0, 0.28);
   touch-action: manipulation;
 }
@@ -129,7 +125,7 @@ button.pick {
 }
 button.pick img { width: 26px; height: 26px; object-fit: contain; flex: none; }
 button.pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-button.pick:hover { background: var(--panel); border-color: var(--accent); }
+button.pick:hover { background: var(--panel); border-color: var(--gold); }
 
 /* ---------- หน้าต่างเลือกตัวละคร ---------- */
 .pk-overlay {
@@ -147,14 +143,14 @@ button.pick:hover { background: var(--panel); border-color: var(--accent); }
 }
 .pk-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .pk-title { flex: 1; text-align: left; font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; gap: 10px; }
-.pk-title::before { content: ""; width: 5px; height: 1.1em; background: var(--accent); border-radius: 1px; }
+.pk-title::before { content: ""; width: 5px; height: 1.1em; background: var(--gold); border-radius: 1px; }
 .pk-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .pk-tab {
   background: var(--panel); color: var(--mute); font-weight: 600; font-size: 0.8rem;
   border: 2px solid var(--line); border-radius: 999px; padding: 3px 14px; cursor: pointer;
 }
 .pk-tab:hover { background: var(--panel2); color: var(--text); }
-.pk-tab.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent-hi); font-weight: 700; }
+.pk-tab.on { background: var(--gold); color: var(--gold-ink); border-color: var(--gold-hi); font-weight: 700; }
 .pk-body { overflow-y: auto; padding: 2px 4px 2px 2px; }
 .pk-cat { margin-bottom: 18px; }
 .pk-cat-title { text-align: left; font-weight: 700; font-size: 0.82rem; color: var(--mute); letter-spacing: 0.04em; margin: 2px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
@@ -219,7 +215,7 @@ button.pick:hover { background: var(--panel); border-color: var(--accent); }
 }
 .panel.right { text-align: right; }
 .panel.dead { opacity: 0.4; filter: grayscale(0.6); }
-.panel.winner { border-color: var(--accent); background: #231f14; }
+.panel.winner { border-color: var(--gold); background: #231f14; }
 
 .pname {
   font-weight: 700;
@@ -335,7 +331,7 @@ button.pick:hover { background: var(--panel); border-color: var(--accent); }
 
 /* ---------- หน้าต่างตั้งค่าเสียง ---------- */
 .snd-body { overflow-y: auto; text-align: left; padding: 2px 4px; }
-.snd-body h3 { margin: 16px 0 6px; font-size: 0.88rem; color: var(--accent); }
+.snd-body h3 { margin: 16px 0 6px; font-size: 0.88rem; color: var(--gold); }
 .snd-note { margin: 4px 0 8px; font-size: 0.72rem; color: var(--mute); line-height: 1.5; }
 .snd-vol { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; margin: 4px 0; }
 .snd-vol input { flex: 1; max-width: 260px; }
@@ -347,7 +343,7 @@ button.pick:hover { background: var(--panel); border-color: var(--accent); }
 .snd-row button { padding: 2px 8px; }
 .snd-row button:disabled { opacity: 0.35; cursor: default; }
 @media (max-width: 520px) { .snd-name { width: 6.5em; } }
-input[type=range] { accent-color: var(--accent); }
+input[type=range] { accent-color: var(--gold); }
 
 /* ---------- เมนูหลัก ---------- */
 body[data-view="menu"] #setup, body[data-view="menu"] #gamebar, body[data-view="menu"] #stage, body[data-view="menu"] #gameTitle { display: none; }
@@ -375,7 +371,7 @@ body[data-view="setup"] #gameTitle, body[data-view="game"] #gameTitle { display:
   transform-origin: left bottom;
   text-shadow: 4px 4px 0 var(--shadow);
 }
-.menu-title span:last-child { color: var(--accent); }
+.menu-title span:last-child { color: var(--gold); }
 .menu-sub { margin: 16px 0 24px; color: var(--mute); font-size: 0.92rem; line-height: 1.55; max-width: 26em; }
 .menu-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .menu-btn {
@@ -416,7 +412,7 @@ body[data-view="setup"] #gameTitle, body[data-view="game"] #gameTitle { display:
 .ms-b img { transform: scaleX(-1); }
 .ms-shot {
   position: absolute; left: 36%; top: 67%; width: 2.6%; aspect-ratio: 1; z-index: 2;
-  background: var(--accent-hi); border-radius: 50%; box-shadow: -14px 0 0 -1px rgba(242, 181, 58, 0.5), -28px 0 0 -2px rgba(242, 181, 58, 0.25);
+  background: var(--gold-hi); border-radius: 50%; box-shadow: -14px 0 0 -1px rgba(242, 181, 58, 0.5), -28px 0 0 -2px rgba(242, 181, 58, 0.25);
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -442,20 +438,20 @@ body[data-view="setup"] #gameTitle, body[data-view="game"] #gameTitle { display:
 .seg button { flex: 1; min-width: 70px; padding: 7px 8px; font-size: 0.82rem; border: 0; border-radius: 0; background: transparent; color: var(--mute); font-weight: 600; }
 .seg button + button { border-left: 2px solid var(--line2); }
 .seg button:hover { background: var(--panel2); color: var(--text); }
-.seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.seg button.on { background: var(--gold); color: var(--gold-ink); font-weight: 700; }
 .set-row input[type=range] { width: 100%; }
 .set-body > button, .set-sec > button { padding: 8px 10px; font-size: 0.86rem; }
 .set-sec { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; background: var(--panel); border: 2px solid var(--line); border-radius: var(--r); }
-.set-sec-t { font-weight: 800; font-size: 0.88rem; color: var(--accent); display: flex; align-items: center; gap: 8px; }
-.set-sec-t::before { content: ""; width: 4px; height: 1em; background: var(--accent); border-radius: 1px; }
-.set-row > button.on { background: var(--accent); border-color: var(--accent-hi); color: var(--accent-ink); font-weight: 700; box-shadow: 0 3px 0 var(--accent-d); }
+.set-sec-t { font-weight: 800; font-size: 0.88rem; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+.set-sec-t::before { content: ""; width: 4px; height: 1em; background: var(--gold); border-radius: 1px; }
+.set-row > button.on { background: var(--gold); border-color: var(--gold-hi); color: var(--gold-ink); font-weight: 700; box-shadow: 0 3px 0 var(--gold-d); }
 
 /* ---------- หน้าเตรียมสู้: รายละเอียดตัวละคร + ห้องทดลองสกิล ---------- */
 .lab { background: var(--panel); border: 2px solid var(--line); border-radius: var(--r); padding: 10px; }
 .lab-title { font-weight: 700; font-size: 0.88rem; margin-bottom: 8px; color: var(--text); }
 .lab-wrap { display: flex; justify-content: center; }
 .lab-btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
-.lab-btns button.on { background: var(--accent); border-color: var(--accent-hi); color: var(--accent-ink); font-weight: 700; }
+.lab-btns button.on { background: var(--gold); border-color: var(--gold-hi); color: var(--gold-ink); font-weight: 700; }
 .lab-hint { font-size: 0.7rem; color: var(--dim); margin-top: 8px; }
 
 .card { background: var(--panel); border: 2px solid var(--line); border-radius: var(--r); padding: 8px 10px; text-align: left; }
@@ -472,7 +468,7 @@ body[data-view="setup"] #gameTitle, body[data-view="game"] #gameTitle { display:
   background: var(--panel2); color: inherit; font-weight: 400; border: 2px solid var(--line); border-radius: var(--r);
 }
 .skrow:hover { background: var(--panel3); }
-.skrow.on { border-color: var(--accent); background: var(--panel3); }
+.skrow.on { border-color: var(--gold); background: #2a2517; }
 .skrow .sk-top { display: flex; justify-content: space-between; gap: 6px; font-size: 0.82rem; font-weight: 700; }
 .skrow .sk-type { font-size: 0.66rem; color: var(--mute); font-weight: 400; }
 .skrow .sk-det { font-size: 0.7rem; color: var(--mute); margin-top: 2px; line-height: 1.4; }
@@ -488,7 +484,7 @@ button.go-btn { font-weight: 800; font-size: 0.95rem; padding: 7px 22px; border-
 .mode-cards { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .mode-card { width: 158px; padding: 7px 9px 8px; text-align: left; background: var(--panel2); border: 2px solid var(--line); border-radius: var(--r); cursor: pointer; transition: border-color 0.12s, background 0.12s, transform 0.12s; }
 .mode-card:hover { background: var(--panel3); border-color: var(--line2); }
-.mode-card.on { border-color: var(--accent); background: var(--panel3); }
+.mode-card.on { border-color: var(--gold); background: #2a2517; }
 .mc-main { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; }
 .mc-txt { display: flex; flex-direction: column; min-width: 0; }
 .mc-txt b { font-size: 0.88rem; font-weight: 700; }
@@ -500,7 +496,7 @@ button.go-btn { font-weight: 800; font-size: 0.95rem; padding: 7px 22px; border-
 .mc-n { padding: 1px 7px; font-size: 0.72rem; border-radius: 3px; background: var(--ink); border: 2px solid var(--line); color: var(--mute); font-weight: 600; }
 .mc-n.wide { padding: 2px 9px; }
 .mc-n:hover { border-color: var(--line2); color: var(--text); }
-.mc-n.on { background: var(--accent); border-color: var(--accent-hi); color: var(--accent-ink); font-weight: 700; }
+.mc-n.on { background: var(--gold); border-color: var(--gold-hi); color: var(--gold-ink); font-weight: 700; }
 
 .teams { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: stretch; margin-bottom: 6px; font-size: 0.78rem; }
 .team { display: flex; flex-direction: column; gap: 6px; padding: 7px 10px 9px; border: 2px solid var(--line); border-left: 5px solid var(--tc, var(--line2)); border-radius: var(--r); background: var(--panel2); }
@@ -528,7 +524,7 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 /* ใช้เฉพาะแผงของหน้าเตรียมสู้ (class .panel เดียวกับแผง HUD ในเกม จึงต้องจำกัดขอบเขต ไม่งั้นแผง HUD จะมีแถบเลื่อน) */
 .setup-grid .panel { background: var(--bg2); border: 2px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-y: auto; min-height: 0; min-width: 0; }
 .panel-t { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 0.82rem; color: var(--text); letter-spacing: 0.04em; margin: 2px 0 10px; }
-.panel-t::before { content: ""; width: 4px; height: 1em; background: var(--accent); border-radius: 1px; }
+.panel-t::before { content: ""; width: 4px; height: 1em; background: var(--gold); border-radius: 1px; }
 .panel-t:not(:first-child) { margin-top: 18px; }
 .p-left .teams { flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin-bottom: 0; }
 .p-left .team-slots { align-items: stretch; }
@@ -548,16 +544,16 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 .ctab { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px 2px 3px; border-radius: 999px; background: var(--panel); border: 2px solid var(--line); color: var(--mute); font-weight: 600; font-size: 0.76rem; }
 .ctab img { width: 22px; height: 22px; object-fit: contain; }
 .ctab:hover { background: var(--panel2); color: var(--text); }
-.ctab.on { border-color: var(--tc, var(--accent)); background: var(--panel3); color: var(--text); }
+.ctab.on { border-color: var(--tc, var(--gold)); background: var(--panel3); color: var(--text); }
 .p-right .card { border-width: 2px; padding: 8px 10px; background: var(--panel); }
 .p-right .card canvas.radar { width: 170px; height: 170px; }
 
 /* ปุ่มโหมด (กดแล้วเปิดหน้าต่างเลือกโหมด) */
-.mode-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 11px; text-align: left; background: var(--panel3); border: 2px solid var(--accent); border-radius: var(--r); color: inherit; font-weight: 400; flex-wrap: wrap; }
-.mode-btn:hover { background: #245b58; }
+.mode-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 11px; text-align: left; background: #2a2517; border: 2px solid var(--gold); border-radius: var(--r); color: inherit; font-weight: 400; flex-wrap: wrap; }
+.mode-btn:hover { background: #332d1b; }
 .mode-btn .mc-pips { margin: 0 0 0 auto; }
 .mode-btn .mc-txt { flex: 1; }
-.mode-btn .mb-chg { width: 100%; font-size: 0.66rem; color: var(--accent); text-align: right; }
+.mode-btn .mb-chg { width: 100%; font-size: 0.66rem; color: var(--gold); text-align: right; }
 .mode-list { display: flex; flex-direction: column; gap: 8px; padding: 4px; }
 .mode-list .mode-card { width: 100%; padding: 11px 13px; }
 .mode-list .mc-txt b { font-size: 1.02rem; }
@@ -567,7 +563,7 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 .setup-tabs { display: none; gap: 0; margin-bottom: 8px; border: 2px solid var(--line2); border-radius: var(--r); overflow: hidden; background: var(--ink); }
 .setup-tabs button { flex: 1; padding: 8px 4px; font-size: 0.8rem; background: transparent; border: 0; color: var(--mute); font-weight: 600; border-radius: 0; }
 .setup-tabs button + button { border-left: 2px solid var(--line2); }
-.setup-tabs button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.setup-tabs button.on { background: var(--gold); color: var(--gold-ink); font-weight: 700; }
 
 @media (max-width: 1000px) {
   .setup-tabs { display: flex; }
@@ -584,7 +580,7 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
   .setup-actions button { padding: 4px 7px; }
   button.go-btn { padding: 5px 12px; }
 }
-.pk-tag.pk-form { top: auto; bottom: 6px; background: var(--line2); color: var(--text); }
+.pk-tag.pk-form { top: auto; bottom: 6px; background: #5a3fa0; color: #efe6ff; }
 .pk-box.pk-box-sm { width: min(560px, 100%); }
 
 /* ---------- v41: อัดคลิป / สถิติ / สวิตช์ในตั้งค่า ---------- */
@@ -617,7 +613,7 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 .mode-card.span2 { grid-column: 1 / -1; }
 .mc-top { display: flex; align-items: center; gap: 12px; }
 .mc-ico { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.7rem; line-height: 1;
-  background: color-mix(in srgb, var(--mc, var(--accent)) 22%, var(--ink)); border: 2px solid color-mix(in srgb, var(--mc, var(--accent)) 55%, transparent); }
+  background: color-mix(in srgb, var(--mc, var(--gold)) 22%, var(--ink)); border: 2px solid color-mix(in srgb, var(--mc, var(--gold)) 55%, transparent); }
 .mc-big .mc-txt b { font-size: 1.08rem; }
 .mc-big .mc-txt small { font-size: 0.76rem; margin-top: 2px; line-height: 1.35; }
 .mc-big .mc-pips { margin-top: 2px; }
@@ -636,21 +632,21 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 .mo-cat.on { border-color: var(--mc, #7fae5a); color: var(--text); background: color-mix(in srgb, var(--mc, #7fae5a) 22%, var(--ink)); }
 .mo-cat-i { font-size: 1.15rem; line-height: 1; }
 .up-ov { position: fixed; inset: 0; z-index: 9000; background: rgba(5, 8, 14, 0.78); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.up-box { width: min(680px, 100%); max-height: 100%; overflow-y: auto; background: var(--bg2); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 16px; text-align: center; color: var(--text); }
+.up-box { width: min(680px, 100%); max-height: 100%; overflow-y: auto; background: #151b28; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 16px; text-align: center; color: #eef2fa; }
 .up-title { font-size: 1.15rem; font-weight: 700; }
-.up-sub { font-size: 0.78rem; color: var(--mute); margin: 2px 0 12px; }
+.up-sub { font-size: 0.78rem; color: #98a3b8; margin: 2px 0 12px; }
 .up-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-.up-card { flex: 1 1 180px; max-width: 210px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; background: var(--panel2); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; color: inherit; cursor: pointer; font: inherit; }
-.up-card:hover { background: var(--panel3); border-color: var(--accent-hi); }
+.up-card { flex: 1 1 180px; max-width: 210px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; background: #1e2638; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; color: inherit; cursor: pointer; font: inherit; }
+.up-card:hover { background: #26324b; border-color: #ffd65a; }
 .up-i { font-size: 2.2rem; line-height: 1; }
 .up-n { font-weight: 700; font-size: 0.95rem; }
-.up-d { font-size: 0.74rem; line-height: 1.45; color: var(--mute); }
-.up-rand { margin-top: 12px; padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: var(--panel2); color: var(--text); cursor: pointer; font: inherit; }
-.up-rand:hover { background: var(--panel3); }
+.up-d { font-size: 0.74rem; line-height: 1.45; color: #aab5cb; }
+.up-rand { margin-top: 12px; padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: #2a3550; color: #eef2fa; cursor: pointer; font: inherit; }
+.up-rand:hover { background: #36456a; }
 .mo-cat-desc { font-size: 0.68rem; line-height: 1.5; color: var(--mute); background: rgba(0,0,0,0.25); border-radius: 6px; padding: 7px 9px; max-height: 64px; overflow-y: auto; }
 .mode-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 2px solid var(--line); }
 .mode-sum { flex: 1; text-align: left; font-size: 0.8rem; color: var(--mute); }
-.mode-sum b { color: var(--accent-hi); }
+.mode-sum b { color: var(--gold-hi); }
 @media (max-width: 560px) {
   .mode-grid { grid-template-columns: 1fr; gap: 9px; }
   .mc-big .mc-txt small { display: block; }
@@ -660,7 +656,7 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 
 /* ปุ่มโหมดในหน้าเตรียมสู้ */
 .mode-btn .mc-ico { width: 38px; height: 38px; font-size: 1.35rem; border-radius: 10px; }
-.mode-btn { gap: 10px; border-radius: 8px; background: var(--panel2); }
+.mode-btn { gap: 10px; border-radius: 8px; background: #2a2517; }
 .mode-btn .mc-txt b { font-size: 0.95rem; }
 
 /* ระดับความหายากของอัพเกรด (Common / Rare / Epic / Legendary) สีมาจาก --tier ที่ตั้งใน showUpgradeModal */
@@ -668,116 +664,29 @@ button.swap-btn, button.rnd-btn { padding: 2px 7px; }
 .up-t { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tier, #b8c2d0); }
 .up-card.tier-rare { box-shadow: 0 0 10px -2px var(--tier); }
 .up-card.tier-epic { box-shadow: 0 0 16px -2px var(--tier); }
-.up-card.tier-legendary { background: linear-gradient(180deg, #3a2e12, var(--panel2) 70%); box-shadow: 0 0 22px 0 var(--tier); animation: upLegend 1.8s ease-in-out infinite; }
+.up-card.tier-legendary { background: linear-gradient(180deg, #3a2e12, #1e2638 70%); box-shadow: 0 0 22px 0 var(--tier); animation: upLegend 1.8s ease-in-out infinite; }
 @keyframes upLegend { 50% { box-shadow: 0 0 34px 3px var(--tier); } }
-.up-card.tier-ancient { background: linear-gradient(180deg, #3a1812, var(--panel2) 70%); box-shadow: 0 0 26px 0 var(--tier); animation: upLegend 1.6s ease-in-out infinite; }
-.up-card.tier-unique { background: linear-gradient(180deg, #10332f, var(--panel2) 70%); box-shadow: 0 0 28px 0 var(--tier); animation: upLegend 1.4s ease-in-out infinite, upUnique 5s linear infinite; }
+.up-card.tier-ancient { background: linear-gradient(180deg, #3a1812, #1e2638 70%); box-shadow: 0 0 26px 0 var(--tier); animation: upLegend 1.6s ease-in-out infinite; }
+.up-card.tier-unique { background: linear-gradient(180deg, #10332f, #1e2638 70%); box-shadow: 0 0 28px 0 var(--tier); animation: upLegend 1.4s ease-in-out infinite, upUnique 5s linear infinite; }
 @keyframes upUnique { to { filter: hue-rotate(360deg); } }
 
 /* ป้าย Totem ที่แผงผู้เล่น + ไอคอนในการ์ดอัพเกรด */
 .tbadge { display: inline-flex; align-items: center; gap: 3px; margin: 0 6px; padding: 1px 6px 1px 3px; border-radius: 999px; font-size: 0.62rem; font-weight: 700; white-space: nowrap; flex: none; }
 .tbadge img { width: 15px; height: 15px; image-rendering: pixelated; }
-.tbadge.on { background: rgba(255, 194, 51, 0.18); color: var(--accent-hi); border: 1px solid rgba(255, 194, 51, 0.5); }
+.tbadge.on { background: rgba(255, 194, 51, 0.18); color: #ffd65a; border: 1px solid rgba(255, 194, 51, 0.5); }
 .tbadge.off { background: rgba(255, 255, 255, 0.06); color: #8b93a6; border: 1px solid rgba(255, 255, 255, 0.12); text-decoration: line-through; }
 .tbadge.off img { filter: grayscale(1) opacity(0.55); }
 .up-img { width: 64px; height: 64px; object-fit: contain; display: block; }
 
 
-/* ============================================================
-   ธีม v2 — สนามฟุตซอลตอนค่ำ
-   หลักการ: สีที่เลือก = เส้นสนามสีขาว (ไม่ใช่สีทอง) / ส้มกรวยเฉพาะปุ่มหลัก /
-   ตัวหนังสือหัวข้อใช้ Chakra Petch / มุมโค้งต่างกันตามระดับ (ปุ่ม < แผง < หน้าต่าง)
-   ============================================================ */
-body { position: relative; background: var(--ink); }
-body::before { /* เส้นสนามจางๆ เป็นพื้นหลังทั้งหน้า: เส้นกลาง + วงกลางสนาม */
-  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 50%, transparent 0 318px, rgba(242, 245, 239, 0.055) 318px 321px, transparent 321px),
-    linear-gradient(90deg, transparent calc(50% - 1.5px), rgba(242, 245, 239, 0.055) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px));
-}
-main { position: relative; z-index: 1; }
-button:focus-visible, select:focus-visible, input:focus-visible, .pk-card:focus-visible { outline: 2px solid var(--paint); outline-offset: 2px; }
-
-/* ปุ่ม: หลัก = ส้มกรวย / รอง = กรอบเส้นสนาม */
-button { font-family: var(--display); letter-spacing: 0.01em; box-shadow: 0 3px 0 var(--accent-d); }
-button:hover { background: var(--accent-hi); border-color: var(--accent-hi); }
-button.secondary {
-  background: transparent; color: var(--text); font-weight: 600;
-  border-color: rgba(242, 245, 239, 0.34); box-shadow: 0 3px 0 var(--shadow);
-}
-button.secondary:hover { background: rgba(242, 245, 239, 0.09); border-color: var(--paint); }
-select { background: var(--panel); border-color: var(--line2); }
-
-/* สถานะที่เลือกอยู่ = เติมสีขาวเต็มช่อง (เหมือนทาเส้น) ตัวหนังสือสีพื้นสนาม */
-.seg button.on, .setup-tabs button.on, .pk-tab.on, .mc-n.on, .lab-btns button.on {
-  background: var(--paint); color: var(--ink); border-color: var(--paint); font-weight: 700;
-}
-.set-row > button.on { background: var(--paint); border-color: var(--paint); color: var(--ink); box-shadow: 0 3px 0 var(--line2); font-weight: 700; }
-.ctab.on, .mode-card.on, .skrow.on { border-color: var(--paint); }
-.mode-card.mc-big.on { border-color: var(--paint); box-shadow: 0 0 0 1px var(--paint); }
-button.pick:hover { border-color: var(--paint); }
-.pk-card:hover, .pk-card:focus-visible { background: var(--panel3); }
-
-/* หัวข้อ: จุดกลางสนาม (วงแหวนเล็ก) แทนแถบสี */
-.panel-t::before, .pk-title::before, .set-sec-t::before {
-  width: 9px; height: 9px; border-radius: 50%; background: none; border: 2px solid var(--paint); flex: none;
-}
-.panel-t, .set-sec-t, .pk-title, .setup-title, .card-name, .pk-name, .team-head, .mc-txt b, .up-title, .up-n, .pname, .snd-body h3 { font-family: var(--display); }
-.set-sec-t, .snd-body h3 { color: var(--text); }
-.vs { color: var(--paint); font-family: var(--display); }
-.mode-sum b { color: var(--paint); }
-.mode-btn { border-color: var(--paint); }
-.mode-btn .mb-chg { color: var(--mute); }
-.mode-btn:hover { background: var(--panel3); }
-.panel.winner { border-color: var(--paint); background: var(--panel3); }
-
-/* มุมโค้งตามระดับ: ปุ่ม 6 / แผง 12 / หน้าต่าง 16 */
-.setup-grid .panel, .set-sec, .lab, .card { border-radius: var(--r-panel); }
-.pk-box { border-radius: 16px; background: var(--bg2); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
-.up-box { border-radius: 16px; }
-.hud .panel { border-radius: 8px; }
-.bar { background: var(--ink); }
-.bar::after { box-shadow: inset 0 0 0 2px var(--ink); }
-.pk-overlay { background: rgba(4, 16, 18, 0.82); }
-
-/* สนามเล่น: ขอบเป็นเส้นสนามสีขาวจาง */
-canvas { border: 3px solid var(--shadow); outline: 2px solid rgba(242, 245, 239, 0.3); background: #0f4041; }
-.card canvas.radar { outline: 0; border: 0; }
-
-/* ---------- เมนูหลัก ---------- */
-.menu-title { font-family: var(--display); font-weight: 700; font-style: italic; text-shadow: none; transform: none; letter-spacing: 0.01em; line-height: 0.9; }
-.menu-title span:last-child { color: var(--text); display: inline-flex; align-items: center; gap: 0.12em; }
-.menu-title span:last-child::after { /* ลูกบอลส้มตอนท้ายชื่อเกม: ลายตะเข็บสองเส้น */
-  content: ""; width: 0.46em; height: 0.46em; border-radius: 50%; flex: none; margin-top: 0.06em;
-  background:
-    linear-gradient(90deg, transparent calc(50% - 2px), var(--ink) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)),
-    linear-gradient(0deg, transparent calc(50% - 2px), var(--ink) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)),
-    var(--accent);
-  box-shadow: 0 0.04em 0 var(--accent-d);
-}
-.menu-sub { color: var(--mute); }
-.menu-btn { font-family: var(--display); border-radius: var(--r); }
+/* ---------- ปรับแต่งเล็กน้อย (โทนสีเดิม) ---------- */
+/* มุมโค้งตามระดับ: ปุ่ม 5 / แผง 10 / หน้าต่าง 14 */
+.setup-grid .panel, .set-sec, .lab, .card { border-radius: 10px; }
+.pk-box { border-radius: 14px; }
+.hud .panel { border-radius: 7px; }
+/* เมนู: ตัดลูกศรท้ายปุ่มออก */
 .menu-btn::after { content: none; }
-.menu-btn:not(.secondary) { font-size: 1.2rem; letter-spacing: 0.02em; }
-.menu-scene {
-  border: 3px solid var(--paint); outline: 0; border-radius: 10px; background: #17595a;
-  box-shadow: 10px 10px 0 var(--shadow);
-}
-.menu-scene::before { background: rgba(242, 245, 239, 0.5); width: 3px; margin-left: -1.5px; }
-.menu-scene::after { border: 3px solid rgba(242, 245, 239, 0.5); }
-.ms-shot { background: var(--accent); box-shadow: -14px 0 0 -1px rgba(255, 107, 44, 0.5), -28px 0 0 -2px rgba(255, 107, 44, 0.25); }
-.ms-c::after { background: rgba(0, 0, 0, 0.28); }
-
-/* ---------- หน้าต่างอัพเกรด ---------- */
-.up-box { border: 2px solid var(--line2); background: var(--bg2); }
-.up-card { background: var(--panel2); border-width: 2px; border-radius: 12px; }
-.up-card:hover { background: var(--panel3); border-color: var(--paint); }
-.up-rand { background: transparent; border: 2px solid rgba(242, 245, 239, 0.34); }
-.up-rand:hover { background: rgba(242, 245, 239, 0.09); border-color: var(--paint); }
-
-/* โหมด: ไม่ใช้พื้นไล่เฉดตามสีโหมดแล้ว ใช้พื้นเรียบ + แถบสีโหมดด้านซ้ายพอ */
+/* การ์ดโหมด: พื้นเรียบ ไม่ไล่เฉดตามสีโหมด เหลือแถบสีด้านซ้าย */
 .mode-card.mc-big, .mode-card.mc-big.on { background: var(--panel2); }
 .mode-card.mc-big:hover { background: var(--panel3); }
 .mc-ico { background: var(--ink); }
-.up-card { box-shadow: none; }
-.up-rand { box-shadow: 0 3px 0 var(--shadow); }

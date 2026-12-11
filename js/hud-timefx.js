@@ -213,7 +213,7 @@ function updateHud(b) {
 function drawWinnerBanner(b) {
   ctx.fillStyle = "rgba(10,11,16,0.84)";
   ctx.fillRect(0, H / 2 - 80, W, 150);
-  ctx.fillStyle = "#f2f5ef";
+  ctx.fillStyle = "#f2b53a";
   ctx.fillRect(0, H / 2 - 80, W, 3);
   ctx.fillRect(0, H / 2 + 67, W, 3);
   ctx.textAlign = "center";
