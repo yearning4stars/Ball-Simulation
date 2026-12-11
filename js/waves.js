@@ -172,14 +172,17 @@ ENEMY_CATEGORIES.mc_pillager = {
       kite: { keep: 340, flee: 9, strafe: 1.4 }, // ฉลาดขึ้น: พยายามอยู่ห่างผู้เล่น ≥ 340 px ถอยเมื่อโดนเข้าใกล้ วนรอบเป้าเมื่ออยู่ระยะพอดี
       evade: { chance: 0.35, cd: 2.2, dur: 0.25, slide: 110 }, // มีโอกาสหลบเมื่อโดนตี
       skills: [
+        // ลำดับในรายการ = ลำดับความสำคัญ (ท่าที่พร้อมและอยู่หน้าสุดถูกใช้ก่อน) วาร์ปอยู่หน้าสุดเพื่อให้วาร์ปไปมาถี่ๆ
+        // วาร์ปหนี: ใช้เมื่อผู้เล่นเข้ามาใกล้ (ภายใน closeRange) โผล่ในจุดที่ไกลผู้เล่นที่สุด แล้วยิงต่อทันที
+        { type: "shadowwarp", name: "วาร์ปเงา", free: true, farthest: true, panic: true, cooldown: 1.0, initialCooldown: 0, frame: "idle", duration: 0.4, fireDelay: 0.15, phase: 0.3, closeRange: 340 }, // ศัตรูเข้าใกล้ = วาร์ปไปจุดที่ไกลที่สุดทันที (ใช้ได้ตลอด ไม่ต้องรอสนามมืด)
+        // วาร์ปไปมาเรื่อยๆ แม้ศัตรูไม่ได้อยู่ใกล้ (จุดโผล่สุ่มห่างจากผู้เล่น) ยิงต่อทันทีหลังโผล่
+        { type: "shadowwarp", name: "วาร์ปเงา (ไปมา)", free: true, cooldown: 1.8, initialCooldown: 1.0, frame: "idle", duration: 0.4, fireDelay: 0.15, phase: 0.3 },
         // ธนูทำให้มืดบอด: โดนแล้วสติเสีย = เล็งเพี้ยน/คูลดาวน์ช้าลง
         { type: "projectile", name: "ธนูมืดบอด", sound: "illusionerArrow", shape: "arrow", cooldown: 2.0, initialCooldown: 0.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 5, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
         // สร้างร่างเงา 2 ตัว (ตายโดนเดียว ยิงธนูเบาๆ ได้ อยู่ 9 วินาที) ให้ผู้เล่นเล็งผิดและโดนยิงรุม
         { type: "conjure", name: "ร่างเงา", conjureRole: "decoy", count: 4, max: 4, life: 9, cooldown: 10, initialCooldown: 2, frame: "idle", duration: 0.9, fireDelay: 0.4 },
         // สนามมืดลง 10 วินาที (ผู้เล่นเห็นแค่รอบตัว) ระหว่างมืด Illusioner วาร์ปเงาไปโผล่ข้างเป้าแล้วยิงทันทีได้
         { type: "darkness", name: "ความมืดมิด", cooldown: 15, initialCooldown: 0, frame: "idle", duration: 1.2, fireDelay: 0.6, life: 10 },
-        // วาร์ปหนี: ใช้เมื่อผู้เล่นเข้ามาใกล้ (ภายใน closeRange) โผล่ในจุดที่ไกลผู้เล่นที่สุด แล้วยิงต่อทันที
-        { type: "shadowwarp", name: "วาร์ปเงา", cooldown: 3.2, initialCooldown: 0, frame: "idle", duration: 0.6, fireDelay: 0.25, phase: 0.35, closeRange: 260 },
         // แดชถอย: ใช้เมื่อผู้เล่นเข้ามาใกล้ พุ่งออกห่างเป้า (ไม่ต้องรอความมืด) เลี้ยวหลบกำแพงให้เอง
         { type: "dash", name: "แดชถอย", away: true, cooldown: 2.0, initialCooldown: 2.5, frame: "idle", duration: 0.5, speedMult: 3.2, damage: 6, knockback: 160, closeRange: 220 },
       ],
@@ -265,15 +268,16 @@ ENEMY_CATEGORIES.mc_pillager = {
     kite: { keep: 340, flee: 9, strafe: 1.4 },
     evade: { chance: 0.3, cd: 2.4, dur: 0.25, slide: 120 },
     skills: [
-      { type: "projectile", name: "ธนูน้ำเงินระเบิด", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 130, blastMult: 0.8, blastSelf: true, cooldown: 2.3, initialCooldown: 0.6, frame: "shoot", duration: 0.8, fireDelay: 0.55, damage: 13, mindDamage: 20, projectileSpeed: 1100, projectileRadius: 8, lead: true, knockback: 220 },
-      { type: "projectile", name: "ห่าธนูน้ำเงิน", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 95, blastMult: 0.7, blastSelf: true, count: 3, interval: 0.22, spread: 0.3, cooldown: 7.5, initialCooldown: 3, frame: "shoot", duration: 1.0, fireDelay: 0.55, damage: 8, mindDamage: 10, projectileSpeed: 1000, projectileRadius: 7, lead: true, knockback: 140 },
-      castFrame(ill[1], { conjureRole: "decoy2" }),
+      castFrame(ill[0]),
+      castFrame(ill[1]),
       // ไม้ตาย: สนามมืด + เรียกร่างเงา 20 ตัวกระจายทั่วสนาม ครบ time วินาทีทุกตัวยิงใส่ฮีโร่ที่ใกล้ที่สุดแล้วหายไป
       // ถ้าฮีโร่ตีโดนตัวจริงทันก่อนหมดเวลา = ร่างเงาหายหมดโดยไม่ยิง (ฮีโร่จะหันมาล็อกตัวจริงให้เอง)
       { type: "darkvolley", name: "ไม้ตาย: ร่างเงาในความมืด", conjureRole: "decoy3", count: 20, time: 3, cooldown: 26, initialCooldown: 9, frame: "cast", duration: 3.3, fireDelay: 0.3 },
-      castFrame(ill[2]),
-      castFrame(ill[3]),
-      ill[4],
+      { type: "projectile", name: "ธนูน้ำเงินระเบิด", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 130, blastMult: 0.8, blastSelf: true, cooldown: 2.3, initialCooldown: 0.6, frame: "shoot", duration: 0.8, fireDelay: 0.55, damage: 13, mindDamage: 20, projectileSpeed: 1100, projectileRadius: 8, lead: true, knockback: 220 },
+      { type: "projectile", name: "ห่าธนูน้ำเงิน", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 95, blastMult: 0.7, blastSelf: true, count: 3, interval: 0.22, spread: 0.3, cooldown: 7.5, initialCooldown: 3, frame: "shoot", duration: 1.0, fireDelay: 0.55, damage: 8, mindDamage: 10, projectileSpeed: 1000, projectileRadius: 7, lead: true, knockback: 140 },
+      castFrame(ill[3], { conjureRole: "decoy2" }),
+      castFrame(ill[4]),
+      ill[5],
     ],
   };
   // ร่างเงาของไม้ตาย: ยืนนิ่งในความมืด ไม่ยิงเอง (battle-enemies.js _tickDarkVolley สั่งยิงพร้อมกันตอนหมดเวลา)

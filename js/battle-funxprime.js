@@ -546,7 +546,7 @@ mixin(Battle, class {
         p.dead = true;
         hit = true;
         const chance = (p.three ? 0.7 : 0.9) * (1 - 0.6 * (p.owner.mind / 100));
-        const scored = this.rng() < chance;
+        const scored = !this._blinded(p.owner) && this.rng() < chance; // สนามมืด: ลูกบาสของ Solar ไม่ลงแน่นอน
         this.events.push({ type: "hoop", scored, three: p.three, x: p.hoop.x, y: p.hoop.y });
         if (scored) this._scoreBasket(p.owner, p.scoreMind * (p.three ? 1 : 0.5), p.scoreDamage);
         else this.events.push({ type: "rim", x: p.hoop.x, y: p.hoop.y }); // ชนห่วงแล้วเด้งออก

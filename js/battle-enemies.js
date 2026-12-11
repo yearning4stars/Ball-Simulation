@@ -474,12 +474,13 @@ mixin(Battle, class {
     // เลือกจุดโผล่จาก 16 จุดสุ่ม: ไกลผู้เล่นทุกคนมากที่สุด (สร้างระยะ) แต่ไม่ไกลเกิน 520 px และไม่ชิดกำแพง
     const foes = this._foes(f).filter((g) => g.team !== f.team);
     let best = null, bs = -Infinity;
-    for (let i = 0; i < 16; i++) {
+    const N = sk.farthest ? 60 : 16;
+    for (let i = 0; i < N; i++) {
       const m = f.r + 40;
       const x = m + this.rng() * (this.w - m * 2), y = m + this.rng() * (this.h - m * 2);
       let dmin = Infinity;
       for (const g of foes) dmin = Math.min(dmin, Math.hypot(g.x - x, g.y - y));
-      const score = Math.min(dmin, 420) - Math.hypot(x - ox, y - oy) * 0.15;
+      const score = sk.farthest ? dmin : Math.min(dmin, 420) - Math.hypot(x - ox, y - oy) * 0.15; // farthest = ไกลผู้เล่นที่สุดเท่าที่หาได้
       if (score > bs) { bs = score; best = { x, y }; }
     }
     if (!best) best = { x: this.w - ox, y: this.h - oy };
@@ -723,6 +724,11 @@ mixin(Battle, class {
     }
   }
 
+  // สนามมืดของ Illusioner: ฝั่งตรงข้ามยิงแม่นยำ 0 (ไม้ตายร่างเงาไม่นับ ไม่งั้นฮีโร่จะตีตัวจริงยกเลิกท่าไม่ได้)
+  _blinded(f) {
+    const d = this.darkness;
+    return !!(d && !d.volley && f.team !== d.owner.team);
+  }
   _fireProjectile(f, enemy, sk) {
     const spread = (sk.spread || 0) + 0.9 * (f.mind / 100); // สติเสีย -> เล็งเพี้ยน
     const hoopShot = !!(sk.toHoop && this.hoop); // ยิงเข้าแป้น (ไม่ได้เล็งศัตรูตรงๆ)
@@ -749,7 +755,7 @@ mixin(Battle, class {
     if (sk.aimSprite) base = this._aimFromPivot(f, tx, ty, sk.aimSprite); // เล็งจากมือจับปืน ไม่ใช่กึ่งกลางตัว
     const shotDist = Math.hypot(tx - f.x, ty - f.y); // ระยะยิง (ถึงแป้น/ศัตรู) ใช้ตัดสินว่าเป็นช็อต 3 แต้มหรือไม่
     const three = !!sk.threeRange && shotDist >= sk.threeRange;
-    const ang = base + (this.rng() - 0.5) * spread;
+    const ang = this._blinded(f) && !hoopShot ? this.rng() * Math.PI * 2 : base + (this.rng() - 0.5) * spread; // มืด = ยิงไปทิศสุ่ม
     const dx = Math.cos(ang);
     const dy = Math.sin(ang);
     let muzzle = f.r + 6;
