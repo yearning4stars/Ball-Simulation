@@ -227,6 +227,17 @@ function drawDarkness() {
   ctx.globalAlpha = k;
   ctx.drawImage(darkCv, 0, 0);
   ctx.restore();
+  // นับถอยหลังไม้ตายร่างเงา: วงสีแดงเหนือตัวจริง (ตีให้โดนก่อนหมดเวลา)
+  const dv = battle.darkVolley;
+  if (dv && !dv.done && dv.owner.hp > 0) {
+    const left = Math.max(0, dv.time - dv.t), o = dv.owner;
+    ctx.save();
+    ctx.strokeStyle = "#ff5a5a"; ctx.lineWidth = 5; ctx.shadowColor = "#ff3030"; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (left / dv.time)); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.fillStyle = "#fff"; ctx.font = "bold 26px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(left.toFixed(1), o.x, o.y - o.r - 26);
+    ctx.restore();
+  }
   // ดวงตาเรืองแสงของฝั่งเงา
   ctx.save();
   ctx.globalAlpha = k;

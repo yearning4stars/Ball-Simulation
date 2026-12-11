@@ -386,8 +386,66 @@ mixin(Battle, class {
   _shadowed(g, from) {
     const d = this.darkness;
     if (!d || g.team === from.team || !(g === d.owner || g.owner === d.owner)) return false;
+    if (d.volley && g === d.owner) return false; // ไม้ตายร่างเงา: ตัวจริงเห็นได้ (ให้ฮีโร่ตามไปตี) มีแต่ร่างเงาที่ซ่อนอยู่
     if (from.def && from.def.blind) return false; // ตาบอด (Warden): ความมืดไม่มีผล ตรวจจับ/โจมตีคนในเงาได้ปกติ
     return Math.hypot(g.x - from.x, g.y - from.y) - g.r > (d.reveal || 150);
+  }
+
+  // ---------- ไม้ตายร่างเงา (Illusioner ร่างจริง) ----------
+  _darkVolleyStart(f, sk) {
+    if (!sk.spawnDef || this.darkness) return;
+    const heroes = this.fighters.filter((g) => g.team !== f.team && g.hp > 0);
+    const R = sk.spawnDef.radius || 20, n = sk.count || 20, clones = [];
+    for (let i = 0; i < n; i++) {
+      let x = f.x, y = f.y;
+      for (let k = 0; k < 12; k++) { // กระจายรอบฮีโร่ (180-520px) ไม่ให้อยู่ในกำแพง
+        const h = heroes.length ? heroes[Math.floor(this.rng() * heroes.length)] : f;
+        const a = this.rng() * Math.PI * 2, d = 180 + this.rng() * 340;
+        x = Math.max(R, Math.min(this.w - R, h.x + Math.cos(a) * d));
+        y = Math.max(R, Math.min(this.h - R, h.y + Math.sin(a) * d));
+        if (!this.map || !this._pointInWall(x, y, R)) break;
+      }
+      const g = this._makeFighter(sk.spawnDef, x, y, this.rng() * Math.PI * 2);
+      g.team = f.team; g.idx = -1; g.skin = sk.spawnDef.skin; g.isEnemy = true;
+      g.owner = f; g.minion = true; g.life = (sk.time || 3) + 1.5; g.volleyClone = true;
+      g.cds = g.cds.map(() => 999);
+      this.fighters.push(g);
+      clones.push(g);
+      this.events.push({ type: "conjure", x, y, decoy: true, color: sk.spawnDef.color });
+    }
+    this.darkness = { t: 0, life: (sk.time || 3) + 0.9, owner: f, volley: true };
+    this.darkVolley = { owner: f, t: 0, time: sk.time || 3, hp: f.hp, clones };
+    for (const h of heroes) if (!h.ally || h.team === 0) h.focus = { target: f, t: (sk.time || 3) + 0.3, by: f }; // ฮีโร่หันมาล็อกตัวจริง
+    this.events.push({ type: "conjureCast", x: f.x, y: f.y, decoy: true });
+    this.events.push({ type: "darkness", x: f.x, y: f.y });
+    this.events.push({ type: "volleyStart", x: f.x, y: f.y, time: sk.time || 3 });
+  }
+  _tickDarkVolley(d, dt) {
+    const v = this.darkVolley;
+    if (!v || v.done) return;
+    const f = v.owner;
+    v.t += dt;
+    const live = v.clones.filter((g) => g.hp > 0);
+    const vanish = (g) => { g.hp = 0; this.events.push({ type: "conjure", x: g.x, y: g.y, decoy: true, color: g.def.color, vanish: true }); };
+    if (f.hp <= 0) { v.done = true; this.darkVolley = null; return; } // ตัวจริงตาย: _tickMinions เก็บร่างเงาเอง
+    if (f.hp < v.hp - 0.001) { // ตีโดนตัวจริงทัน: ยกเลิกท่า ร่างเงาหายหมดโดยไม่ยิง
+      v.done = true; this.darkVolley = null;
+      for (const g of live) vanish(g);
+      d.life = Math.min(d.life, d.t + 0.6);
+      if (f.cast) { f.cast = null; f.frame = "idle"; f.gcd = 0.5; }
+      this.events.push({ type: "volleyBreak", x: f.x, y: f.y });
+      return;
+    }
+    if (v.t < v.time) return;
+    v.done = true; this.darkVolley = null;
+    d.life = Math.min(d.life, d.t + 0.9);
+    for (const g of live) { // ครบเวลา: ทุกตัวยิงฮีโร่ที่ใกล้ที่สุดแล้วหายไป
+      const tg = this._foes(g).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
+      if (tg) this._fireProjectile(g, tg, g.def.skills[0]);
+      vanish(g);
+    }
+    if (f.cast) f.cast.t = Math.max(f.cast.t, f.cast.sk.duration - 0.35); // ปล่อยเสร็จ รีบจบท่า
+    this.events.push({ type: "volleyFire", x: f.x, y: f.y });
   }
 
   // ---------- ความมืด / วาร์ปเงา (Illusioner) ----------
@@ -395,6 +453,7 @@ mixin(Battle, class {
     const d = this.darkness;
     if (!d) return;
     d.t += dt;
+    if (d.volley) this._tickDarkVolley(d, dt);
     if (d.t >= d.life || d.owner.hp <= 0) { this.darkness = null; this.events.push({ type: "darknessEnd" }); }
   }
 

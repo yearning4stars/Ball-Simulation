@@ -268,11 +268,18 @@ ENEMY_CATEGORIES.mc_pillager = {
       { type: "projectile", name: "ธนูน้ำเงินระเบิด", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 130, blastMult: 0.8, blastSelf: true, cooldown: 2.3, initialCooldown: 0.6, frame: "shoot", duration: 0.8, fireDelay: 0.55, damage: 13, mindDamage: 20, projectileSpeed: 1100, projectileRadius: 8, lead: true, knockback: 220 },
       { type: "projectile", name: "ห่าธนูน้ำเงิน", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 95, blastMult: 0.7, blastSelf: true, count: 3, interval: 0.22, spread: 0.3, cooldown: 7.5, initialCooldown: 3, frame: "shoot", duration: 1.0, fireDelay: 0.55, damage: 8, mindDamage: 10, projectileSpeed: 1000, projectileRadius: 7, lead: true, knockback: 140 },
       castFrame(ill[1], { conjureRole: "decoy2" }),
+      // ไม้ตาย: สนามมืด + เรียกร่างเงา 20 ตัวกระจายทั่วสนาม ครบ time วินาทีทุกตัวยิงใส่ฮีโร่ที่ใกล้ที่สุดแล้วหายไป
+      // ถ้าฮีโร่ตีโดนตัวจริงทันก่อนหมดเวลา = ร่างเงาหายหมดโดยไม่ยิง (ฮีโร่จะหันมาล็อกตัวจริงให้เอง)
+      { type: "darkvolley", name: "ไม้ตาย: ร่างเงาในความมืด", conjureRole: "decoy3", count: 20, time: 3, cooldown: 26, initialCooldown: 9, frame: "cast", duration: 3.3, fireDelay: 0.3 },
       castFrame(ill[2]),
       castFrame(ill[3]),
       ill[4],
     ],
   };
+  // ร่างเงาของไม้ตาย: ยืนนิ่งในความมืด ไม่ยิงเอง (battle-enemies.js _tickDarkVolley สั่งยิงพร้อมกันตอนหมดเวลา)
+  R.decoy3 = { name: "ร่างเงา", color: "#5aa0ff", hp: 1, speed: 0, imageRole: "illusionerclone", decoy: true, skills: [
+    { type: "projectile", name: "ธนูเงา (ไม้ตาย)", sound: "illusionerCloneArrow", shape: "arrow", cooldown: 999, initialCooldown: 999, frame: "idle", duration: 0.5, fireDelay: 0.3, damage: 4, mindDamage: 10, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 50 },
+  ] };
   R.decoy2 = { name: "ร่างเงา", color: "#5aa0ff", hp: 1, imageRole: "illusionerclone", decoy: true, skills: [
     { type: "projectile", name: "ธนูเงา", sound: "illusionerCloneArrow", shape: "arrow", cooldown: 3.4, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 4, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
   ] };
