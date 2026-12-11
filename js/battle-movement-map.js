@@ -103,6 +103,16 @@ mixin(Battle, class {
     const dashing = f.dashTimer > 0;
     if (dashing) f.dashTimer -= dt;
     const target = f.def.speed * (f.def.strongest ? f.def.strongest.speedMult : 1) * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * (f.enchantT > 0 && f.enchant ? f.enchant.speed : 1) * (f.reinforce ? 1.12 : 1) * this._moveFatigue(f);
+    if (f.def.avoidWalls && !dashing && !this.map) { // ไม่เดินเลียบ/ติดกำแพง: ค่อยๆ เบนทิศเดินออกจากกำแพงที่ใกล้ (Hiori/Isagi) ตอนไม่ได้พุ่งไปเตะบอล
+      const M = 150;
+      const px = Math.max(0, 1 - (f.x - f.r) / M) - Math.max(0, 1 - (this.w - f.x - f.r) / M);
+      const py = Math.max(0, 1 - (f.y - f.r) / M) - Math.max(0, 1 - (this.h - f.y - f.r) / M);
+      if (px || py) {
+        const c0 = Math.hypot(f.vx, f.vy) || 1, k = Math.min(1, dt * 4);
+        f.vx = (f.vx / c0 + px * k * 2.2) * c0;
+        f.vy = (f.vy / c0 + py * k * 2.2) * c0;
+      }
+    }
     const cur = Math.hypot(f.vx, f.vy) || 1;
     f.vx = (f.vx / cur) * target;
     f.vy = (f.vy / cur) * target;

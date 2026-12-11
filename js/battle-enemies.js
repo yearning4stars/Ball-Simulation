@@ -386,7 +386,7 @@ mixin(Battle, class {
   _shadowed(g, from) {
     const d = this.darkness;
     if (!d || g.team === from.team || !(g === d.owner || g.owner === d.owner)) return false;
-    if (d.volley && g === d.owner) return false; // ไม้ตายร่างเงา: ตัวจริงเห็นได้ (ให้ฮีโร่ตามไปตี) มีแต่ร่างเงาที่ซ่อนอยู่
+    if (d.volley) return false; // ไม้ตายร่างเงา: ฮีโร่ล็อกเป้าได้ทุกตัว (ตัวจริงปนอยู่ในร่างปลอม ไม่บอกว่าตัวไหน)
     if (from.def && from.def.blind) return false; // ตาบอด (Warden): ความมืดไม่มีผล ตรวจจับ/โจมตีคนในเงาได้ปกติ
     return Math.hypot(g.x - from.x, g.y - from.y) - g.r > (d.reveal || 150);
   }
@@ -415,10 +415,19 @@ mixin(Battle, class {
     }
     this.darkness = { t: 0, life: (sk.time || 3) + 0.9, owner: f, volley: true };
     this.darkVolley = { owner: f, t: 0, time: sk.time || 3, hp: f.hp, clones };
-    for (const h of heroes) if (!h.ally || h.team === 0) h.focus = { target: f, t: (sk.time || 3) + 0.3, by: f }; // ฮีโร่หันมาล็อกตัวจริง
+    this._volleyFocus(f, clones); // ฮีโร่ไล่ตีร่างปลอมสุ่ม ตัวจริงไม่ถูกเปิดเผย
     this.events.push({ type: "conjureCast", x: f.x, y: f.y, decoy: true });
     this.events.push({ type: "darkness", x: f.x, y: f.y });
     this.events.push({ type: "volleyStart", x: f.x, y: f.y, time: sk.time || 3 });
+  }
+  // สุ่มเป้าให้ฮีโร่แต่ละคนจาก (ตัวจริง + ร่างเงา) แบบเท่าๆ กัน ไม่เลือกตัวจริงเป็นพิเศษ
+  _volleyFocus(f, clones) {
+    const pool = clones.filter((g) => g.hp > 0).concat([f]);
+    for (const h of this.fighters) {
+      if (h.team === f.team || h.hp <= 0) continue;
+      if (h.focus && h.focus.volley && h.focus.target.hp > 0) continue; // ยังไล่ตัวเดิมอยู่
+      h.focus = { target: pool[Math.floor(this.rng() * pool.length)], t: 1.5, by: f, volley: true };
+    }
   }
   _tickDarkVolley(d, dt) {
     const v = this.darkVolley;
@@ -426,6 +435,7 @@ mixin(Battle, class {
     const f = v.owner;
     v.t += dt;
     const live = v.clones.filter((g) => g.hp > 0);
+    this._volleyFocus(f, live); // เป้าตายแล้ว = สุ่มตัวต่อไป
     const vanish = (g) => { g.hp = 0; this.events.push({ type: "conjure", x: g.x, y: g.y, decoy: true, color: g.def.color, vanish: true }); };
     if (f.hp <= 0) { v.done = true; this.darkVolley = null; return; } // ตัวจริงตาย: _tickMinions เก็บร่างเงาเอง
     if (f.hp < v.hp - 0.001) { // ตีโดนตัวจริงทัน: ยกเลิกท่า ร่างเงาหายหมดโดยไม่ยิง

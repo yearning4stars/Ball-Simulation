@@ -271,8 +271,9 @@ ENEMY_CATEGORIES.mc_pillager = {
       castFrame(ill[0]),
       castFrame(ill[1]),
       // ไม้ตาย: สนามมืด + เรียกร่างเงา 20 ตัวกระจายทั่วสนาม ครบ time วินาทีทุกตัวยิงใส่ฮีโร่ที่ใกล้ที่สุดแล้วหายไป
-      // ถ้าฮีโร่ตีโดนตัวจริงทันก่อนหมดเวลา = ร่างเงาหายหมดโดยไม่ยิง (ฮีโร่จะหันมาล็อกตัวจริงให้เอง)
-      { type: "darkvolley", name: "ไม้ตาย: ร่างเงาในความมืด", conjureRole: "decoy3", count: 20, time: 3, cooldown: 26, initialCooldown: 9, frame: "cast", duration: 3.3, fireDelay: 0.3 },
+      // ไม่เผยตัวจริง: ฮีโร่ต้องไล่ตีหาเองจากร่างปลอม ถ้าตีโดนตัวจริงทันก่อนหมดเวลา = ร่างเงาหายหมดโดยไม่ยิง
+      { type: "darkvolley", name: "ไม้ตาย: ร่างเงาในความมืด", conjureRole: "decoy3", count: 20, time: 3, cooldown: 26, initialCooldown: 9, frame: "idle", // ท่ายืนเหมือนร่างเงา ไม่เผยว่าตัวไหนเป็นตัวจริง
+        duration: 3.3, fireDelay: 0.3 },
       { type: "projectile", name: "ธนูน้ำเงินระเบิด", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 130, blastMult: 0.8, blastSelf: true, cooldown: 2.3, initialCooldown: 0.6, frame: "shoot", duration: 0.8, fireDelay: 0.55, damage: 13, mindDamage: 20, projectileSpeed: 1100, projectileRadius: 8, lead: true, knockback: 220 },
       { type: "projectile", name: "ห่าธนูน้ำเงิน", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 95, blastMult: 0.7, blastSelf: true, count: 3, interval: 0.22, spread: 0.3, cooldown: 7.5, initialCooldown: 3, frame: "shoot", duration: 1.0, fireDelay: 0.55, damage: 8, mindDamage: 10, projectileSpeed: 1000, projectileRadius: 7, lead: true, knockback: 140 },
       castFrame(ill[3], { conjureRole: "decoy2" }),
@@ -281,7 +282,8 @@ ENEMY_CATEGORIES.mc_pillager = {
     ],
   };
   // ร่างเงาของไม้ตาย: ยืนนิ่งในความมืด ไม่ยิงเอง (battle-enemies.js _tickDarkVolley สั่งยิงพร้อมกันตอนหมดเวลา)
-  R.decoy3 = { name: "ร่างเงา", color: "#5aa0ff", hp: 1, speed: 0, imageRole: "illusionerclone", decoy: true, skills: [
+  R.decoy3 = { name: "ร่างเงา", color: "#5aa0ff", hp: 1, speed: 0, radius: 34, imageRole: "illusioner2", // หน้าตา/ขนาดเหมือนตัวจริงทุกอย่าง ให้แยกไม่ออก
+    decoy: true, skills: [
     { type: "projectile", name: "ธนูเงา (ไม้ตาย)", sound: "illusionerCloneArrow", shape: "arrow", cooldown: 999, initialCooldown: 999, frame: "idle", duration: 0.5, fireDelay: 0.3, damage: 4, mindDamage: 10, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 50 },
   ] };
   R.decoy2 = { name: "ร่างเงา", color: "#5aa0ff", hp: 1, imageRole: "illusionerclone", decoy: true, skills: [

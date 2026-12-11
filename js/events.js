@@ -232,7 +232,7 @@ function handleEvents(events) {
       shake = Math.max(shake, 7);
       floaters.push({ x: e.x, y: e.y - 52, text: "ต่อเนื่อง x" + e.count + "! (ดาเมจ x" + e.mult + ")", life: 1.1, color: "#ff5a78", size: 26 });
     } else if (e.type === "volleyStart") {
-      floaters.push({ x: e.x, y: e.y - 96, text: "ไม้ตาย! ตีตัวจริงให้ทัน " + e.time + " วิ", life: 1.8, color: "#ff7a7a", size: 30 });
+      floaters.push({ x: e.x, y: e.y - 96, text: "ไม้ตาย! ตัวไหนคือตัวจริง?", life: 1.8, color: "#ff7a7a", size: 30 });
     } else if (e.type === "volleyBreak") {
       floaters.push({ x: e.x, y: e.y - 80, text: "ท่าถูกทำลาย!", life: 1.4, color: "#7dffb0", size: 32 });
       spawnParticles(e.x, e.y, "#9fe8ff", 22, 320);

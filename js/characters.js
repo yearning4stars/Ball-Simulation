@@ -638,6 +638,7 @@ const CHARACTERS = {
     teamwork: true, // ปฏิกิริยาเคมีกับเพื่อนร่วมทีมที่มี teamwork (Hiori): สื่อสารแผน เตือนหลบ สะสม chem
     color: "#2f7bff",
     hp: 90,
+    avoidWalls: true, // ไม่เดินติดกำแพง (battle-movement-map.js _move)
     speed: 190,
     radius: 36,
     // สตามินา: ใช้สกิล/หลบ/เตะแล้วลด ฟื้นเองวินาทีละ staminaRegen (เริ่มฟื้นหลังพัก staminaRegenDelay วินาที)
@@ -1353,6 +1354,7 @@ const CHARACTERS = {
     teamRole: "passer", // ผู้ส่ง: คุมบอล ส่งให้ผู้ยิง
     color: "#5fd0b0",
     hp: 95,
+    avoidWalls: true, // ไม่เดินติดกำแพง (battle-movement-map.js _move)
     speed: 195,
     radius: 36,
     frames: {

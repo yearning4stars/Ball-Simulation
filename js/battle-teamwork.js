@@ -128,9 +128,9 @@ mixin(Battle, class {
       for (let k = 0; k < 10; k++) {
         const a = (k / 10) * Math.PI * 2, R = 250;
         const px = mate.x + Math.cos(a) * R, py = mate.y + Math.sin(a) * R;
-        const m = f.r + 30;
+        const m = f.r + 110; // จุดรับบอลต้องห่างกำแพง (เดิมชิดกำแพงได้)
         if (px < m || py < m || px > this.w - m || py > this.h - m) continue;
-        let sc = -Math.hypot(px - f.x, py - f.y) * 0.4;
+        let sc = -Math.hypot(px - f.x, py - f.y) * 0.4 - Math.hypot(px - this.w / 2, py - this.h / 2) * 0.15;
         for (const e of foes) {
           sc += Math.min(Math.hypot(e.x - px, e.y - py), 400) * 0.8;
           const vx = px - mate.x, vy = py - mate.y, L = Math.hypot(vx, vy) || 1;
@@ -399,6 +399,20 @@ mixin(Battle, class {
     return this.fighters.find((g) => g !== f && g.team === f.team && g.hp > 0 && !(g.def.staminaMax && g.exhausted) && g.skills.some((k) => k.type === "ballkick" && k.passOnRequest && k.passOnRequest.includes(f.def.name))) || null;
   }
 
+  // จุดถอยห่างศัตรู: ทิศตรงข้ามศัตรู ผสมแรงผลักจากกำแพงและดึงเข้ากลางสนาม ไม่ให้ติดมุม/ชิดกำแพง
+  _retreatPoint(f, foe) {
+    let dx = f.x - foe.x, dy = f.y - foe.y;
+    const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    const M = 160; // เริ่มผลักเมื่อห่างกำแพงน้อยกว่านี้
+    const px = Math.max(0, 1 - f.x / M) - Math.max(0, 1 - (this.w - f.x) / M);
+    const py = Math.max(0, 1 - f.y / M) - Math.max(0, 1 - (this.h - f.y) / M);
+    dx += px * 2.2; dy += py * 2.2;
+    const cx = this.w / 2 - f.x, cy = this.h / 2 - f.y, cl = Math.hypot(cx, cy) || 1;
+    const edge = Math.max(Math.abs(px), Math.abs(py));
+    dx += (cx / cl) * edge * 1.2; dy += (cy / cl) * edge * 1.2; // ติดกำแพงมาก = ดึงเข้ากลาง (ไม่ใช่วิ่งชนกำแพงต่อ)
+    return { x: f.x + dx * 200, y: f.y + dy * 200 };
+  }
+
   _chaseBall(f, ks, dt, c) {
     const b = this.balls[0];
     if (!b) return "none";
@@ -413,7 +427,7 @@ mixin(Battle, class {
         if (passer) f.wantPass = 0.4;
         let near = null, nd = 1e9;
         for (const e of this._foes(f)) { const dd = Math.hypot(e.x - f.x, e.y - f.y); if (e.hp > 0 && dd < nd) { nd = dd; near = e; } }
-        if (near) this._steer(f, { x: 2 * f.x - near.x, y: 2 * f.y - near.y }, 8 * dt); // ถอยห่างจากศัตรู
+        if (near) this._steer(f, this._retreatPoint(f, near), 8 * dt); // ถอยห่างจากศัตรู (ไม่ถอยจนติดกำแพง)
         f.dashTimer = 0;
         return "wait";
       }
