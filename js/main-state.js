@@ -26,7 +26,7 @@ let shards = []; // เศษภาพของตัวที่แพ้
 let floaters = [];
 let witherRings = []; // วงระเบิดของ Wither {x,y,r,t,life,blue}
 let speedMult = 1;
-try { const v = parseFloat(localStorage.getItem("bb_speed")); if ([0.5, 1, 2].includes(v)) speedMult = v; } catch (e) { /* ข้าม */ }
+try { const v = parseFloat(localStorage.getItem("bb_speed")); if ([0.5, 1, 2, 3].includes(v)) speedMult = v; } catch (e) { /* ข้าม */ }
 let modalPause = false; // หยุดเกมระหว่างเปิดหน้าต่างเลือกอัพเกรด
 let paused = false; // หยุดเกมชั่วคราวตอนเปิดหน้าต่างตั้งค่าระหว่างสู้
 let lastTs = 0;

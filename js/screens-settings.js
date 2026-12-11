@@ -78,7 +78,7 @@ function openSettings() {
   spRow.innerHTML = '<span class="set-label">ความเร็วเกม</span>';
   const seg = document.createElement("div");
   seg.className = "seg";
-  const spBtns = [[0.5, "ช้า x0.5"], [1, "ปกติ x1"], [2, "เร็ว x2"]].map(([v, label]) => {
+  const spBtns = [[0.5, "ช้า x0.5"], [1, "ปกติ x1"], [2, "เร็ว x2"], [3, "เร็วมาก x3"]].map(([v, label]) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "secondary"; b.textContent = label;
     b.addEventListener("click", () => {
