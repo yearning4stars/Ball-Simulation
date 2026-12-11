@@ -197,7 +197,7 @@ mixin(Battle, class {
 
   // ผลักตัวละครตามทิศ (dx,dy) ตัวที่ถูกแช่แข็งไม่ถูกผลัก (ไม่งั้นแรงจะสะสมแล้วกระเด็นตอนเวลากลับมา)
   _knock(t, dx, dy, power) {
-    if (!power) return;
+    if (!power || (t.def && t.def.boss)) return; // บอสไม่โดน Knockback
     if (t.def && t.def.toughKnock) power *= 1 - t.def.toughKnock * (1 - Math.max(0, t.hp) / t.maxHp); // อึด: เลือดน้อยยิ่งกระเด็นยาก
     const len = Math.hypot(dx, dy) || 1;
     t.knockX += (dx / len) * power;

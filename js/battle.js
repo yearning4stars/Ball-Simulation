@@ -381,6 +381,7 @@ class Battle {
       if (f.bannerT > 0) f.bannerT = Math.max(0, f.bannerT - fdt);
       if (f.enchantT > 0) { f.enchantT = Math.max(0, f.enchantT - fdt); if (f.enchantT <= 0) f.enchant = null; }
       if (f.ccT > 0) { f.ccT -= fdt; f.stun = 0; f.silence = 0; } // Shuffle: กันสถานะ
+      if (f.def.boss) { f.stun = 0; f.silence = 0; f.knockX = 0; f.knockY = 0; } // บอส: ไม่โดนสตั้น/ใบ้/Knockback
       if (f.duel) {
         f.duel.t -= fdt;
         if (f.duel.t <= 0 || f.duel.target.hp <= 0) f.duel = null;
