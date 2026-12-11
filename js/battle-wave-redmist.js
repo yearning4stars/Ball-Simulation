@@ -366,7 +366,7 @@ mixin(Battle, class {
 
   // ระเบิดของกระสุน (กะโหลก Wither): ศัตรูอื่นในรัศมี blastR โดนดาเมจและกระเด็น (ตัวที่โดนตรงไม่โดนซ้ำ)
   _blast(p, hitTarget) {
-    this.events.push({ type: "explosion", x: p.x, y: p.y, r: p.blastR, blue: p.r > 20 || !!p.blue });
+    this.events.push({ type: "explosion", x: p.x, y: p.y, r: p.blastR, blue: p.r > 20 || !!p.blue, fw: !!p.blue && p.r <= 20 }); // fw = ธนูพลุของ Illusioner (ใช้เล่นเสียง)
     if (p.blastSelf && hitTarget && !hitTarget.dead && hitTarget !== this.eraser) { // ระเบิดซ้ำที่ตัวที่โดนยิง
       this._damage(hitTarget, p.damage * p.blastMult, p.x, p.y);
       this._knock(hitTarget, p.dx, p.dy, p.knockback || 200);

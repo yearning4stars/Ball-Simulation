@@ -58,13 +58,17 @@ function waveCharKey() {
   for (const f of heroes) { const ck = charKey(f.def); for (const k of ["char:" + ck, "char:" + rootOf(ck)]) if (sfx.hasMusic(k)) return k; } // ร่างแยกไม่มีธีมของตัวเองใช้ธีมตัวหลัก
   return null;
 }
+let bossEndUntil = 0; // เวลา (ms) ที่เพลงจบธีมบอสจะเล่นเสร็จ
 function waveMusicSet(info) {
   const wc = window.SOUND_CONFIG && SOUND_CONFIG.waves;
-  const ck = !wc || wc.characterOverride !== false ? waveCharKey() : null;
+  const own = info.state === "fight" && info.boss && wc && wc.byWave && wc.byWave[info.n]; // ธีมเฉพาะบอสของคลื่นนี้ (เช่น Illusioner คลื่น 20)
+  const ck = !wc || wc.characterOverride !== false ? (own && sfx.hasMusic("wave:" + own) ? null : waveCharKey()) : null; // ธีมบอสชนะเพลงตัวละคร
   if (ck) { sfx.musicPlay(ck, 1.2); return; } // เพลงตัวละครทับเพลงคลื่น
+  if (info.state === "break" && performance.now() < bossEndUntil) return; // เพลงจบธีมบอสกำลังเล่น ยังไม่เริ่มเพลงพัก
   if (info.state === "break") { if (sfx.music) return; info = Object.assign({}, info, { state: "fight", n: info.n + 1 }); } // พัก = เล่นต่อ
   const id = typeof WaveMusic !== "undefined" ? WaveMusic.pick(wc, info) : null;
-  const key = id ? "wave:" + id : null;
+  let key = id ? "wave:" + id : null;
+  if (key && !sfx.hasMusic(key) && info.boss) key = "wave:boss"; // ไม่มีไฟล์ธีมบอสของคลื่นนี้ = ใช้ธีมบอสในตัวแทน
   if (!key || !sfx.hasMusic(key)) { sfx.musicStop(1.0); return; }
   const special = info.state === "fight" && (info.boss || (info.total && info.n >= info.total));
   sfx.musicPlay(key, special ? 0.5 : 1.4);

@@ -475,17 +475,22 @@ SoundFX.prototype.pillagerHurt = function () {};
 SoundFX.prototype.pillagerDeath = function () {};
 SoundFX.prototype.pillagerShoot = function () { this.shoot(); };
 // เล่นเสียงตามระยะ: vol 0..1 (ดูความดังตามระยะใน events.js sfxVolAt) ไม่มีไฟล์ของผู้เล่นก็ใช้เสียงสังเคราะห์เดิมของท่านั้น (เช่น ยิง) แต่เบาตามระยะไม่ได้
+// เสียงยิงที่ไม่มีไฟล์ของผู้เล่น: ใช้เสียงยิงสังเคราะห์แทน (เสียงอื่นๆ เงียบ)
+const SHOOT_FALLBACK = /^(pillagerShoot|illusionerArrow|illusionerCloneArrow|illusionerFireworkLaunch)$/;
 SoundFX.prototype.playAt = function (name, vol) {
   if (vol < 0.02) return;
   if (this._playCustom(name, vol)) return;
-  if (name === "pillagerShoot" && vol > 0.3) this.shoot();
+  if (SHOOT_FALLBACK.test(name) && vol > 0.3) this.shoot();
 };
+// เสียง Illusioner (ไม่มีเสียงสังเคราะห์ ไม่ใส่ไฟล์ = เงียบ ยกเว้นเสียงยิงที่ใช้เสียงยิงปกติ)
+for (const n of ["illusionerShoot", "illusionerArrow", "illusionerCloneArrow", "illusionerCloneSummon", "illusionerCloneDespawn", "illusionerFireworkLaunch", "illusionerFireworkImpact", "illusionerFireworkExplosive", "illusionerDeath", "illusionerThemeEnd"]) SoundFX.prototype[n] = function () {};
 
 // ชื่อเสียงที่ปรับแต่งได้ (ชื่อเมธอด -> คำอธิบายภาษาไทย) ใช้ในหน้า "ตั้งค่าเสียง" และ js/sound-config.js
 const SFX_LABELS = {
   click: "กดปุ่ม", start: "เริ่มสู้", shoot: "ยิงปืน", kick: "เตะบอล", meta: "Meta Vision", dodge: "หลบ",
   hit: "โดนตี", dash: "พุ่ง", note: "โน้ตดนตรี", wave: "คลื่นเสียง", singerWave: "คลื่นเสียง Singer", deflect: "ปัดกระสุน/ผลักกระสุน",
   slash: "ฟันดาบ", riftSlash: "ปาดมิติ (FuNx Prime)", riftWarp: "วาร์ปมิติ (FuNx Prime)", sealLock: "กล่องผนึกล็อก (Yamin)", yamin: "Yamin ปรากฏ", erase: "ตัดเวลา", rewind: "ย้อนเวลา", accel: "เร่งเวลา", slow: "ชะลอเวลา",
+  illusionerShoot: "Illusioner: เตรียมยิง", illusionerArrow: "Illusioner: ปล่อยธนู", illusionerCloneArrow: "Illusioner: ร่างเงายิงธนู", illusionerCloneSummon: "Illusioner: เรียกร่างเงา", illusionerCloneDespawn: "Illusioner: ร่างเงาหาย", illusionerFireworkLaunch: "Illusioner: ปล่อยธนูพลุ", illusionerFireworkImpact: "Illusioner: ธนูพลุโดน", illusionerFireworkExplosive: "Illusioner: ธนูพลุระเบิด", illusionerDeath: "Illusioner: ตาย", illusionerThemeEnd: "Illusioner: จบธีมบอส",
   pillagerIdle: "Pillager: สื่อสารกับพวก", pillagerReload: "Pillager: ใส่ลูกธนู", pillagerShoot: "Pillager: ยิงหน้าไม้", pillagerHurt: "Pillager: เจ็บ", pillagerDeath: "Pillager: ตาย",
   word: "คำพูดบั่นทอนใจ", breakdown: "สติแตก", ko: "น็อก", win: "ชนะ", draw: "เสมอ",
 };

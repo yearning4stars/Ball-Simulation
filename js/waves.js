@@ -173,7 +173,7 @@ ENEMY_CATEGORIES.mc_pillager = {
       evade: { chance: 0.35, cd: 2.2, dur: 0.25, slide: 110 }, // มีโอกาสหลบเมื่อโดนตี
       skills: [
         // ธนูทำให้มืดบอด: โดนแล้วสติเสีย = เล็งเพี้ยน/คูลดาวน์ช้าลง
-        { type: "projectile", name: "ธนูมืดบอด", shape: "arrow", cooldown: 2.0, initialCooldown: 0.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 5, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
+        { type: "projectile", name: "ธนูมืดบอด", sound: "illusionerArrow", shape: "arrow", cooldown: 2.0, initialCooldown: 0.4, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 5, mindDamage: 28, projectileSpeed: 1100, projectileRadius: 6, lead: true, knockback: 60 },
         // สร้างร่างเงา 2 ตัว (ตายโดนเดียว ยิงธนูเบาๆ ได้ อยู่ 9 วินาที) ให้ผู้เล่นเล็งผิดและโดนยิงรุม
         { type: "conjure", name: "ร่างเงา", conjureRole: "decoy", count: 4, max: 4, life: 9, cooldown: 10, initialCooldown: 2, frame: "idle", duration: 0.9, fireDelay: 0.4 },
         // สนามมืดลง 10 วินาที (ผู้เล่นเห็นแค่รอบตัว) ระหว่างมืด Illusioner วาร์ปเงาไปโผล่ข้างเป้าแล้วยิงทันทีได้
@@ -239,7 +239,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     // ภาพลวงตา (ไม่อยู่ในรายชื่อคลื่น: Illusioner เรียกขึ้นมาเอง) ใช้รูปเดียวกับ Illusioner
     // ร่างเงา: ยิงธนูเบาๆ ได้ (ดาเมจต่ำ) ตายโดนเดียว
     decoy: { name: "ร่างเงา", color: "#4a5fa8", hp: 1, imageRole: "illusioner", decoy: true, skills: [
-      { type: "projectile", name: "ธนูเงา", shape: "arrow", cooldown: 3.6, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 3, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
+      { type: "projectile", name: "ธนูเงา", sound: "illusionerCloneArrow", shape: "arrow", cooldown: 3.6, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 3, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
     ] },
     ravrider: {
       name: "Pillager ขี่ Ravager", color: "#5f4b45", hp: 50, speed: 105, squadRole: "caller",
@@ -265,8 +265,8 @@ ENEMY_CATEGORIES.mc_pillager = {
     kite: { keep: 340, flee: 9, strafe: 1.4 },
     evade: { chance: 0.3, cd: 2.4, dur: 0.25, slide: 120 },
     skills: [
-      { type: "projectile", name: "ธนูน้ำเงินระเบิด", shape: "arrow", blue: true, blastR: 130, blastMult: 0.8, blastSelf: true, cooldown: 2.3, initialCooldown: 0.6, frame: "shoot", duration: 0.8, fireDelay: 0.55, damage: 13, mindDamage: 20, projectileSpeed: 1100, projectileRadius: 8, lead: true, knockback: 220 },
-      { type: "projectile", name: "ห่าธนูน้ำเงิน", shape: "arrow", blue: true, blastR: 95, blastMult: 0.7, blastSelf: true, count: 3, interval: 0.22, spread: 0.3, cooldown: 7.5, initialCooldown: 3, frame: "shoot", duration: 1.0, fireDelay: 0.55, damage: 8, mindDamage: 10, projectileSpeed: 1000, projectileRadius: 7, lead: true, knockback: 140 },
+      { type: "projectile", name: "ธนูน้ำเงินระเบิด", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 130, blastMult: 0.8, blastSelf: true, cooldown: 2.3, initialCooldown: 0.6, frame: "shoot", duration: 0.8, fireDelay: 0.55, damage: 13, mindDamage: 20, projectileSpeed: 1100, projectileRadius: 8, lead: true, knockback: 220 },
+      { type: "projectile", name: "ห่าธนูน้ำเงิน", sound: "illusionerFireworkLaunch", shape: "arrow", blue: true, blastR: 95, blastMult: 0.7, blastSelf: true, count: 3, interval: 0.22, spread: 0.3, cooldown: 7.5, initialCooldown: 3, frame: "shoot", duration: 1.0, fireDelay: 0.55, damage: 8, mindDamage: 10, projectileSpeed: 1000, projectileRadius: 7, lead: true, knockback: 140 },
       castFrame(ill[1], { conjureRole: "decoy2" }),
       castFrame(ill[2]),
       castFrame(ill[3]),
@@ -274,7 +274,7 @@ ENEMY_CATEGORIES.mc_pillager = {
     ],
   };
   R.decoy2 = { name: "ร่างเงา", color: "#5aa0ff", hp: 1, imageRole: "illusionerclone", decoy: true, skills: [
-    { type: "projectile", name: "ธนูเงา", shape: "arrow", cooldown: 3.4, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 4, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
+    { type: "projectile", name: "ธนูเงา", sound: "illusionerCloneArrow", shape: "arrow", cooldown: 3.4, initialCooldown: 2, frame: "idle", duration: 0.75, fireDelay: 0.55, damage: 4, mindDamage: 8, projectileSpeed: 1000, projectileRadius: 6, lead: true, knockback: 40 },
   ] };
 }
 ENEMY_CATEGORIES.mc_monster = {

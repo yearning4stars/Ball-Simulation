@@ -24,6 +24,17 @@ const SOUND_CONFIG = {
     pillagerReload: ["assets/sfx/pillager/pillagerreload001.ogg", "assets/sfx/pillager/pillagerreload002.ogg"],
     pillagerShoot: ["assets/sfx/pillager/pillagershoot001.mp3", "assets/sfx/pillager/pillagershoot002.mp3"],
     pillagerHurt: ["assets/sfx/pillager/pillagerhurt001.ogg", "assets/sfx/pillager/pillagerhurt002.ogg"],
+    // เสียง Illusioner (ใส่ไฟล์ไว้ที่ assets/sfx/illusioner/ ชื่อไฟล์ต้องตัวพิมพ์เล็ก-ใหญ่ตรงกับด้านล่าง)
+    illusionerShoot: "assets/sfx/illusioner/IllusionerShoot.ogg",                 // เริ่มท่ายิง (เล็ง)
+    illusionerArrow: "assets/sfx/illusioner/IllusionerArrowLaunch.ogg",           // ปล่อยธนู
+    illusionerCloneArrow: "assets/sfx/illusioner/IllusionerCloneArrow.ogg",       // ร่างเงายิงธนู
+    illusionerCloneSummon: "assets/sfx/illusioner/IllusionerCloneSummon.ogg",     // เรียกร่างเงา
+    illusionerCloneDespawn: "assets/sfx/illusioner/IllusionerCloneDespawn.ogg",   // ร่างเงาหาย/โดนตี
+    illusionerFireworkLaunch: "assets/sfx/illusioner/IllusionerFireworkLaunch.ogg",     // ร่างจริงปล่อยธนูพลุ
+    illusionerFireworkImpact: "assets/sfx/illusioner/IllusionerFireworkImpact.ogg",     // ธนูพลุโดน
+    illusionerFireworkExplosive: "assets/sfx/illusioner/IllusionerFireworkExplosive.ogg", // ธนูพลุระเบิด
+    illusionerDeath: ["assets/sfx/illusioner/IllusionerDeath1.ogg", "assets/sfx/illusioner/IllusionerDeath2.ogg"], // ร่างจริงตาย
+    illusionerThemeEnd: "assets/sfx/illusioner/IllusionerThemeEnd.ogg",           // เพลงจบเมื่อบอสตาย
     pillagerDeath: ["assets/sfx/pillager/pillagerdeath001.ogg", "assets/sfx/pillager/pillagerdeath003.ogg"],
     // singerWave: "assets/sfx/singer-wave.mp3", // คลื่นเสียงของ Singer (ไม่ใส่ = ใช้เสียงสังเคราะห์ของ Singer เอง)
     // shoot: "assets/sfx/shoot.mp3",
@@ -60,6 +71,7 @@ const SOUND_CONFIG = {
     characterOverride: true,
     // ช่วงพักระหว่างคลื่นเพลงจะเล่นต่อเนื่อง ไม่เปลี่ยนเพลง
     files: {
+      illusioner: "assets/music/IllusionerTheme.ogg", // ธีมบอส Illusioner ร่างจริง (คลื่น 20) ผูกไว้ที่ byWave ด้านล่าง
       // boss: "assets/music/my-boss.mp3",
       // wave15: "assets/music/wave15.mp3",
     },
@@ -70,7 +82,7 @@ const SOUND_CONFIG = {
     ],
     boss: "boss",                        // คลื่นที่มีบอส
     finale: "finale",                    // คลื่นสุดท้ายของโหมดที่จำกัดจำนวนคลื่น
-    byWave: { 10: "boss2" },             // เพลงเฉพาะด่าน: เลขคลื่น -> ธีม (ชนะทุกกฎ) เช่น { 3: "zombie", 15: "wave15" }
+    byWave: { 10: "boss2", 20: "illusioner" },             // เพลงเฉพาะด่าน: เลขคลื่น -> ธีม (ชนะทุกกฎ) เช่น { 3: "zombie", 15: "wave15" }
     byCategory: { zombie: "zombie", skibidi: "skibidi" }, // เพลงประจำหมวดศัตรู (ใช้กับคลื่นธรรมดา)
   },
 

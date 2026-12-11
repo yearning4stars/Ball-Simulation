@@ -4,6 +4,7 @@
 function handleEvents(events) {
   for (const e of events) {
     momentCaption(e);
+    illusionerEventSfx(e);
     if (e.type === "hit") {
       spawnParticles(e.x, e.y, "#ffd54a", 10, 260);
       floaters.push({ x: e.x, y: e.y - 10, text: "-" + Math.round(e.amount), life: 0.8 });
@@ -15,6 +16,7 @@ function handleEvents(events) {
       else if (e.sound === "kick") sfx.kick();
       else if (e.sound === "word") sfx.word();
       else if (e.sound === "pillagerShoot") pillagerPlay("pillagerShoot", e.x, e.y);
+      else if (e.sound && e.sound.indexOf("illusioner") === 0) pillagerPlay(e.sound, e.x, e.y);
       else sfx.shoot();
     } else if (e.type === "deflect") {
       spawnParticles(e.x, e.y, "#ffffff", 8, 220);
@@ -774,6 +776,45 @@ function handleEvents(events) {
   }
 }
 
+// ---------- เสียง Illusioner (ไฟล์เสียงใส่ใน assets/sfx/illusioner/ ตั้งชื่อใน js/sound-config.js) ----------
+// ปล่อยธนู = muzzle (sound ที่ตั้งในสกิล) / เริ่มท่ายิง = จับจาก f.cast / เรียกร่างเงา = conjureCast / ร่างเงาหาย = conjure vanish หรือโดนตี
+// ธนูพลุโดน+ระเบิด = explosion (fw) / ร่างจริงตาย = death (ธีมบอสหยุด แล้วเล่นเพลงจบธีม)
+const isIllusioner = (f) => !!(f && f.def && !f.def.decoy && (f.def.__key === "mc_pillager_illusioner" || f.def.__key === "mc_pillager_illusioner2"));
+let cloneVanishAt = 0;
+function cloneDespawnSfx(x, y) { // ร่างเงาหายพร้อมกัน 4 ตัว เล่นครั้งเดียวพอ
+  const now = performance.now();
+  if (now - cloneVanishAt < 200) return;
+  cloneVanishAt = now;
+  pillagerPlay("illusionerCloneDespawn", x, y);
+}
+function illusionerSfx() {
+  if (!battle || labMode || paused || modalPause) return;
+  for (const f of battle.fighters) {
+    if (!isIllusioner(f) || f.hp <= 0) continue;
+    if (f.cast && f.cast !== f._icast && f.cast.sk && f.cast.sk.type === "projectile") pillagerPlay("illusionerShoot", f.x, f.y);
+    f._icast = f.cast || null;
+  }
+}
+function illusionerEventSfx(e) {
+  if (!battle) return;
+  if (e.type === "conjureCast" && e.decoy) pillagerPlay("illusionerCloneSummon", e.x, e.y);
+  else if (e.type === "conjure" && e.vanish && e.decoy) cloneDespawnSfx(e.x, e.y);
+  else if (e.type === "explosion" && e.fw) {
+    pillagerPlay("illusionerFireworkImpact", e.x, e.y);
+    setTimeout(() => { if (battle) pillagerPlay("illusionerFireworkExplosive", e.x, e.y); }, 70);
+  } else if (e.type === "death" && e.fighter) {
+    const f = e.fighter;
+    if (f.def && f.def.decoy) cloneDespawnSfx(f.x, f.y);
+    else if (f.def && f.def.__key === "mc_pillager_illusioner2") { // บอสร่างจริงตาย: เสียงตาย (ดังชัดแม้อยู่ไกล) + หยุดธีมบอส แล้วเล่นเพลงจบ
+      sfx.playAt("illusionerDeath", Math.max(0.6, sfxVolAt(f.x, f.y)));
+      sfx.musicStop(0.3);
+      sfx.playAt("illusionerThemeEnd", 1);
+      const bufs = sfx.buffers && sfx.buffers["sfx:illusionerThemeEnd"];
+      bossEndUntil = performance.now() + ((bufs && bufs[0] && bufs[0].duration) || 0) * 1000;
+    }
+  }
+}
+
 // ---------- เสียง Pillager (ไฟล์เสียงใส่ใน assets/sfx/pillager/ แล้วตั้งชื่อใน js/sound-config.js) ----------
 // ยิง = muzzle (sound: "pillagerShoot") / ตาย = death / สื่อสารกับพวก (ตะโกนเรียก Vindicator / ตอบรับ) = say ที่ผู้พูดเป็น Pillager
 // ที่เหลือจับจากสถานะตัว: เริ่มท่ายิง = ใส่ลูกธนู, เลือดลด = เจ็บ  ทุกเสียงดัง/เบาตามระยะจากกลางจอ
@@ -803,6 +844,7 @@ function pillagerSfx(dt) {
 }
 function updateEffects(dt) {
   pillagerSfx(dt);
+  illusionerSfx();
   if (battle && battle.wave && battle.wave.beacon) { // ประกายเล็กๆ ที่ผู้เล่นที่กำลังได้รับบัฟ Beacon (ยิ่งใกล้ยิ่งถี่)
     for (const f of battle.fighters) if (f.team === 0 && !f.ally && f.hp > 0 && f.beaconS > 0.05 && Math.random() < f.beaconS * dt * 10) spawnParticles(f.x, f.y - f.r * 0.3, "#7ff3e0", 1, 50);
   }
