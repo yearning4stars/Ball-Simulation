@@ -29,7 +29,7 @@ mixin(Battle, class {
     const side = f.x > this.w / 2 ? -1 : 1;
     const gu = { g, name: g.name, owner: f, target: f, x: f.x + side * (f.r + 44), y: f.y, phase: "out", t: 0, facing: -side, acc: 0, tick: 0 };
     if (t.kind === "freeze") {
-      for (const o of this._foes(f)) if (o.hp > 0) o.freezeT = Math.max(o.freezeT, t.dur);
+      for (const o of this._foes(f)) if (o.hp > 0 && !o.def.boss) o.freezeT = Math.max(o.freezeT, t.dur);
       this.guests.push(gu);
     } else if (t.kind === "haste") {
       for (const m of mates) { m.hasteT = Math.max(m.hasteT, t.dur); m.hasteRate = t.rate || 2; }
