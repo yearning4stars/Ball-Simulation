@@ -521,6 +521,42 @@ mixin(Battle, class {
     this.events.push({ type: "conjureCast", x: f.x, y: f.y, decoy: !!sk.spawnDef.decoy });
   }
 
+  // ---------- Arise (Jin-Woo): เรียกอัศวินเงา Igris ----------
+  // "สู้คนเดียว" = ไม่มีเพื่อนร่วมทีมที่เป็นตัวละครจริงเหลืออยู่ (ไม่นับสมุน/พันธมิตร) และมีศัตรูให้สู้
+  _ariseOk(f) {
+    if (!this._foes(f).length) return false;
+    if (this.fighters.some((g) => g !== f && g.team === f.team && g.hp > 0 && !g.minion)) return false;
+    return !this.fighters.some((g) => g.arise && g.owner === f && g.hp > 0); // มีอยู่แล้ว 1 ตัว
+  }
+
+  _arise(f, sk) {
+    if (typeof makeEnemyDef !== "function") return;
+    const def = makeEnemyDef("mc_ally", sk.role || "igris", 1, false, true);
+    const tg = this._target(f);
+    const side = tg && tg.x < f.x ? 1 : -1; // โผล่ด้านหลังเจ้าของ (ฝั่งตรงข้ามศัตรู)
+    const x = Math.max(def.radius, Math.min(this.w - def.radius, f.x + side * (f.r + def.radius + 14)));
+    const y = Math.max(def.radius, Math.min(this.h - def.radius, f.y));
+    const g = this._makeFighter(Object.assign({}, def), x, y, side > 0 ? 0 : Math.PI);
+    g.team = f.team; g.idx = -1; g.skin = def.skin; g.isEnemy = true;
+    g.ally = true; g.minion = true; g.arise = true; g.owner = f; g.life = sk.time || 45;
+    if (tg && tg.team !== f.team) g.focus = { target: tg, t: 6, by: f };
+    g.cds = g.cds.map(() => 0.4);
+    this.fighters.push(g);
+    this.events.push({ type: "arise", x, y, ox: f.x, oy: f.y, name: def.name, color: def.color });
+  }
+
+  // อัศวินเงาหายไปเมื่อหมดเวลา หรือเจ้าของตาย (ใช้ได้ทุกโหมด ไม่ใช่เฉพาะคลื่น)
+  _tickArise(dt) {
+    for (const f of this.fighters) {
+      if (!f.arise || f.hp <= 0) continue;
+      f.life -= dt;
+      if (f.life <= 0 || !f.owner || f.owner.hp <= 0) {
+        f.hp = 0;
+        this.events.push({ type: "conjure", x: f.x, y: f.y, color: f.def.color, vanish: true });
+      }
+    }
+  }
+
   // ---------- Enchanter ----------
   _enchantTargets(f, sk) {
     return this.fighters

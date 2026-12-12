@@ -121,6 +121,23 @@ function jwEvent(e) {
   if (e.type === "shadowWarp" && isJwFx(e.owner)) jwWarpFx(e);
   else if (e.type === "slashFx" && /^jw_/.test(e.fx || "")) jwSlashSpark(e);
   else if (e.type === "wave" && e.style === "monarch") jwDomainFx(e);
+  else if (e.type === "arise") jwAriseFx(e);
+}
+
+// Arise: เงาม่วงพุ่งขึ้นจากพื้น วงรูนแดงเข้ม แล้วอัศวินเงาโผล่ขึ้นมา
+function jwAriseFx(e) {
+  illRune(e.x, e.y, 110, "190,40,60", 1.0, { pts: 6, spin: 2 });
+  illRune(e.x, e.y, 64, "235,200,255", 0.8, { pts: 4, spin: -3 });
+  illRing(e.x, e.y, 150, "138,77,255", 0.8, 6, { flat: 0.7 });
+  illRing(e.x, e.y, 80, "255,120,140", 0.6, 3, { flat: 0.7, delay: 0.1 });
+  illSparks(e.x, e.y, "#8a4dff", 30, 300, { ang: -Math.PI / 2, spread: 1.1, g: -160, life: 1.0, size: 3.2 });
+  illSparks(e.x, e.y, "#d62a44", 16, 220, { ang: -Math.PI / 2, spread: 1.4, g: -110, life: 0.8, size: 2.6 });
+  spawnParticles(e.x, e.y, "#12062a", 26, 260);
+  if (e.ox !== undefined) illSparks(e.ox, e.oy, "#6a3ad8", 12, 200, { life: 0.6, g: -60 }); // เจ้าของร่ายอยู่
+  floaters.push({ x: e.x, y: e.y - 70, text: "ARISE!", life: 1.3, color: "#c9a8ff", size: 34 });
+  sfx.dash();
+  shake = Math.max(shake, 6);
+  screenFlash = Math.max(screenFlash, 0.08);
 }
 
 // ออร่าเงาใต้เท้า: วงเงาเต้นช้าๆ + ควันม่วงลอยขึ้นเป็นระยะ (วาดก่อนตัวละคร จึงอยู่ด้านหลัง)

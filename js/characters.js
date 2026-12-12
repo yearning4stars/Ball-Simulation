@@ -1572,6 +1572,19 @@ const CHARACTERS = {
     },
     skills: [
       {
+        // Arise: ตอนสู้คนเดียว (ไม่มีเพื่อนร่วมทีมตัวจริง) เรียก Igris อัศวินเงามาช่วยสู้ ตายหรือหมดเวลาแล้วเรียกใหม่ได้ (ต้องเป็นสกิลแรกในลิสต์ = ลำดับความสำคัญสูงสุด)
+        type: "arise",
+        name: "Arise: Igris",
+        icon: "🗡️",
+        role: "igris",
+        time: 45,
+        cooldown: 8,
+        initialCooldown: 1.2,
+        frame: "idle",
+        duration: 0.9,
+        fireDelay: 0.45,
+      },
+      {
         // วาร์ปเงา: หายไปโผล่หลังศัตรูทันที แล้วท่าฟันรัวพร้อมใช้ทันที
         type: "shadowwarp",
         name: "วาร์ปเงา",

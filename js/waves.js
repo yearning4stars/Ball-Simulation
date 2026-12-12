@@ -418,6 +418,11 @@ ENEMY_CATEGORIES.mc_ally = {
   roles: {
     irongolem: { name: "Iron Golem", color: "#cfd3d6", hp: 170, speed: 70, radius: 36, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ทุบ", cooldown: 1.7, reach: 92, arcDeg: 130, maxRange: 110, damage: 14, knockback: 520 })] },
     wolf: { name: "Wolf", color: "#b9b9b9", hp: 24, speed: 160, radius: 17, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กัด", cooldown: 0.85, initialCooldown: 0.3, reach: 52, arcDeg: 100, step: 160, maxRange: 66, damage: 5, knockback: 60 })] },
+    // Igris (อัศวินเงา ของ Jin-Woo): ถูกเรียกด้วยท่า "Arise" ตอน Jin-Woo สู้คนเดียว ใส่รูปที่ assets/allies/igris.png (ไม่มี = บอลสีแดงเข้ม)
+    igris: { name: "Igris", color: "#b3202e", hp: 95, speed: 185, radius: 40, skills: [
+      Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันรัวอัศวิน", combo: { hits: 3, every: 0.12, finalMult: 1.8, knock: 40, fxCycle: ["jw_cut", "jw_cross"], finalFx: "jw_thrust" }, cooldown: 3.2, initialCooldown: 0.8, duration: 0.55, fireDelay: 0.1, reach: 120, arcDeg: 120, step: 700, maxRange: 190, damage: 4, knockback: 120 }),
+      Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันดาบ", fx: "jw_slash", cooldown: 1.1, initialCooldown: 0.3, duration: 0.4, fireDelay: 0.16, reach: 115, arcDeg: 110, step: 560, maxRange: 150, damage: 7, knockback: 100 }),
+    ] },
     bee: { name: "Bee", color: "#f2c230", hp: 9, speed: 195, radius: 12, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ต่อย", cooldown: 0.7, initialCooldown: 0.2, reach: 40, arcDeg: 90, step: 140, maxRange: 52, damage: 3, knockback: 20 })] },
   },
 };

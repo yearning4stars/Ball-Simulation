@@ -97,6 +97,8 @@ mixin(Battle, class {
         this._riftSlashRun(f, enemy, sk, c, dt);
       } else if (sk.type === "riftdash") {
         this._riftDashRun(f, enemy, sk, c, dt);
+      } else if (sk.type === "arise") { // Arise: เรียกอัศวินเงามาช่วยสู้ (Jin-Woo)
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._arise(f, sk); }
       } else if (sk.type === "summon") {
         if (!c.fired && c.t >= (sk.fireDelay || 0)) {
           c.fired = true;
@@ -180,6 +182,7 @@ mixin(Battle, class {
       if (s2.requires === "lunge" && (!f.lunge || this.flowers.some((fl) => fl.owner === f) || this._stabReady(f, enemy))) continue;
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
       if (s2.closeRange && this._nearestFoeDist(f) > s2.closeRange) continue; // สกิลหนี: ใช้เมื่อศัตรูเข้ามาใกล้เท่านั้น
+      if (s2.type === "arise" && !this._ariseOk(f)) continue; // เรียกได้เฉพาะตอนสู้คนเดียว และยังไม่มีอัศวินเงาอยู่
       if (s2.type === "darkness" && this.darkness) continue; // มืดอยู่แล้ว
       if (s2.type === "darkvolley" && (this.darkness || !this._foes(f).length)) continue; // มืดอยู่แล้ว / ไม่มีศัตรู
       if (s2.type === "shadowwarp" && !s2.free && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปเงาได้เฉพาะในความมืดของตัวเอง (free = วาร์ปได้ตลอด เช่น Enderman)

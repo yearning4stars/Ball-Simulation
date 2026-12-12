@@ -475,6 +475,7 @@ class Battle {
     this._updateDarkness(dt);
     if (this.wave) { this._tickMinions(dt); this._tickFinale(dt); this._tickSurvival(dt); }
     this._tickFire(dt);
+    this._tickArise(dt);
     this._checkWinner();
   }
 }
