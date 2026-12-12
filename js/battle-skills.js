@@ -441,6 +441,7 @@ mixin(Battle, class {
       f.guardReduce = sk.guard.reduce;
       this.events.push({ type: "block", x: f.x, y: f.y });
     }
+    if (sk.combo) { this._slashCombo(f, enemy, sk, c, dt); return; }
     if (c.fired) return;
     const dx = enemy.x - f.x;
     const dy = enemy.y - f.y;
@@ -456,6 +457,32 @@ mixin(Battle, class {
       c.fired = true;
       this._slashStrike(f, sk, c);
     }
+  }
+
+  // ฟันรัว (sk.combo = {hits, every, finalMult}): ฟันถี่ๆ ติดกัน hits ครั้งห่างกัน every วินาที ตามติดเป้าตลอด
+  // สลับฟันซ้าย/ขวาเป็นรอยไขว้ ทุกครั้งเบา (กระเด็นน้อย ไม่ผลักเป้าหลุด) ครั้งสุดท้ายแรง finalMult เท่า + เลือดไหล/แรงผลักเต็ม
+  _slashCombo(f, enemy, sk, c, dt) {
+    const cb = sk.combo;
+    c.hitsDone = c.hitsDone || 0;
+    c.nextHit = c.nextHit === undefined ? (sk.fireDelay || 0) : c.nextHit;
+    if (c.hitsDone >= cb.hits) return;
+    const dx = enemy.x - f.x, dy = enemy.y - f.y, d = Math.hypot(dx, dy) || 1;
+    const stand = f.r + enemy.r + (sk.reach || 100) * 0.45;
+    if (sk.step && d > stand) { // ตามติดเป้าไปฟันไป
+      const mv = Math.min(sk.step * dt, d - stand);
+      f.x = Math.max(f.r, Math.min(this.w - f.r, f.x + (dx / d) * mv));
+      f.y = Math.max(f.r, Math.min(this.h - f.r, f.y + (dy / d) * mv));
+    }
+    if (c.t < c.nextHit) return;
+    const last = c.hitsDone === cb.hits - 1;
+    c.ang = Math.atan2(dy, dx) + (c.hitsDone % 2 ? 0.55 : -0.55) * (last ? 0 : 1); // ฟันสลับซ้ายขวา ครั้งสุดท้ายฟันตรง
+    const hit = last
+      ? Object.assign({}, sk, { damage: sk.damage * (cb.finalMult || 2) })
+      : Object.assign({}, sk, { knockback: cb.knock || 30, bleed: 0 });
+    this._slashStrike(f, hit, c);
+    c.fired = true;
+    c.hitsDone++;
+    c.nextHit += cb.every;
   }
 
   _slashStrike(f, sk, c) {

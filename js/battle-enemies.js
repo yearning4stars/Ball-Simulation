@@ -477,7 +477,7 @@ mixin(Battle, class {
       f.y = Math.max(f.r, Math.min(this.h - f.r, enemy.y + Math.sin(a) * d));
       f.phaseT = Math.max(f.phaseT || 0, sk.phase || 0.3);
       f.knockX = 0; f.knockY = 0;
-      for (let i = 0; i < f.skills.length; i++) if (sk.then && f.skills[i].type === sk.then) f.cds[i] = Math.min(f.cds[i], 0.1); // ทุบทันทีหลังโผล่
+      for (let i = 0; i < f.skills.length; i++) if (sk.then && f.skills[i].type === sk.then && (!sk.thenCombo || f.skills[i].combo)) f.cds[i] = Math.min(f.cds[i], 0.1); // ทุบทันทีหลังโผล่
       this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y, ender: !!sk.ender });
       return;
     }
