@@ -1564,18 +1564,20 @@ const CHARACTERS = {
     toughMax: 0.35, // พาสซีฟ "ไม่ยอมแพ้": เลือดน้อยยิ่งโดนดาเมจลด (สูงสุด 35%)
     toughKnock: 0.6,
     // ระบบเลเวล (โหมดคลื่น/Raid): เริ่ม Lv.0 ฆ่า 1 ตัว = +1 เลเวล  ต่อเลเวล: เลือดสูงสุด +hp, ดาเมจ +dmg (x100 = %), ฟื้นเลือด +heal  เลเวลเกิน soft โตช้าลงเหลือ 30%
-    // dualAt = เลเวลที่ปลดล็อกสกิลทั้งชุด + มีดคู่ (Kasaka's Venom Fang ขาว / Knight Killer แดง) ต่ำกว่านี้ (เฉพาะโหมดคลื่น) ใช้ได้แค่ "ฟันธรรมดา" ด้วยมีดสั้นธรรมดา
+    // dualAt = เลเวลที่ปลดล็อกมีดคู่ + สกิลชุดแรก (Kasaka's Venom Fang ขาว / Knight Killer แดง) ต่ำกว่านี้ (เฉพาะโหมดคลื่น) ใช้ได้แค่ "ฟันธรรมดา" ด้วยมีดสั้นธรรมดา
     jwLevel: {
       hp: 3, dmg: 0.03, heal: 2, soft: 30, dualAt: 10,
       // Lv 0-9: ใช้เฉพาะสกิล "ฟันธรรมดา" ด้วยมีดสั้น (รอยฟันสีเหล็ก fx jw_slash@s)  basicFx = รอยฟันของมีดสั้นธรรมดา
       basicFx: "jw_slash@s",
       // Lv 10+: ฟันธรรมดากลายเป็นฟันคู่ (Venom Fang ขาว -> Knight Killer แดง) และท่าฟันรัวสลับขาว/แดง
       dualBasic: { type: "slash", name: "ฟันคู่ (Venom Fang + Knight Killer)", cooldown: 0.9, initialCooldown: 0.4, frame: "slash", duration: 0.45, fireDelay: 0.1, reach: 105, arcDeg: 110, step: 550, maxRange: 160, damage: 4, knockback: 90, combo: { hits: 2, every: 0.14, finalMult: 1, knock: 60, fxCycle: ["jw_rise@w"], finalFx: "jw_cut@r" } },
+      // ระดับที่ปลดล็อกแต่ละสกิล (เฉพาะโหมดคลื่น) ไม่ระบุ = ปลดที่ dualAt  ท่าที่ไม่อยู่ในลิสต์นี้แต่อยู่ในชุดสกิลจะปลดที่ dualAt
+      unlock: { "ฟันรัว (8 ครั้ง)": 10, "หายตัว": 10, "Bloodlust": 10, "วาร์ปเงา": 30, "Arise: Igris": 30 },
       comboFx: { fxCycle: ["jw_cut@w", "jw_cut@r", "jw_rise@w", "jw_rise@r", "jw_cross@w", "jw_cross@r", "jw_thrust@w", "jw_thrust@r"], finalFx: "jw_final@x" },
     },
     passives: [
       { name: "ไม่ยอมแพ้", desc: "เลือดยิ่งน้อย ยิ่งโดนดาเมจลดและกระเด็นยาก (ลดสูงสุด 35% / 60%)" },
-      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0-9 ใช้ได้แค่ฟันธรรมดาด้วยมีดสั้น Lv.10 ปลดล็อกสกิลทั้งชุดและมีดคู่ Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) ใช้ในโหมดคลื่น/Raid" },
+      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0-9 ใช้ได้แค่ฟันธรรมดาด้วยมีดสั้น Lv.10 ปลดล็อกฟันรัว/หายตัว/Bloodlust และมีดคู่ (วาร์ปเงา/Arise ปลดที่ Lv.30) Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) ใช้ในโหมดคลื่น/Raid" },
     ],
     frames: {
       idle: "assets/characters/jinwoo/idle.png",
@@ -1631,23 +1633,37 @@ const CHARACTERS = {
         bleedDps: 3,
       },
       {
-        // Monarch's Domain: คลื่นพลังรอบตัวผลักศัตรูออกและทำลายกระสุนทุกอย่างที่เข้ามา
-        type: "shockwave",
-        name: "Monarch's Domain",
-        style: "monarch",
-        cooldown: 13,
-        initialCooldown: 5,
+        // หายตัว: ศัตรูมองไม่เห็น/ล็อกเป้าไม่ได้ชั่วครู่ วิ่งเร็วขึ้น พอโจมตี (หรือหมดเวลา) ก็โผล่ตัว ถ้าโผล่ด้วยการโจมตี ฟันแรงขึ้นช่วงสั้นๆ (ซุ่มโจมตี)
+        type: "vanish",
+        name: "หายตัว",
+        icon: "👤",
+        cooldown: 12,
+        initialCooldown: 3,
         frame: "idle",
-        duration: 0.8,
-        fireDelay: 0.35,
-        damage: 11,
-        damageFar: 6,
-        waveSpeed: 900,
-        waveRange: 460,
-        waveArcDeg: 360,
-        knockback: 420,
-        projectileEffect: "stop",
-        maxRange: 320, // ใช้เมื่อศัตรูเข้ามาใกล้เท่านั้น
+        duration: 0.35,
+        fireDelay: 0.15,
+        vanishDur: 3,
+        speedMult: 1.4,
+        ambushMult: 1.6,
+        ambushDur: 2.5,
+        useBelow: 0.6, // ใช้เมื่อเลือดต่ำกว่า 60% หรือโดนล้อมตั้งแต่ 2 ตัวขึ้นไป
+        surround: 2,
+        surroundRange: 260,
+      },
+      {
+        // Bloodlust: ศัตรู (ยกเว้นบอส) ในระยะ ถูกลดสถานะลง 50% ชั่วครู่ = ดาเมจที่ทำ / ความเร็วเดิน / ความถี่โจมตี (คูลดาวน์เดินช้าลง) เหลือครึ่งเดียว
+        type: "bloodlust",
+        name: "Bloodlust",
+        icon: "🩸",
+        cooldown: 14,
+        initialCooldown: 4,
+        frame: "idle",
+        duration: 0.7,
+        fireDelay: 0.3,
+        range: 460,
+        debuffDur: 8,
+        mult: 0.5,
+        minFoes: 1, // ต้องมีศัตรูที่ไม่ใช่บอสในระยะ และยังไม่ติดสถานะนี้อย่างน้อยกี่ตัว
       },
       {
         type: "slash",

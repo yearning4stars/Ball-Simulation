@@ -98,7 +98,7 @@ mixin(Battle, class {
 
   // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
   _out(f, dmg) {
-    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f)));
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.ambushT > 0 ? f.ambushMult : 1)));
   }
 
   // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)
@@ -316,21 +316,52 @@ mixin(Battle, class {
     return c && f.jwLv ? 1 + c.dmg * this._jwEff(f.jwLv, c) : 1;
   }
 
-  // ชุดสกิลตามเลเวล (เฉพาะโหมดคลื่น): ต่ำกว่า dualAt = ฟันธรรมดาอย่างเดียว / ตั้งแต่ dualAt = สกิลทั้งชุด + มีดคู่ขาว/แดง
-  // สลับตอนไม่ได้ร่ายท่าอยู่เท่านั้น (ไม่ตัดท่ากลางคัน)
+  // ชุดสกิลตามเลเวล (เฉพาะโหมดคลื่น): ต่ำกว่า dualAt = ฟันธรรมดาด้วยมีดสั้นอย่างเดียว / ตั้งแต่ dualAt = มีดคู่ขาว/แดง + สกิลที่ปลดแล้วตาม c.unlock
+  // สลับได้ทันทีแม้กำลังร่ายท่า (ท่าที่ร่ายอยู่ถือ def ของตัวเองจนจบ) คูลดาวน์ของท่าที่มีอยู่เดิมไม่ถูกรีเซ็ต
   _jwTier(f) {
     const c = f.def.jwLevel;
-    if (!this.wave || f.cast) return;
-    const tier = (f.jwLv || 0) >= c.dualAt ? 1 : 0;
-    if (f._jwTier === tier) return;
-    f._jwTier = tier;
-    const all = skillsOf(f.def), base = all.find((sk) => sk.name === "ฟันธรรมดา");
-    if (tier === 0) f.skills = [Object.assign({}, base, { fx: c.basicFx })]; // มีดสั้นธรรมดาเล่มเดียว
+    if (!this.wave) return;
+    const lv = f.jwLv || 0, all = skillsOf(f.def), base = all.find((sk) => sk.name === "ฟันธรรมดา");
+    const open = lv < c.dualAt ? [] : all.filter((sk) => sk !== base && lv >= (c.unlock[sk.name] !== undefined ? c.unlock[sk.name] : c.dualAt));
+    const key = (lv >= c.dualAt ? "d:" : "s:") + open.map((sk) => sk.name).join("|");
+    if (f._jwKey === key) return;
+    const old = {};
+    if (f._jwKey !== undefined) f.skills.forEach((sk, i) => { old[sk.name] = f.cds[i]; });
+    f._jwKey = key;
+    if (lv < c.dualAt) f.skills = [Object.assign({}, base, { fx: c.basicFx })]; // มีดสั้นธรรมดาเล่มเดียว
     else {
-      const full = all.filter((sk) => sk !== base).map((sk) => (sk.type === "slash" && sk.combo ? Object.assign({}, sk, { combo: Object.assign({}, sk.combo, c.comboFx) }) : sk));
-      f.skills = [Object.assign({}, base, c.dualBasic)].concat(full); // ฟันธรรมดากลายเป็นฟันคู่ + สกิลทั้งชุด
+      const set = open.map((sk) => (sk.type === "slash" && sk.combo ? Object.assign({}, sk, { combo: Object.assign({}, sk.combo, c.comboFx) }) : sk));
+      f.skills = [Object.assign({}, base, c.dualBasic)].concat(set); // ฟันธรรมดากลายเป็นฟันคู่ + สกิลที่ปลดแล้ว
     }
-    f.cds = f.skills.map((sk, i) => (sk.initialCooldown !== undefined ? Math.min(sk.initialCooldown, 1.5 + i * 0.5) : 1 + i * 0.5));
+    f.cds = f.skills.map((sk, i) => (old[sk.name] !== undefined ? old[sk.name] : sk.initialCooldown !== undefined ? Math.min(sk.initialCooldown, 1.5 + i * 0.5) : 1 + i * 0.5));
+  }
+
+  // Bloodlust: ศัตรูที่ไม่ใช่บอสในระยะ (และยังไม่ติด)
+  _bloodTargets(f, sk) {
+    return this._foes(f).filter((g) => !g.def.boss && !(g.bloodT > 0) && Math.hypot(g.x - f.x, g.y - f.y) - g.r <= (sk.range || 460));
+  }
+
+  // ลดสถานะ: ดาเมจที่ทำ (_out) / ความเร็วเดิน / ความเร็วคูลดาวน์ (= ตีถี่) คูณ mult (0.5 = ลด 50%)
+  _bloodlust(f, sk) {
+    const hit = this._bloodTargets(f, sk);
+    for (const g of hit) { g.bloodT = sk.debuffDur || 8; g.bloodMult = sk.mult !== undefined ? sk.mult : 0.5; }
+    this.events.push({ type: "bloodlust", x: f.x, y: f.y, range: sk.range || 460, n: hit.length, owner: f });
+  }
+
+  // หายตัว: ศัตรูล็อกเป้า Jin-Woo ไม่ได้ (_target ข้ามตัวที่ vanishT > 0) วิ่งเร็วขึ้น
+  _vanish(f, sk) {
+    f.vanishT = sk.vanishDur || 3;
+    f.vanishSpeed = sk.speedMult || 1.4;
+    f.ambushMult = sk.ambushMult || 1.6;
+    f.ambushDur = sk.ambushDur || 2.5;
+    this.events.push({ type: "vanish", x: f.x, y: f.y, owner: f });
+  }
+
+  // โจมตีระหว่างหายตัว = โผล่ตัว + ซุ่มโจมตี (ดาเมจ x ambushMult ช่วง ambushDur วินาที)
+  _vanishBreak(f) {
+    f.vanishT = 0;
+    f.ambushT = f.ambushDur || 2.5;
+    this.events.push({ type: "vanishBreak", x: f.x, y: f.y, owner: f });
   }
 
   // victim ตาย: Jin-Woo ที่อยู่คนละทีมกับเหยื่อได้เลเวล ถ้าเขาเป็นคนฆ่า (ใช้สกิลภายใน 3 วิ) หรือสู้คนเดียว (Igris ฆ่าก็นับ)
@@ -349,7 +380,7 @@ mixin(Battle, class {
       const gain = newMax - g.maxHp;
       g.maxHp = newMax;
       g.hp = Math.min(newMax, g.hp + Math.max(0, gain) + c.heal); // เพิ่มเลือดสูงสุด + ฟื้นเลือดเล็กน้อยทุกครั้งที่อัพ
-      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g, dual: g.jwLv === c.dualAt });
+      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g, dual: g.jwLv === c.dualAt, unlocked: skillsOf(g.def).filter((sk) => sk.name !== "ฟันธรรมดา" && (c.unlock[sk.name] !== undefined ? c.unlock[sk.name] : c.dualAt) === g.jwLv).map((sk) => sk.name) });
     }
   }
 

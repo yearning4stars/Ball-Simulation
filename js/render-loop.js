@@ -60,8 +60,10 @@ function render() {
       if (f.reinforce) drawReinforceMark(f); // กองเสริมของกัปตัน: วงแดงทองใต้เท้า
       if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
       if (isJwFx(f)) drawJwAura(f); // ออร่าเงาของ Jin-Woo อยู่หลังตัว
+      if (f.vanishT > 0 && isJwFx(f)) ctx.globalAlpha = 0.2 + 0.08 * Math.sin(performance.now() / 90); // หายตัว: จางเกือบมองไม่เห็น
       drawFighter(f, keyOf(f.def));
       ctx.globalAlpha = 1;
+      if (f.bloodT > 0) drawBloodMark(f); // ติด Bloodlust
       if (isJwFx(f)) { drawJwWeapons(f); drawJwLevel(f); } // มีดสั้น + ป้ายเลเวลของ Jin-Woo
       drawTotemMark(f); // Totem พร้อมใช้ / แตกแล้ว เหนือหัว
       if (f.isEnemy && !f.def.decoy) drawEnemyBar(f);

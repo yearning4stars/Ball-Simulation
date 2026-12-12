@@ -108,12 +108,13 @@ class Battle {
   // เป้าหมายหลักของ f = ศัตรูที่อยู่ใกล้ที่สุด
   _target(f) {
     if (f.duel && f.duel.target.hp > 0) return f.duel.target; // ดวลอยู่: เล็งแต่คู่ดวล
-    if (f.focus && f.focus.t > 0 && f.focus.target.hp > 0 && f.focus.target.team !== f.team && !this._shadowed(f.focus.target, f)) return f.focus.target; // กองโจมตี: เพื่อนเรียก/ขอความช่วยเหลือให้โฟกัสคนนี้ (_squad)
+    if (f.focus && f.focus.t > 0 && f.focus.target.hp > 0 && f.focus.target.team !== f.team && !this._shadowed(f.focus.target, f) && !(f.focus.target.vanishT > 0)) return f.focus.target; // กองโจมตี: เพื่อนเรียก/ขอความช่วยเหลือให้โฟกัสคนนี้ (_squad)
     let best = null;
     let bd = Infinity;
     let hidden = false;
     for (const g of this._foes(f)) {
       if (this._shadowed(g, f)) { hidden = true; continue; } // อยู่ในเงา ไกลเกิน: ล็อกเป้าไม่ได้
+      if (g.vanishT > 0) { hidden = true; continue; } // หายตัวอยู่ (Jin-Woo): ล็อกเป้าไม่ได้
       let d = Math.hypot(g.x - f.x, g.y - f.y);
       if (this.map && !this._los(f, g)) d = d * 1.6 + 120; // อีกฝั่งกำแพงบังอยู่: ให้ความสำคัญกับคนที่เห็นกันตรงๆ ก่อน
       if (d < bd) { bd = d; best = g; }
@@ -328,6 +329,9 @@ class Battle {
       f.facing = enemy.x >= f.x ? 1 : -1;
       f.hitFlash = Math.max(0, f.hitFlash - dt);
       if (f.phaseT > 0) f.phaseT = Math.max(0, f.phaseT - dt);
+      if (f.bloodT > 0) f.bloodT = Math.max(0, f.bloodT - dt); // Bloodlust (Jin-Woo): ลดสถานะ
+      if (f.vanishT > 0) f.vanishT = Math.max(0, f.vanishT - dt); // หายตัว
+      if (f.ambushT > 0) f.ambushT = Math.max(0, f.ambushT - dt); // ซุ่มโจมตี
       // เวลาที่ตัวนี้ "รู้สึก": ถูกชะลอ (ts) และ/หรือเร่งเอง (rate)
       // cdt = นาฬิกาของสกิลที่กำลังร่าย (ไม่คูณ rate เพราะ duration ของเร่งเวลาเป็นวินาทีจริง)
       const ts = this._timeScale(f.x, f.y, f);
@@ -395,7 +399,7 @@ class Battle {
       const tcd = 1 - (f.def.tiredCd !== undefined ? f.def.tiredCd : 0.5) * this._fatigue(f); // เหนื่อย = คูลดาวน์เดินช้าลง
       for (let i = 0; i < f.cds.length; i++) {
         const rush = f.skills[i].hpRush ? 1 + (f.skills[i].hpRush - 1) * lost : 1;
-        f.cds[i] -= fdt * slow * rush * tcd * (f.bannerT > 0 ? f.bannerMult : 1); // ในวงธงกัปตัน: คูลดาวน์เดินเร็วขึ้น = ตีถี่ขึ้น
+        f.cds[i] -= fdt * slow * rush * tcd * (f.bannerT > 0 ? f.bannerMult : 1) * (f.bloodT > 0 ? f.bloodMult : 1); // ในวงธงกัปตัน: คูลดาวน์เดินเร็วขึ้น = ตีถี่ขึ้น
       }
       f.kickCd = Math.max(0, f.kickCd - fdt);
       f.ramCd = Math.max(0, f.ramCd - fdt);

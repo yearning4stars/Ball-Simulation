@@ -136,6 +136,9 @@ function jwEvent(e) {
   else if (e.type === "wave" && e.style === "monarch") jwDomainFx(e);
   else if (e.type === "arise") jwAriseFx(e);
   else if (e.type === "jwLevel") jwLevelFx(e);
+  else if (e.type === "bloodlust") jwBloodFx(e);
+  else if (e.type === "vanish") jwVanishFx(e, true);
+  else if (e.type === "vanishBreak") jwVanishFx(e, false);
 }
 
 // เลเวลอัพ: คอลัมน์แสงม่วงพุ่งขึ้น + ตัวอักษร LEVEL UP
@@ -143,6 +146,7 @@ function jwLevelFx(e) {
   illRing(e.x, e.y, 120, "138,77,255", 0.6, 4, { flat: 0.7 });
   illSparks(e.x, e.y, "#c9a8ff", 14, 260, { ang: -Math.PI / 2, spread: 0.9, g: -140, life: 0.8, size: 3 });
   floaters.push({ x: e.x, y: e.y - 78, text: "LEVEL UP! Lv." + e.lv, life: 1.1, color: "#d9c2ff", size: 26 });
+  if (e.unlocked && e.unlocked.length) floaters.push({ x: e.x, y: e.y - 140, text: "ปลดล็อก: " + e.unlocked.join(", "), life: 2.2, color: "#ffd9a8", size: 22 });
   if (e.dual) { // ปลดล็อกมีดคู่: Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) + สกิลทั้งชุด
     illRing(e.x, e.y, 200, "240,245,255", 0.8, 6, { flat: 0.7 });
     illRing(e.x, e.y, 150, "255,40,60", 0.8, 6, { flat: 0.7, delay: 0.1 });
@@ -154,15 +158,59 @@ function jwLevelFx(e) {
   }
 }
 
+// Bloodlust: คลื่นแดงเข้มแผ่ออกถึงระยะ + ควันแดงลอยขึ้น
+function jwBloodFx(e) {
+  illRing(e.x, e.y, e.range, "200,20,40", 0.8, 9, { flat: 0.78 });
+  illRing(e.x, e.y, e.range * 0.65, "255,60,80", 0.7, 5, { flat: 0.78, delay: 0.08 });
+  illRing(e.x, e.y, e.range * 0.3, "255,200,200", 0.5, 3, { flat: 0.78, delay: 0.16 });
+  illRune(e.x, e.y, 150, "220,30,50", 1.0, { pts: 5, spin: -2 });
+  illSparks(e.x, e.y, "#ff2a3a", 34, 320, { life: 1.0, g: -130, size: 3.2 });
+  spawnParticles(e.x, e.y, "#3a0610", 30, 300);
+  floaters.push({ x: e.x, y: e.y - 78, text: "BLOODLUST", life: 1.2, color: "#ff5a6a", size: 30 });
+  shake = Math.max(shake, 8);
+  screenFlash = Math.max(screenFlash, 0.1);
+}
+
+// ศัตรูที่ติด Bloodlust: วงแดงเต้นใต้เท้า + หยดเลือดลอยขึ้น + ลูกศรลง (วาดในพิกัดโลก เรียกจาก render-loop)
+function drawBloodMark(f) {
+  if (!(f.bloodT > 0) || f.hp <= 0) return;
+  const t = performance.now() / 1000, p = 0.5 + 0.5 * Math.sin(t * 5 + f.x * 0.02);
+  ctx.save();
+  ctx.translate(f.x, f.y + f.r * 0.8); ctx.scale(1, 0.34);
+  ctx.strokeStyle = "rgba(255,40,60," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4; ctx.shadowColor = "#ff1030"; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(0, 0, f.r * (1.0 + 0.1 * p), 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.font = "800 13px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.strokeText("▼ -50%", f.x, f.y - f.r - 24);
+  ctx.fillStyle = "#ff6070"; ctx.fillText("▼ -50%", f.x, f.y - f.r - 24);
+  ctx.restore();
+}
+
+// หายตัว / โผล่ตัว: ควันเงาม่วงดำ + ภาพเงาตกค้าง (start = ตอนหาย, ไม่ใช่ = ตอนโผล่ด้วยการโจมตี)
+function jwVanishFx(e, start) {
+  const f = e.owner;
+  const key = typeof charKey === "function" && f ? charKey(f.def) : null;
+  if (key && start) ghosts.push({ key, x: e.x, y: e.y, r: f.r, vy: 0, facing: f.facing, frame: "idle", form: f.form, life: 0.4, tint: "violet" });
+  illDust(e.x, e.y, 16, 170, "rgba(40,12,90,0.85)");
+  illRing(e.x, e.y, start ? 110 : 140, start ? "110,60,210" : "255,60,80", 0.45, 5, { flat: 0.8 });
+  illSparks(e.x, e.y, start ? "#9a6cff" : "#ff5a6a", 16, 320, { life: 0.5, g: -60 });
+  spawnParticles(e.x, e.y, "#12062a", 18, 240);
+  if (!start && f && f.ambushMult) floaters.push({ x: e.x, y: e.y - 70, text: "AMBUSH!", life: 0.9, color: "#ff8a98", size: 26 });
+  shake = Math.max(shake, start ? 2 : 5);
+}
+
 // อาวุธในมือ: Lv ต่ำ = มีดสั้นธรรมดา 1 เล่ม / ตั้งแต่ Lv ปลดล็อก = มีดคู่ (Venom Fang ขาวซ้าย, Knight Killer แดงขวา) แกว่งตามท่าฟัน
 function drawJwWeapons(f) {
   const c = f.def.jwLevel;
   if (!c || f.hp <= 0) return;
   const dual = (f.jwLv || 0) >= c.dualAt;
+  const vis = f.vanishT > 0 ? 0.2 : 1; // หายตัวอยู่ = มีดจางตามตัว
   const sw = f.cast && f.cast.sk.type === "slash" ? Math.sin(Math.min(1, f.cast.t / 0.3) * Math.PI) : 0;
   const face = f.facing || 1;
   const draw = (side, pal, len, wid) => {
     ctx.save();
+    ctx.globalAlpha = vis;
     ctx.translate(f.x + face * f.r * 0.8, f.y + f.r * 0.25 + side * f.r * 0.22);
     ctx.rotate((face > 0 ? 0.5 : Math.PI - 0.5) + face * side * sw * 1.5);
     ctx.shadowColor = pal.glow; ctx.shadowBlur = dual ? 14 : 4;
@@ -182,6 +230,7 @@ function drawJwLevel(f) {
   if (!f.def.jwLevel || f.hp <= 0) return;
   const txt = "Lv." + (f.jwLv || 0), y = f.y - f.r - 14;
   ctx.save();
+  if (f.vanishT > 0) ctx.globalAlpha = 0.45;
   ctx.font = "800 18px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   const w = ctx.measureText(txt).width + 14;
   ctx.fillStyle = "rgba(20,6,48,0.78)"; ctx.fillRect(f.x - w / 2, y - 16, w, 22);
@@ -208,7 +257,7 @@ function jwAriseFx(e) {
 
 // ออร่าเงาใต้เท้า: วงเงาเต้นช้าๆ + ควันม่วงลอยขึ้นเป็นระยะ (วาดก่อนตัวละคร จึงอยู่ด้านหลัง)
 function drawJwAura(f) {
-  if (f.hp <= 0) return;
+  if (f.hp <= 0 || f.vanishT > 0) return;
   const t = performance.now() / 1000, p = 0.5 + 0.5 * Math.sin(t * 3 + f.x * 0.01);
   ctx.save();
   ctx.translate(f.x, f.y + f.r * 0.8);

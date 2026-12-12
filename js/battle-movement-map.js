@@ -102,7 +102,7 @@ mixin(Battle, class {
   _move(f, dt) {
     const dashing = f.dashTimer > 0;
     if (dashing) f.dashTimer -= dt;
-    const target = f.def.speed * (f.def.strongest ? f.def.strongest.speedMult : 1) * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * (f.enchantT > 0 && f.enchant ? f.enchant.speed : 1) * (f.reinforce ? 1.12 : 1) * this._moveFatigue(f);
+    const target = f.def.speed * (f.def.strongest ? f.def.strongest.speedMult : 1) * (dashing ? f.dashMult : 1) * (f.stun > 0 ? 0.25 : 1) * (f.slowT > 0 ? f.slowMult : 1) * (f.boostT > 0 ? 1.5 : 1) * (f.enchantT > 0 && f.enchant ? f.enchant.speed : 1) * (f.reinforce ? 1.12 : 1) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.vanishT > 0 ? f.vanishSpeed : 1) * this._moveFatigue(f);
     if (f.def.avoidWalls && !dashing && !this.map) { // ไม่เดินเลียบ/ติดกำแพง: ค่อยๆ เบนทิศเดินออกจากกำแพงที่ใกล้ (Hiori/Isagi) ตอนไม่ได้พุ่งไปเตะบอล
       const M = 150;
       const px = Math.max(0, 1 - (f.x - f.r) / M) - Math.max(0, 1 - (this.w - f.x - f.r) / M);
