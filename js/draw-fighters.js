@@ -193,9 +193,24 @@ function shadowImg(img) {
   return cv;
 }
 
+// ภาพทหารเงาที่วาดเอง: assets/shadows/<key>.png (key = รหัสศัตรู เช่น mc_pillager_walker / mc_ally_beru ดูรายชื่อใน assets/shadows/README.txt)
+// มีไฟล์ = ใช้ภาพนั้นตรงๆ (ไม่แปลงสี) ไม่มี = ใช้ภาพศัตรูเดิมแปลงเป็นดำ/ฟ้าอัตโนมัติ (shadowImg)
+const shadowCustomCache = {};
+function shadowCustom(key) {
+  let e = shadowCustomCache[key];
+  if (!e) {
+    e = shadowCustomCache[key] = { img: new Image(), ok: false };
+    e.img.onload = () => { e.ok = true; };
+    e.img.src = "assets/shadows/" + key + ".png";
+  }
+  return e.ok ? e.img : null;
+}
+
 function drawFighter(f, key) {
   const size = f.r * 2.6 * (f.fuse > 0 ? 1 + 0.3 * f.fuse : 1); // Creeper ติดฟิวส์: ตัวบวมขึ้น
-  const img = images[key] && (images[key][poseFrame(f, key)] || images[key].idle);
+  const orig = images[key] && (images[key][poseFrame(f, key)] || images[key].idle);
+  const custom = f.shadowSoldier ? shadowCustom(key) : null; // ภาพทหารเงาที่วาดเอง (ถ้ามี)
+  const img = custom || orig;
 
   ctx.save();
   ctx.translate(f.x, f.y);
@@ -257,7 +272,7 @@ function drawFighter(f, key) {
       flashCtx.fillRect(0, 0, flashCv.width, flashCv.height);
       ctx.drawImage(flashCv, -dw / 2, top, dw, dh);
     } else {
-      ctx.drawImage(f.shadowSoldier ? shadowImg(img) : img, -dw / 2, top, dw, dh);
+      ctx.drawImage(f.shadowSoldier && !custom ? shadowImg(img) : img, -dw / 2, top, dw, dh);
     }
   } else {
     // ไม่มีภาพ -> วาดเป็นบอลสีแทน

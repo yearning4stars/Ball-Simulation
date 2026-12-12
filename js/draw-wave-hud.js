@@ -36,12 +36,18 @@ function drawEnemyBar(f) {
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(x - 1, y - 1, w + 2, f.def.boss ? 8 : 6);
   const ratio = Math.max(0, f.hp / f.maxHp);
-  ctx.fillStyle = f.def.boss ? "#ff6a5a" : hpColor(ratio);
+  ctx.fillStyle = f.def.boss ? "#ff6a5a" : f.shadowSoldier ? "#4aa8ff" : hpColor(ratio); // ทหารเงา: หลอดเลือดสีฟ้
   ctx.fillRect(x, y, w * ratio, f.def.boss ? 6 : 4);
   if (f.reinforce) { // ป้ายกองเสริม: ⚔ + ลูกศรยศเหนือแถบเลือด
     ctx.font = "700 12px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.strokeText("⚔ กองเสริม", f.x, y - 4);
     ctx.fillStyle = "#ff9a6a"; ctx.fillText("⚔ กองเสริม", f.x, y - 4);
+  }
+  if (f.shadowSoldier) { // ชื่อทหารเงา: Elite = ★ ชื่อ ตัวใหญ่ / ทหารธรรมดา = Shadow ชื่อเดิม
+    const el = !!f.elite, txt = (el ? "★ " : "") + f.def.name;
+    ctx.font = (el ? "800 15px " : "700 12px ") + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,8,24,0.85)"; ctx.strokeText(txt, f.x, y - 4);
+    ctx.fillStyle = el ? "#d6efff" : "#8fd0ff"; ctx.fillText(txt, f.x, y - 4);
   }
   if (f.def.boss) {
     ctx.font = "700 13px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
