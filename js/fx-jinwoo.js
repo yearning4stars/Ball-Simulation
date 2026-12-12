@@ -190,14 +190,13 @@ function drawSoul(so) {
   ctx.save();
   ctx.globalAlpha = Math.max(0.1, a);
   ctx.translate(so.x, so.y - 8 + bob);
-  ctx.shadowColor = "#8a4dff"; ctx.shadowBlur = 18;
   const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 1.5);
   g.addColorStop(0, "rgba(240,230,255,0.95)"); g.addColorStop(0.5, "rgba(150,100,255,0.55)"); g.addColorStop(1, "rgba(90,40,200,0)");
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); // หางเปลว
   ctx.moveTo(-r * 0.6, 0); ctx.quadraticCurveTo(0, r * 2.6 + Math.sin(t * 6) * 4, r * 0.6, 0); ctx.fill();
-  ctx.shadowBlur = 0; ctx.fillStyle = "rgba(20,6,48,0.85)"; // ตา 2 ข้าง
+  ctx.fillStyle = "rgba(20,6,48,0.85)"; // ตา 2 ข้าง
   ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.1, r * 0.14, 0, Math.PI * 2); ctx.arc(r * 0.3, -r * 0.1, r * 0.14, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
@@ -207,8 +206,16 @@ function drawShadowMark(f) {
   const t = performance.now() / 1000, p = 0.5 + 0.5 * Math.sin(t * 3 + f.x * 0.02);
   ctx.save();
   ctx.translate(f.x, f.y + f.r * 0.8); ctx.scale(1, 0.34);
-  ctx.strokeStyle = "rgba(150,100,255," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4; ctx.shadowColor = "#8a4dff"; ctx.shadowBlur = 12;
+  ctx.strokeStyle = "rgba(150,100,255," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(0, 0, f.r * (1.0 + 0.08 * p), 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+// ย้อมสีม่วงเข้มทับทหารเงา (วงกลมโปร่งแสงเดียว ถูกกว่า filter มาก)
+function drawShadowTint(f) {
+  ctx.save();
+  ctx.globalAlpha = 0.42; ctx.fillStyle = "#3a1494";
+  ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 0.95, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -231,7 +238,7 @@ function drawBloodMark(f) {
   const t = performance.now() / 1000, p = 0.5 + 0.5 * Math.sin(t * 5 + f.x * 0.02);
   ctx.save();
   ctx.translate(f.x, f.y + f.r * 0.8); ctx.scale(1, 0.34);
-  ctx.strokeStyle = "rgba(255,40,60," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4; ctx.shadowColor = "#ff1030"; ctx.shadowBlur = 12;
+  ctx.strokeStyle = "rgba(255,40,60," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(0, 0, f.r * (1.0 + 0.1 * p), 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
   ctx.save();
