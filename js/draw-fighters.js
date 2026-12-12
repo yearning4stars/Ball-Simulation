@@ -128,6 +128,24 @@ function drawGlitchmobile(f) {
   ctx.restore();
 }
 
+// ทหารเงา (Jin-Woo Arise): ภาพย้อมม่วงเข้ม สร้างสำเนาครั้งเดียวต่อภาพแล้วเก็บไว้ (ไม่ใช้ ctx.filter ต่อเฟรม เพราะแลคมาก)
+const shadowImgCache = new Map();
+function shadowImg(img) {
+  if (!img || !img.naturalWidth) return img;
+  let cv = shadowImgCache.get(img);
+  if (!cv) {
+    cv = document.createElement("canvas");
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    const c = cv.getContext("2d");
+    c.drawImage(img, 0, 0);
+    c.globalCompositeOperation = "source-atop"; // ลงสีเฉพาะส่วนตัวละคร (พื้นหลังโปร่งใสไม่โดน)
+    c.globalAlpha = 0.45; c.fillStyle = "#0a0420"; c.fillRect(0, 0, cv.width, cv.height); // ทำให้เข้มลง
+    c.globalAlpha = 0.55; c.fillStyle = "#5a2cd0"; c.fillRect(0, 0, cv.width, cv.height); // ย้อมม่วง
+    shadowImgCache.set(img, cv);
+  }
+  return cv;
+}
+
 function drawFighter(f, key) {
   const size = f.r * 2.6 * (f.fuse > 0 ? 1 + 0.3 * f.fuse : 1); // Creeper ติดฟิวส์: ตัวบวมขึ้น
   const img = images[key] && (images[key][poseFrame(f, key)] || images[key].idle);
@@ -192,11 +210,11 @@ function drawFighter(f, key) {
       flashCtx.fillRect(0, 0, flashCv.width, flashCv.height);
       ctx.drawImage(flashCv, -dw / 2, top, dw, dh);
     } else {
-      ctx.drawImage(img, -dw / 2, top, dw, dh);
+      ctx.drawImage(f.shadowSoldier ? shadowImg(img) : img, -dw / 2, top, dw, dh);
     }
   } else {
     // ไม่มีภาพ -> วาดเป็นบอลสีแทน
-    ctx.fillStyle = f.hitFlash > 0 ? "#fff" : f.def.color;
+    ctx.fillStyle = f.hitFlash > 0 ? "#fff" : f.shadowSoldier ? "#4a2a9a" : f.def.color;
     ctx.beginPath();
     ctx.arc(0, 0, f.r, 0, Math.PI * 2);
     ctx.fill();
