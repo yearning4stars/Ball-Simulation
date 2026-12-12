@@ -378,23 +378,50 @@ mixin(Battle, class {
     return so.boss ? p * 0.5 : p;
   }
 
-  _shadowCount(f) { return this.fighters.filter((g) => g.shadowSoldier && g.owner === f && g.hp > 0).length; }
+  _shadowCount(f) { return this.fighters.filter((g) => g.shadowSoldier && !g.elite && g.owner === f && g.hp > 0).length; }
+  _eliteAlive(f) { return this.fighters.some((g) => g.elite && g.owner === f && g.hp > 0); }
 
-  // วิญญาณที่ใกล้ที่สุดของ f ในระยะ (ยังเหลือโอกาส) และยังมีที่ว่างสำหรับทหารเงา
+  // ทหารเงาธรรมดาที่อ่อนแอที่สุด (เลือดสูงสุดน้อยสุด เท่ากันเอาตัวที่เลือดเหลือน้อยกว่า)
+  _weakestShadow(f) {
+    let w = null;
+    for (const g of this.fighters) {
+      if (!g.shadowSoldier || g.elite || g.owner !== f || g.hp <= 0) continue;
+      if (!w || g.maxHp < w.maxHp || (g.maxHp === w.maxHp && g.hp < w.hp)) w = g;
+    }
+    return w;
+  }
+
+  // วิญญาณที่ใกล้ที่สุดของ f ในระยะ (ยังเหลือโอกาส) ทหารเงาเต็มแล้ว = เอาเฉพาะวิญญาณที่แข็งกว่าตัวอ่อนแอสุด (จะฆ่าตัวนั้นทิ้งแล้วเปลี่ยน)
   _soulFor(f, sk) {
-    if (this._shadowCount(f) >= (sk.max || 6)) return null;
+    const full = this._shadowCount(f) >= (sk.max || 29);
+    const weak = full ? this._weakestShadow(f) : null;
     let best = null, bd = sk.range || 900;
     for (const so of this.souls) {
       if (so.owner !== f || so.tries <= 0) continue;
+      if (full && !(weak && so.maxHp > weak.maxHp)) continue;
       const d = Math.hypot(so.x - f.x, so.y - f.y);
       if (d <= bd) { bd = d; best = so; }
     }
     return best;
   }
 
-  // ร่าย Arise: ดึงวิญญาณ 1 ดวง สูงสุด 3 ครั้งต่อดวง (c = สถานะการร่าย) แต่ละครั้งห่างกัน sk.gap วินาที
+  // Arise ใช้ได้ไหม: เสก Elite (ยังไม่มี Elite + มีศัตรูให้สู้) หรือดึงวิญญาณ (มีวิญญาณ + ศัตรูไม่ประชิด)
+  _ariseReady(f, sk) {
+    if (!this._eliteAlive(f) && this._foes(f).length) return true;
+    return !!this._soulFor(f, sk) && this._nearestFoeDist(f) >= (sk.calmRange || 130);
+  }
+
+  // ร่าย Arise (c = สถานะการร่าย): โหมด elite = เสก Elite / โหมด soul = ดึงวิญญาณ 1 ดวง สูงสุด 3 ครั้งต่อดวง ห่างกัน sk.gap วินาที
   _extractRun(f, sk, c) {
-    if (c.soul === undefined) { c.soul = this._soulFor(f, sk); c.n = 0; if (!c.soul) { c.t = sk.duration; return; } }
+    if (c.mode === undefined) {
+      c.mode = !this._eliteAlive(f) && this._foes(f).length ? "elite" : "soul";
+      c.n = 0;
+      if (c.mode === "soul") { c.soul = this._soulFor(f, sk); if (!c.soul) { c.t = sk.duration; return; } }
+    }
+    if (c.mode === "elite") {
+      if (!c.done && c.t >= (sk.fireDelay || 0)) { c.done = true; this._riseElite(f, sk); }
+      return;
+    }
     const so = c.soul;
     if (!so || c.done || so.tries <= 0 || c.n >= 3) return;
     if (c.t < (sk.fireDelay || 0) + c.n * (sk.gap || 0.45)) return;
@@ -405,8 +432,34 @@ mixin(Battle, class {
     else if (so.tries <= 0) { this.souls = this.souls.filter((s) => s !== so); this.events.push({ type: "soulLost", x: so.x, y: so.y, color: so.color }); c.done = true; c.t = Math.max(c.t, sk.duration - 0.35); }
   }
 
+  // เสก Elite (ทีละตัวเดียว): สุ่ม role จาก sk.elites โผล่ด้านหลัง Jin-Woo เลือดเพิ่มตามเลเวล (+3%/เลเวล สูงสุด 30 เลเวล)
+  _riseElite(f, sk) {
+    if (typeof makeEnemyDef !== "function") return;
+    const roles = sk.elites || ["igris"];
+    const role = roles[Math.floor(this.rng() * roles.length)];
+    const def = makeEnemyDef("mc_ally", role, 1, false, true);
+    const tg = this._target(f);
+    const side = tg && tg.x < f.x ? 1 : -1;
+    const x = Math.max(def.radius, Math.min(this.w - def.radius, f.x + side * (f.r + def.radius + 14)));
+    const y = Math.max(def.radius, Math.min(this.h - def.radius, f.y));
+    const g = this._makeFighter(Object.assign({}, def), x, y, side > 0 ? 0 : Math.PI);
+    g.team = f.team; g.idx = -1; g.skin = def.skin; g.isEnemy = true;
+    g.ally = true; g.minion = true; g.shadowSoldier = true; g.elite = true; g.owner = f; g.life = sk.eliteLife || 180;
+    const hpM = 1 + 0.03 * Math.min(f.jwLv || 0, 30);
+    g.maxHp = Math.round(g.maxHp * hpM); g.hp = g.maxHp;
+    if (tg && tg.team !== f.team) g.focus = { target: tg, t: 6, by: f };
+    g.cds = g.cds.map(() => 0.4);
+    this.fighters.push(g);
+    this.events.push({ type: "arise", x, y, ox: f.x, oy: f.y, name: def.name, color: def.color });
+  }
+
   // วิญญาณกลายเป็นทหารเงา: ร่างเดิมของศัตรู (เลือดเต็ม สกิลเดิม) อยู่ฝั่งเดียวกับ Jin-Woo อยู่ได้ sk.shadowLife วินาที
+  // เต็มแล้ว: ฆ่าตัวอ่อนแอสุดทิ้งก่อน
   _riseShadow(f, so, sk) {
+    if (this._shadowCount(f) >= (sk.max || 29)) {
+      const w = this._weakestShadow(f);
+      if (w) { w.hp = 0; this.events.push({ type: "conjure", x: w.x, y: w.y, color: w.def.color, vanish: true }); }
+    }
     const base = so.def;
     const def = Object.assign({}, base, { name: "Shadow " + base.name, color: "#6a3ad8", boss: false, finale: null, fleeOnDeath: false, squad: false, pack: 1 });
     const x = Math.max(so.r, Math.min(this.w - so.r, so.x)), y = Math.max(so.r, Math.min(this.h - so.r, so.y));

@@ -423,6 +423,17 @@ ENEMY_CATEGORIES.mc_ally = {
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันรัวอัศวิน", combo: { hits: 3, every: 0.12, finalMult: 1.8, knock: 40, fxCycle: ["jw_cut", "jw_cross"], finalFx: "jw_thrust" }, cooldown: 3.2, initialCooldown: 0.8, duration: 0.55, fireDelay: 0.1, reach: 120, arcDeg: 120, step: 700, maxRange: 190, damage: 4, knockback: 120 }),
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันดาบ", fx: "jw_slash", cooldown: 1.1, initialCooldown: 0.3, duration: 0.4, fireDelay: 0.16, reach: 115, arcDeg: 110, step: 560, maxRange: 150, damage: 7, knockback: 100 }),
     ] },
+    // Elite ของ Jin-Woo (Arise): เสกได้ทีละตัวเดียว สุ่มจาก sk.elites ใส่รูปที่ assets/allies/<role>.png (ไม่มี = บอลสี)
+    beru: { name: "Beru", color: "#7a1030", hp: 130, speed: 235, radius: 34, skills: [
+      Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กรงเล็บรัว", combo: { hits: 4, every: 0.1, finalMult: 1.6, knock: 40, fxCycle: ["jw_cut", "jw_cross"], finalFx: "jw_thrust" }, cooldown: 2.6, initialCooldown: 0.6, duration: 0.6, fireDelay: 0.1, reach: 105, arcDeg: 120, step: 800, maxRange: 180, damage: 3.5, knockback: 100 }),
+      Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กัด", fx: "jw_slash", cooldown: 0.9, initialCooldown: 0.2, duration: 0.35, fireDelay: 0.14, reach: 90, arcDeg: 100, step: 520, maxRange: 130, damage: 6, knockback: 80 }),
+    ] },
+    iron: { name: "Iron", color: "#9aa0b4", hp: 160, speed: 150, radius: 38, skills: [
+      Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟาดดาบหนัก", fx: "jw_slash", cooldown: 1.5, initialCooldown: 0.4, duration: 0.5, fireDelay: 0.2, reach: 118, arcDeg: 130, step: 520, maxRange: 150, damage: 10, knockback: 280 }),
+    ] },
+    tank: { name: "Tank", color: "#6b5a44", hp: 230, speed: 95, radius: 44, skills: [
+      Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ทุบหมี", cooldown: 2.0, initialCooldown: 0.6, duration: 0.6, fireDelay: 0.25, reach: 110, arcDeg: 140, step: 300, maxRange: 130, damage: 14, knockback: 460 }),
+    ] },
     bee: { name: "Bee", color: "#f2c230", hp: 9, speed: 195, radius: 12, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ต่อย", cooldown: 0.7, initialCooldown: 0.2, reach: 40, arcDeg: 90, step: 140, maxRange: 52, damage: 3, knockback: 20 })] },
   },
 };
