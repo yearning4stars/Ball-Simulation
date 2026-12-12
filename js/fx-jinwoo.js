@@ -137,6 +137,10 @@ function jwEvent(e) {
   else if (e.type === "arise") jwAriseFx(e);
   else if (e.type === "jwLevel") jwLevelFx(e);
   else if (e.type === "bloodlust") jwBloodFx(e);
+  else if (e.type === "soulDrop") { illSparks(e.x, e.y, "#cdb4ff", 8, 160, { ang: -Math.PI / 2, spread: 1.2, g: -120, life: 0.7, size: 2.4 }); illRing(e.x, e.y, 36, "170,120,255", 0.4, 2, { flat: 0.7 }); }
+  else if (e.type === "extractTry") jwExtractFx(e);
+  else if (e.type === "soulLost") { illSparks(e.x, e.y, "#7a6a9a", 14, 200, { life: 0.6, g: 40 }); floaters.push({ x: e.x, y: e.y - 40, text: "วิญญาณสลาย", life: 1.0, color: "#9a8ab8", size: 18 }); }
+  else if (e.type === "shadowRise") jwShadowRiseFx(e);
   else if (e.type === "vanish") jwVanishFx(e, true);
   else if (e.type === "vanishBreak") jwVanishFx(e, false);
 }
@@ -156,6 +160,56 @@ function jwLevelFx(e) {
     screenFlash = Math.max(screenFlash, 0.15);
     shake = Math.max(shake, 8);
   }
+}
+
+// Arise ดึงวิญญาณ: เส้นแสงม่วงจากวิญญาณไปหา Jin-Woo ทุกครั้งที่ลอง  ติด = พุ่งเป็นประกายขาว / ไม่ติด = ควันดำแตก
+function jwExtractFx(e) {
+  illRune(e.x, e.y, 70, "138,77,255", 0.7, { pts: 4, spin: 3 });
+  illSparks(e.ox, e.oy, "#c9a8ff", 8, 220, { ang: Math.atan2(e.y - e.oy, e.x - e.ox), spread: 0.3, life: 0.4, size: 2.4 });
+  floaters.push({ x: e.x, y: e.y - 46, text: e.ok ? "ARISE!" : "Arise... (" + e.n + "/3)", life: 0.9, color: e.ok ? "#e6d8ff" : "#9a8ab8", size: e.ok ? 28 : 20 });
+  if (!e.ok) { spawnParticles(e.x, e.y, "#12062a", 10, 180); shake = Math.max(shake, 2); }
+}
+
+// วิญญาณลุกขึ้นเป็นทหารเงา
+function jwShadowRiseFx(e) {
+  illRune(e.x, e.y, 100, "138,77,255", 1.0, { pts: 6, spin: 2 });
+  illRing(e.x, e.y, 120, "138,77,255", 0.7, 5, { flat: 0.7 });
+  illSparks(e.x, e.y, "#8a4dff", 26, 280, { ang: -Math.PI / 2, spread: 1.1, g: -150, life: 1.0, size: 3 });
+  illSparks(e.x, e.y, "#ffffff", 10, 220, { ang: -Math.PI / 2, spread: 0.8, g: -120, life: 0.8, size: 2.2 });
+  spawnParticles(e.x, e.y, "#12062a", 22, 240);
+  floaters.push({ x: e.x, y: e.y - 70, text: e.name, life: 1.4, color: "#c9a8ff", size: 24 });
+  shake = Math.max(shake, 5);
+  screenFlash = Math.max(screenFlash, 0.08);
+}
+
+// วิญญาณที่ลอยรออยู่: เปลวม่วงโปร่งแสงเต้นช้าๆ ใกล้หมดเวลา = กะพริบ (วาดในพิกัดโลก)
+function drawSoul(so) {
+  const t = performance.now() / 1000, left = so.life - so.t;
+  const a = left < 5 ? 0.35 + 0.35 * Math.sin(t * 14) : 0.75;
+  const bob = Math.sin(t * 2.5 + so.x * 0.05) * 5, r = Math.max(10, Math.min(24, so.r * 0.6));
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.1, a);
+  ctx.translate(so.x, so.y - 8 + bob);
+  ctx.shadowColor = "#8a4dff"; ctx.shadowBlur = 18;
+  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 1.5);
+  g.addColorStop(0, "rgba(240,230,255,0.95)"); g.addColorStop(0.5, "rgba(150,100,255,0.55)"); g.addColorStop(1, "rgba(90,40,200,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); // หางเปลว
+  ctx.moveTo(-r * 0.6, 0); ctx.quadraticCurveTo(0, r * 2.6 + Math.sin(t * 6) * 4, r * 0.6, 0); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = "rgba(20,6,48,0.85)"; // ตา 2 ข้าง
+  ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.1, r * 0.14, 0, Math.PI * 2); ctx.arc(r * 0.3, -r * 0.1, r * 0.14, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// ทหารเงา: วงม่วงใต้เท้า + ป้ายชื่อ (ตัวภาพย้อมม่วงด้วย filter ใน render-loop)
+function drawShadowMark(f) {
+  const t = performance.now() / 1000, p = 0.5 + 0.5 * Math.sin(t * 3 + f.x * 0.02);
+  ctx.save();
+  ctx.translate(f.x, f.y + f.r * 0.8); ctx.scale(1, 0.34);
+  ctx.strokeStyle = "rgba(150,100,255," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4; ctx.shadowColor = "#8a4dff"; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(0, 0, f.r * (1.0 + 0.08 * p), 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 // Bloodlust: คลื่นแดงเข้มแผ่ออกถึงระยะ + ควันแดงลอยขึ้น

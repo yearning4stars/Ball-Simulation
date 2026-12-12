@@ -364,6 +364,67 @@ mixin(Battle, class {
     this.events.push({ type: "vanishBreak", x: f.x, y: f.y, owner: f });
   }
 
+  // ---------- วิญญาณ + Arise (ดึงวิญญาณ) ----------
+  _dropSoul(g, v) {
+    if (v.minion || v.ally || v.shadowSoldier || v.def.decoy) return; // สมุน/พันธมิตร/ภาพลวง ไม่ทิ้งวิญญาณ
+    this.souls.push({ x: v.x, y: v.y, def: v.def, name: v.def.name, maxHp: v.maxHp, boss: !!v.def.boss, tries: 3, life: 25, t: 0, owner: g, color: v.def.color || "#8a4dff", r: v.r });
+    if (this.souls.length > 24) this.souls.shift();
+    this.events.push({ type: "soulDrop", x: v.x, y: v.y, color: v.def.color || "#8a4dff" });
+  }
+
+  // โอกาสดึงสำเร็จต่อครั้ง: ยิ่งศัตรูอ่อนแอ (เลือดสูงสุดน้อยเทียบกับ Jin-Woo) ยิ่งสูง
+  _soulChance(f, so) {
+    const p = Math.max(0.05, Math.min(0.92, 1 - so.maxHp / (f.maxHp * 1.1)));
+    return so.boss ? p * 0.5 : p;
+  }
+
+  _shadowCount(f) { return this.fighters.filter((g) => g.shadowSoldier && g.owner === f && g.hp > 0).length; }
+
+  // วิญญาณที่ใกล้ที่สุดของ f ในระยะ (ยังเหลือโอกาส) และยังมีที่ว่างสำหรับทหารเงา
+  _soulFor(f, sk) {
+    if (this._shadowCount(f) >= (sk.max || 6)) return null;
+    let best = null, bd = sk.range || 900;
+    for (const so of this.souls) {
+      if (so.owner !== f || so.tries <= 0) continue;
+      const d = Math.hypot(so.x - f.x, so.y - f.y);
+      if (d <= bd) { bd = d; best = so; }
+    }
+    return best;
+  }
+
+  // ร่าย Arise: ดึงวิญญาณ 1 ดวง สูงสุด 3 ครั้งต่อดวง (c = สถานะการร่าย) แต่ละครั้งห่างกัน sk.gap วินาที
+  _extractRun(f, sk, c) {
+    if (c.soul === undefined) { c.soul = this._soulFor(f, sk); c.n = 0; if (!c.soul) { c.t = sk.duration; return; } }
+    const so = c.soul;
+    if (!so || c.done || so.tries <= 0 || c.n >= 3) return;
+    if (c.t < (sk.fireDelay || 0) + c.n * (sk.gap || 0.45)) return;
+    c.n++; so.tries--;
+    const ok = this.rng() < this._soulChance(f, so);
+    this.events.push({ type: "extractTry", x: so.x, y: so.y, ox: f.x, oy: f.y, n: 3 - so.tries, ok, color: so.color });
+    if (ok) { this._riseShadow(f, so, sk); this.souls = this.souls.filter((s) => s !== so); c.done = true; c.t = Math.max(c.t, sk.duration - 0.35); }
+    else if (so.tries <= 0) { this.souls = this.souls.filter((s) => s !== so); this.events.push({ type: "soulLost", x: so.x, y: so.y, color: so.color }); c.done = true; c.t = Math.max(c.t, sk.duration - 0.35); }
+  }
+
+  // วิญญาณกลายเป็นทหารเงา: ร่างเดิมของศัตรู (เลือดเต็ม สกิลเดิม) อยู่ฝั่งเดียวกับ Jin-Woo อยู่ได้ sk.shadowLife วินาที
+  _riseShadow(f, so, sk) {
+    const base = so.def;
+    const def = Object.assign({}, base, { name: "Shadow " + base.name, color: "#6a3ad8", boss: false, finale: null, fleeOnDeath: false, squad: false, pack: 1 });
+    const x = Math.max(so.r, Math.min(this.w - so.r, so.x)), y = Math.max(so.r, Math.min(this.h - so.r, so.y));
+    const g = this._makeFighter(def, x, y, so.x < f.x ? 0 : Math.PI);
+    g.team = f.team; g.idx = -1; g.skin = def.skin; g.isEnemy = true;
+    g.ally = true; g.minion = true; g.shadowSoldier = true; g.owner = f; g.life = sk.shadowLife || 90;
+    g.cds = g.cds.map(() => 0.5);
+    this.fighters.push(g);
+    this.events.push({ type: "shadowRise", x, y, ox: f.x, oy: f.y, name: def.name });
+  }
+
+  // วิญญาณจางหายตามเวลา
+  _tickSouls(dt) {
+    if (!this.souls.length) return;
+    for (const so of this.souls) so.t += dt;
+    this.souls = this.souls.filter((so) => so.t < so.life && so.owner.hp > 0);
+  }
+
   // victim ตาย: Jin-Woo ที่อยู่คนละทีมกับเหยื่อได้เลเวล ถ้าเขาเป็นคนฆ่า (ใช้สกิลภายใน 3 วิ) หรือสู้คนเดียว (Igris ฆ่าก็นับ)
   _jwLevelUp(victim) {
     if (!this.wave || victim.def.decoy) return;
@@ -374,6 +435,7 @@ mixin(Battle, class {
       const mine = g.lastSkillAt !== undefined && this.time - g.lastSkillAt <= 3;
       if (!solo && !mine) continue;
       g.jwLv = (g.jwLv || 0) + 1;
+      this._dropSoul(g, victim); // ทิ้งวิญญาณศัตรูไว้ให้ Arise
       const eff = this._jwEff(g.jwLv, c);
       const base = g.def.__base ? g.def.__base.hp : g.def.hp;
       const newMax = Math.round(base + c.hp * eff);
@@ -608,6 +670,7 @@ mixin(Battle, class {
       this.flowers = [];
       this.guests = [];
       this.spirits = [];
+      this.souls = [];
       this.seals = [];
       this.waves = [];
       this.hamsters = [];

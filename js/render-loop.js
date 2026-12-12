@@ -61,7 +61,9 @@ function render() {
       if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
       if (isJwFx(f)) drawJwAura(f); // ออร่าเงาของ Jin-Woo อยู่หลังตัว
       if (f.vanishT > 0 && isJwFx(f)) ctx.globalAlpha = 0.2 + 0.08 * Math.sin(performance.now() / 90); // หายตัว: จางเกือบมองไม่เห็น
+      if (f.shadowSoldier) { drawShadowMark(f); ctx.filter = "brightness(0.5) sepia(1) hue-rotate(235deg) saturate(3.5) drop-shadow(0 0 8px #8a4dff)"; } // ทหารเงา: ย้อมม่วงเข้ม
       drawFighter(f, keyOf(f.def));
+      if (f.shadowSoldier) ctx.filter = "none";
       ctx.globalAlpha = 1;
       if (f.bloodT > 0) drawBloodMark(f); // ติด Bloodlust
       if (isJwFx(f)) { drawJwWeapons(f); drawJwLevel(f); } // มีดสั้น + ป้ายเลเวลของ Jin-Woo
@@ -142,6 +144,7 @@ function render() {
     for (const gu of battle.guests || []) drawGuest(gu);
     for (const sp of battle.spears || []) drawWarpSpear(sp);
     for (const sp of battle.spirits || []) drawYamin(sp);
+    for (const so of battle.souls || []) drawSoul(so); // วิญญาณศัตรูที่ Jin-Woo ฆ่า
     for (const b of battle.seals || []) drawSealBox(b);
     drawTears();
     for (const fl of battle.flowers) drawFlower(fl);

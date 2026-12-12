@@ -57,6 +57,7 @@ class Battle {
     // บอลบนสนาม: สร้างเมื่อมีตัวละครที่มีสกิล ballkick (Isagi)
     this.balls = [];
     this.spears = []; // หอกวาร์ปของ FuNx (Prime): {owner,target,x,y,phase:"tele"|"strike"|"stuck"|"exit"|"wait"|"return",t,ang,dmg,...}
+    this.souls = []; // วิญญาณศัตรูที่ Jin-Woo ฆ่า รอ Arise ดึงเป็นทหารเงา: {x,y,def,name,maxHp,boss,tries,life,t,owner,color}
     this.spirits = []; // วิญญาณ Yamin ของ FuNx (Prime): {owner,sk,x,y,t,life,side,said}
     this.seals = []; // กล่องผนึกสกิลของ Yamin: {owner,sk,x,y,phase:"conjure"|"fly"|"return"|"gone",t,a,ang,target,spirit}
     this.guests = []; // เพื่อนที่ Solar เรียกมาโจมตี {name, owner, target, x, y, phase, t, g}

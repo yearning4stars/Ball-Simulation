@@ -7,7 +7,7 @@
 // ============================================================
 const TYPE_NAME = {
   projectile: "ยิงกระสุน", dash: "พุ่งชน", shockwave: "คลื่นกระแทก", timeerase: "ตัดเวลา", rewind: "ย้อนเวลา",
-  timeaccel: "เร่งเวลา", timeslow: "ชะลอเวลา", ballkick: "เตะบอล", slash: "ฟันรอบตัว", summon: "เรียกเพื่อน", arise: "เรียกอัศวินเงา", vanish: "หายตัว", bloodlust: "ลดสถานะศัตรู",
+  timeaccel: "เร่งเวลา", timeslow: "ชะลอเวลา", ballkick: "เตะบอล", slash: "ฟันรอบตัว", summon: "เรียกเพื่อน", arise: "เรียกอัศวินเงา", vanish: "หายตัว", extract: "ดึงวิญญาณ", bloodlust: "ลดสถานะศัตรู",
   triplethreat: "คอมโบ 3 ท่า", duel: "ดวล", metavision: "เห็นอนาคต", squeeze: "ฟื้นเลือด",
 };
 const STAT_LABELS = ["พลังชีวิต", "ความเร็ว", "ดาเมจต่อครั้ง", "ดาเมจต่อวินาที", "ระยะโจมตี", "ควบคุม"];

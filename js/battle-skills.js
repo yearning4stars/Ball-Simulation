@@ -98,6 +98,8 @@ mixin(Battle, class {
         this._riftSlashRun(f, enemy, sk, c, dt);
       } else if (sk.type === "riftdash") {
         this._riftDashRun(f, enemy, sk, c, dt);
+      } else if (sk.type === "extract") { // Arise: ดึงวิญญาณศัตรูเป็นทหารเงา (Jin-Woo)
+        this._extractRun(f, sk, c);
       } else if (sk.type === "bloodlust") { // Bloodlust: ลดสถานะศัตรูในระยะ (Jin-Woo)
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._bloodlust(f, sk); }
       } else if (sk.type === "vanish") { // หายตัว (Jin-Woo)
@@ -189,6 +191,7 @@ mixin(Battle, class {
       if (s2.closeRange && this._nearestFoeDist(f) > s2.closeRange) continue; // สกิลหนี: ใช้เมื่อศัตรูเข้ามาใกล้เท่านั้น
       if (s2.type === "bloodlust" && this._bloodTargets(f, s2).length < (s2.minFoes || 1)) continue; // ไม่มีศัตรูในระยะที่ยังไม่ติด / มีแต่บอส
       if (s2.type === "vanish" && (f.vanishT > 0 || !(f.hp < f.maxHp * (s2.useBelow || 0.6) || this._foes(f).filter((g) => Math.hypot(g.x - f.x, g.y - f.y) <= (s2.surroundRange || 260)).length >= (s2.surround || 2)))) continue; // หายตัวเมื่อเลือดน้อย/โดนล้อม
+      if (s2.type === "extract" && (!this._soulFor(f, s2) || this._nearestFoeDist(f) < (s2.calmRange || 130))) continue; // ไม่มีวิญญาณให้ดึง / ทหารเงาเต็ม / ศัตรูประชิดตัว
       if (s2.type === "arise" && !this._ariseOk(f)) continue; // เรียกได้เฉพาะตอนสู้คนเดียว และยังไม่มีอัศวินเงาอยู่
       if (s2.type === "darkness" && this.darkness) continue; // มืดอยู่แล้ว
       if (s2.type === "darkvolley" && (this.darkness || !this._foes(f).length)) continue; // มืดอยู่แล้ว / ไม่มีศัตรู

@@ -547,8 +547,9 @@ mixin(Battle, class {
 
   // อัศวินเงาหายไปเมื่อหมดเวลา หรือเจ้าของตาย (ใช้ได้ทุกโหมด ไม่ใช่เฉพาะคลื่น)
   _tickArise(dt) {
+    if (this._tickSouls) this._tickSouls(dt); // วิญญาณศัตรู (battle-wave-redmist.js)
     for (const f of this.fighters) {
-      if (!f.arise || f.hp <= 0) continue;
+      if (!(f.arise || f.shadowSoldier) || f.hp <= 0) continue;
       f.life -= dt;
       if (f.life <= 0 || !f.owner || f.owner.hp <= 0) {
         f.hp = 0;

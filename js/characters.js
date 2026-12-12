@@ -1572,18 +1572,35 @@ const CHARACTERS = {
       // Lv 10+: ฟันธรรมดากลายเป็นฟันคู่ (Venom Fang ขาว -> Knight Killer แดง) และท่าฟันรัวสลับขาว/แดง
       dualBasic: { type: "slash", name: "ฟันคู่ (Venom Fang + Knight Killer)", cooldown: 0.9, initialCooldown: 0.4, frame: "slash", duration: 0.45, fireDelay: 0.1, reach: 105, arcDeg: 110, step: 550, maxRange: 160, damage: 4, knockback: 90, combo: { hits: 2, every: 0.14, finalMult: 1, knock: 60, fxCycle: ["jw_rise@w"], finalFx: "jw_cut@r" } },
       // ระดับที่ปลดล็อกแต่ละสกิล (เฉพาะโหมดคลื่น) ไม่ระบุ = ปลดที่ dualAt  ท่าที่ไม่อยู่ในลิสต์นี้แต่อยู่ในชุดสกิลจะปลดที่ dualAt
-      unlock: { "ฟันรัว (8 ครั้ง)": 10, "หายตัว": 10, "Bloodlust": 10, "วาร์ปเงา": 30, "Arise: Igris": 30 },
+      unlock: { "ฟันรัว (8 ครั้ง)": 10, "หายตัว": 10, "Bloodlust": 10, "Arise": 20, "วาร์ปเงา": 30, "Arise: Igris": 30 },
       comboFx: { fxCycle: ["jw_cut@w", "jw_cut@r", "jw_rise@w", "jw_rise@r", "jw_cross@w", "jw_cross@r", "jw_thrust@w", "jw_thrust@r"], finalFx: "jw_final@x" },
     },
     passives: [
       { name: "ไม่ยอมแพ้", desc: "เลือดยิ่งน้อย ยิ่งโดนดาเมจลดและกระเด็นยาก (ลดสูงสุด 35% / 60%)" },
-      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0-9 ใช้ได้แค่ฟันธรรมดาด้วยมีดสั้น Lv.10 ปลดล็อกฟันรัว/หายตัว/Bloodlust และมีดคู่ (วาร์ปเงา/Arise ปลดที่ Lv.30) Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) ใช้ในโหมดคลื่น/Raid" },
+      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0-9 ใช้ได้แค่ฟันธรรมดาด้วยมีดสั้น Lv.10 ปลดล็อกฟันรัว/หายตัว/Bloodlust และมีดคู่ Lv.20 ปลดล็อก Arise ดึงวิญญาณศัตรูที่ฆ่าเป็นทหารเงา (วาร์ปเงา/Arise: Igris ปลดที่ Lv.30) Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) ใช้ในโหมดคลื่น/Raid" },
     ],
     frames: {
       idle: "assets/characters/jinwoo/idle.png",
       slash: "assets/characters/jinwoo/slash.png",
     },
     skills: [
+      {
+        // Arise (ดึงวิญญาณ): ศัตรูที่ Jin-Woo ฆ่าจะทิ้งวิญญาณไว้ ร่ายแล้วลองดึงวิญญาณที่ใกล้ที่สุดเป็นทหารเงา สูงสุด 3 ครั้งต่อวิญญาณ
+        // โอกาสติด = 1 - เลือดสูงสุดของศัตรู / (เลือดสูงสุด Jin-Woo x 1.1) (ต่ำสุด 5% สูงสุด 92% บอสหาร 2) ยิ่งอ่อนแอยิ่งติดง่าย ครบ 3 ครั้งไม่ติด = วิญญาณสลาย
+        type: "extract",
+        name: "Arise",
+        icon: "👻",
+        cooldown: 5,
+        initialCooldown: 2,
+        frame: "idle",
+        duration: 1.7,
+        fireDelay: 0.4,
+        gap: 0.45,
+        range: 900,
+        calmRange: 130, // ศัตรูไม่ประชิดตัวถึงจะร่าย
+        max: 6, // ทหารเงาพร้อมกันสูงสุด
+        shadowLife: 90,
+      },
       {
         // Arise: ตอนสู้คนเดียว (ไม่มีเพื่อนร่วมทีมตัวจริง) เรียก Igris อัศวินเงามาช่วยสู้ ตายหรือหมดเวลาแล้วเรียกใหม่ได้ (ต้องเป็นสกิลแรกในลิสต์ = ลำดับความสำคัญสูงสุด)
         type: "arise",

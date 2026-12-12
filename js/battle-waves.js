@@ -75,7 +75,7 @@ mixin(Battle, class {
     if (!heroesAlive) return; // _checkWinner จะตัดสินว่าแพ้
     if (W.state === "upgrade") return; // รอผู้เล่นเลือกอัพเกรด (chooseUpgrade)
     for (const f of this.fighters) { // พันธมิตรตาย: ต้องรออีก 3 คลื่นถึงจะกลับมา
-      if (!f.ally || f.arise || f.hp > 0 || f.respawnQueued) continue; // อัศวินเงา (arise) ไม่กลับมาเกิดเอง ต้องเรียกใหม่
+      if (!f.ally || f.arise || f.shadowSoldier || f.hp > 0 || f.respawnQueued) continue; // อัศวินเงา (arise) ไม่กลับมาเกิดเอง ต้องเรียกใหม่
       f.respawnQueued = true;
       const role = String((f.def && f.def.__key) || "").replace("mc_ally_", "");
       (W.allyBack = W.allyBack || []).push({ role, at: W.n + ALLY_RESPAWN_WAVES });
