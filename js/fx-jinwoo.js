@@ -10,7 +10,11 @@ const JW_PALS = {
   w: { mid: "#f4f6ff", core: "#ffffff", glow: "#cfe2ff" },
   r: { mid: "#ff2a3a", core: "#ffd6d6", glow: "#ff0a22" },
   x: { mid: "#ff3a4a", core: "#ffffff", glow: "#ff1030" },
+  d: { mid: "#d0309a", core: "#ffd6f2", glow: "#a0107a" }, // Demon King's Daggers / Longsword (ม่วงแดง)
+  k: { mid: "#ff9a2a", core: "#fff2c0", glow: "#ff5a00" }, // Kamish's Wrath (ส้มทอง เปลวไฟ)
 };
+const JW_PAL_RGB = { s: "170,180,194", w: "230,240,255", r: "255,50,70", x: "255,50,70", d: "208,48,154", k: "255,140,40" }; // สี ring ตามชุดสี
+const jwLvText = (f_or_lv, c) => { const lv = typeof f_or_lv === "number" ? f_or_lv : (f_or_lv.jwLv || 0); return c && lv > c.hideAfter ? "???" : String(lv); }; // เกิน hideAfter (150) แสดง ???
 let jwCur = JW_PAL; // ชุดสีที่ใช้วาดรอยฟันอยู่ตอนนี้
 const jwSplit = (fx) => { const a = String(fx || "").split("@"); return { base: a[0], pal: JW_PALS[a[1]] || JW_PAL, key: a[1] || "" }; };
 
@@ -89,7 +93,7 @@ function jwSlashSpark(e) {
   if (!tint) spawnParticles(tx, ty, "#1b0638", big ? 14 : 4, big ? 300 : 180);
   illSparks(tx, ty, tint ? P.core : "#e6d6ff", big ? 22 : 6, big ? 560 : 420, { ang: e.ang, spread: big ? 1.6 : 0.9, life: big ? 0.45 : 0.28, size: big ? 3.4 : 2.4 });
   if (big) {
-    const rgb = q.key === "r" || q.key === "x" ? "255,50,70" : q.key === "w" ? "230,240,255" : "138,77,255";
+    const rgb = JW_PAL_RGB[q.key] || "138,77,255";
     illRing(tx, ty, e.reach * 1.1, rgb, 0.5, 7, { flat: 0.7 });
     illRing(tx, ty, e.reach * 0.6, "240,230,255", 0.3, 3, { flat: 0.7, delay: 0.05 });
     screenFlash = Math.max(screenFlash, 0.12);
@@ -137,6 +141,7 @@ function jwEvent(e) {
   else if (e.type === "arise") jwAriseFx(e);
   else if (e.type === "jwLevel") jwLevelFx(e);
   else if (e.type === "bloodlust") jwBloodFx(e);
+  else if (e.type === "domain") jwDomainBuffFx(e);
   else if (e.type === "soulDrop") { illSparks(e.x, e.y, "#cdb4ff", 8, 160, { ang: -Math.PI / 2, spread: 1.2, g: -120, life: 0.7, size: 2.4 }); illRing(e.x, e.y, 36, "170,120,255", 0.4, 2, { flat: 0.7 }); }
   else if (e.type === "extractTry") jwExtractFx(e);
   else if (e.type === "soulLost") { illSparks(e.x, e.y, "#7a6a9a", 14, 200, { life: 0.6, g: 40 }); floaters.push({ x: e.x, y: e.y - 40, text: "วิญญาณสลาย", life: 1.0, color: "#9a8ab8", size: 18 }); }
@@ -147,19 +152,36 @@ function jwEvent(e) {
 
 // เลเวลอัพ: คอลัมน์แสงม่วงพุ่งขึ้น + ตัวอักษร LEVEL UP
 function jwLevelFx(e) {
+  const c = e.who && e.who.def.jwLevel;
   illRing(e.x, e.y, 120, "138,77,255", 0.6, 4, { flat: 0.7 });
   illSparks(e.x, e.y, "#c9a8ff", 14, 260, { ang: -Math.PI / 2, spread: 0.9, g: -140, life: 0.8, size: 3 });
-  floaters.push({ x: e.x, y: e.y - 78, text: "LEVEL UP! Lv." + e.lv, life: 1.1, color: "#d9c2ff", size: 26 });
-  if (e.unlocked && e.unlocked.length) floaters.push({ x: e.x, y: e.y - 140, text: "ปลดล็อก: " + e.unlocked.join(", "), life: 2.2, color: "#ffd9a8", size: 22 });
-  if (e.dual) { // ปลดล็อกมีดคู่: Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) + สกิลทั้งชุด
-    illRing(e.x, e.y, 200, "240,245,255", 0.8, 6, { flat: 0.7 });
-    illRing(e.x, e.y, 150, "255,40,60", 0.8, 6, { flat: 0.7, delay: 0.1 });
-    illSparks(e.x, e.y, "#ffffff", 22, 340, { ang: -Math.PI / 2, spread: 1.2, g: -150, life: 1.0, size: 3.2 });
-    illSparks(e.x, e.y, "#ff2a3a", 22, 340, { ang: -Math.PI / 2, spread: 1.2, g: -150, life: 1.0, size: 3.2 });
-    floaters.push({ x: e.x, y: e.y - 112, text: "Kasaka's Venom Fang + Knight Killer", life: 2.0, color: "#ffffff", size: 24 });
+  floaters.push({ x: e.x, y: e.y - 78, text: "LEVEL UP! Lv." + jwLvText(e.lv, c), life: 1.1, color: "#d9c2ff", size: 26 });
+  let yy = 140;
+  const note = (txt, col, size, life) => { floaters.push({ x: e.x, y: e.y - yy, text: txt, life: life || 2.2, color: col, size: size || 22 }); yy += 30; };
+  if (e.weapon) { // เปลี่ยนอาวุธ: วงแสงตามสีมีดแต่ละเล่ม
+    const pals = e.pals || [];
+    pals.forEach((pl, i) => {
+      illRing(e.x, e.y, 200 - i * 40, JW_PAL_RGB[pl] || "255,255,255", 0.8, 6, { flat: 0.7, delay: i * 0.1 });
+      illSparks(e.x, e.y, (JW_PALS[pl] || JW_PAL).mid, 22, 340, { ang: -Math.PI / 2, spread: 1.2, g: -150, life: 1.0, size: 3.2 });
+    });
+    note("อาวุธใหม่: " + e.weapon, "#ffffff", 24, 2.6);
     screenFlash = Math.max(screenFlash, 0.15);
     shake = Math.max(shake, 8);
   }
+  if (e.unlocked && e.unlocked.length) note("ปลดล็อก: " + e.unlocked.join(", "), "#ffd9a8", 22);
+  if (e.replaced && e.replaced.length) note("แทนที่: " + e.replaced.join(", "), "#ffb0b0", 20);
+  if (e.eliteNew && e.eliteNew.length) note("Elite ใหม่: " + e.eliteNew.join(", "), "#bfe6ff", 22);
+}
+
+// Monarch's Domain: คลื่นสีน้ำเงินน้ำแข็งแผ่ออกจาก Jin-Woo ถึงระยะ ทหารเงาในระยะเรืองขึ้น
+function jwDomainBuffFx(e) {
+  illRing(e.x, e.y, e.range, "70,170,255", 0.9, 9, { flat: 0.78 });
+  illRing(e.x, e.y, e.range * 0.6, "190,235,255", 0.7, 5, { flat: 0.78, delay: 0.08 });
+  illRune(e.x, e.y, 170, "70,170,255", 1.1, { pts: 8, spin: 1.5 });
+  illSparks(e.x, e.y, "#8fd0ff", 30, 300, { life: 1.0, g: -120, size: 3 });
+  floaters.push({ x: e.x, y: e.y - 78, text: "MONARCH'S DOMAIN " + (e.n ? "▲+50%" : ""), life: 1.4, color: "#bfe6ff", size: 26 });
+  shake = Math.max(shake, 6);
+  screenFlash = Math.max(screenFlash, 0.08);
 }
 
 // Arise ดึงวิญญาณ: เส้นแสงม่วงจากวิญญาณไปหา Jin-Woo ทุกครั้งที่ลอง  ติด = พุ่งเป็นประกายขาว / ไม่ติด = ควันดำแตก
@@ -206,8 +228,10 @@ function drawShadowMark(f) {
   const t = performance.now() / 1000, p = 0.5 + 0.5 * Math.sin(t * 3 + f.x * 0.02);
   ctx.save();
   ctx.translate(f.x, f.y + f.r * 0.8); ctx.scale(1, 0.34);
-  ctx.strokeStyle = "rgba(70,170,255," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4;
+  const buff = f.domainT > 0; // ติดบัฟ Monarch's Domain: วงสว่างขึ้น + 2 ชั้น
+  ctx.strokeStyle = buff ? "rgba(190,235,255," + (0.7 + 0.3 * p).toFixed(2) + ")" : "rgba(70,170,255," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = buff ? 5 : 4;
   ctx.beginPath(); ctx.arc(0, 0, f.r * (1.0 + 0.08 * p), 0, Math.PI * 2); ctx.stroke();
+  if (buff) { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, f.r * (1.25 + 0.1 * p), 0, Math.PI * 2); ctx.stroke(); }
   ctx.restore();
 }
 
@@ -261,35 +285,46 @@ function jwVanishFx(e, start) {
   shake = Math.max(shake, start ? 2 : 5);
 }
 
-// อาวุธในมือ: Lv ต่ำ = มีดสั้นธรรมดา 1 เล่ม / ตั้งแต่ Lv ปลดล็อก = มีดคู่ (Venom Fang ขาวซ้าย, Knight Killer แดงขวา) แกว่งตามท่าฟัน
+// ใบมีด 1 เล่ม วาดข้างตัว (side = ตำแหน่งบน/ล่าง -1..1, swing = ท่าแกว่ง 0..1)
+function jwBladeAt(f, side, pal, len, wid, glow, swing, alpha) {
+  const face = f.facing || 1;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(f.x + face * f.r * 0.8, f.y + f.r * 0.25 + side * f.r * 0.22);
+  ctx.rotate((face > 0 ? 0.5 : Math.PI - 0.5) + face * side * swing * 1.5);
+  ctx.shadowColor = pal.glow; ctx.shadowBlur = glow;
+  ctx.fillStyle = pal.mid;
+  ctx.beginPath(); ctx.moveTo(0, -wid); ctx.lineTo(len, 0); ctx.lineTo(0, wid); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = pal.core;
+  ctx.beginPath(); ctx.moveTo(0, -wid * 0.35); ctx.lineTo(len * 0.9, 0); ctx.lineTo(0, wid * 0.35); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#2a2230"; ctx.fillRect(-9, -wid * 0.9, 9, wid * 1.8); // ด้ามมีด
+  ctx.restore();
+}
+
+// อาวุธในมือตามเลเวล (c.weapons): มีดสั้น -> Venom Fang -> Venom Fang + Knight Killer -> Demon King's Daggers -> Kamish's Wrath
 function drawJwWeapons(f) {
   const c = f.def.jwLevel;
   if (!c || f.hp <= 0) return;
-  const dual = (f.jwLv || 0) >= c.dualAt;
+  const lv = f.jwLv || 0;
+  let wp = c.weapons[0];
+  for (const w of c.weapons) if (lv >= w.from) wp = w;
   const vis = f.vanishT > 0 ? 0.2 : 1; // หายตัวอยู่ = มีดจางตามตัว
   const sw = f.cast && f.cast.sk.type === "slash" ? Math.sin(Math.min(1, f.cast.t / 0.3) * Math.PI) : 0;
-  const face = f.facing || 1;
-  const draw = (side, pal, len, wid) => {
-    ctx.save();
-    ctx.globalAlpha = vis;
-    ctx.translate(f.x + face * f.r * 0.8, f.y + f.r * 0.25 + side * f.r * 0.22);
-    ctx.rotate((face > 0 ? 0.5 : Math.PI - 0.5) + face * side * sw * 1.5);
-    ctx.shadowColor = pal.glow; ctx.shadowBlur = dual ? 14 : 4;
-    ctx.fillStyle = pal.mid;
-    ctx.beginPath(); ctx.moveTo(0, -wid); ctx.lineTo(len, 0); ctx.lineTo(0, wid); ctx.closePath(); ctx.fill();
-    ctx.shadowBlur = 0; ctx.fillStyle = pal.core;
-    ctx.beginPath(); ctx.moveTo(0, -wid * 0.35); ctx.lineTo(len * 0.9, 0); ctx.lineTo(0, wid * 0.35); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#2a2230"; ctx.fillRect(-9, -wid * 0.9, 9, wid * 1.8); // ด้ามมีด
-    ctx.restore();
-  };
-  if (dual) { draw(-1, JW_PALS.w, f.r * 0.95, 5); draw(1, JW_PALS.r, f.r * 1.0, 5); }
-  else draw(0, JW_PALS.s, f.r * 0.8, 4);
+  const n = wp.pals.length, glow = wp.from > 0 ? 14 : 4, len = f.r * (wp.big ? 1.4 : wp.from > 0 ? 0.98 : 0.8), wid = wp.big ? 8 : wp.from > 0 ? 5 : 4;
+  wp.pals.forEach((pl, i) => jwBladeAt(f, n === 1 ? 0 : i === 0 ? -1 : 1, JW_PALS[pl] || JW_PAL, len, wid, glow, sw, vis));
+}
+
+// ดาบของ Igris (Elite): ดาบยาวเหล็ก / ตั้งแต่ Lv.igrisSwordAt ของ Jin-Woo = Demon King's Longsword (ยาวขึ้น เรืองม่วงแดง)
+function drawEliteWeapon(f) {
+  if (f.hp <= 0 || !f.elite || f.def.__key !== "mc_ally_igris") return;
+  const dk = !!f.dkSword, sw = f.cast && f.cast.sk.type === "slash" ? Math.sin(Math.min(1, f.cast.t / 0.3) * Math.PI) : 0;
+  jwBladeAt(f, 0, dk ? JW_PALS.d : JW_PALS.s, f.r * (dk ? 2.0 : 1.5), dk ? 7 : 6, dk ? 16 : 2, sw, 1);
 }
 
 // ป้ายเลเวลเหนือหัว (วาดในพิกัดโลก เรียกจาก render-loop)
 function drawJwLevel(f) {
   if (!f.def.jwLevel || f.hp <= 0) return;
-  const txt = "Lv." + (f.jwLv || 0), y = f.y - f.r - 14;
+  const txt = "Lv." + jwLvText(f, f.def.jwLevel), y = f.y - f.r - 14;
   ctx.save();
   if (f.vanishT > 0) ctx.globalAlpha = 0.45;
   ctx.font = "800 18px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";

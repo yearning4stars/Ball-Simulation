@@ -65,6 +65,7 @@ function render() {
       drawFighter(f, keyOf(f.def));
       ctx.globalAlpha = 1;
       if (f.bloodT > 0) drawBloodMark(f); // ติด Bloodlust
+      if (f.elite) drawEliteWeapon(f); // ดาบ Igris
       if (isJwFx(f)) { drawJwWeapons(f); drawJwLevel(f); } // มีดสั้น + ป้ายเลเวลของ Jin-Woo
       drawTotemMark(f); // Totem พร้อมใช้ / แตกแล้ว เหนือหัว
       if (f.isEnemy && !f.def.decoy) drawEnemyBar(f);

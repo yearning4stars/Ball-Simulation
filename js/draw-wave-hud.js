@@ -44,7 +44,7 @@ function drawEnemyBar(f) {
     ctx.fillStyle = "#ff9a6a"; ctx.fillText("⚔ กองเสริม", f.x, y - 4);
   }
   if (f.shadowSoldier) { // ชื่อทหารเงา: Elite = ★ ชื่อ ตัวใหญ่ / ทหารธรรมดา = Shadow ชื่อเดิม
-    const el = !!f.elite, txt = (el ? "★ " : "") + f.def.name;
+    const el = !!f.elite, txt = (el ? "★ " : "") + f.def.name + (f.domainT > 0 ? " ▲" : "");
     ctx.font = (el ? "800 15px " : "700 12px ") + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,8,24,0.85)"; ctx.strokeText(txt, f.x, y - 4);
     ctx.fillStyle = el ? "#d6efff" : "#8fd0ff"; ctx.fillText(txt, f.x, y - 4);

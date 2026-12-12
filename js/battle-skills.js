@@ -100,6 +100,8 @@ mixin(Battle, class {
         this._riftDashRun(f, enemy, sk, c, dt);
       } else if (sk.type === "extract") { // Arise: ดึงวิญญาณศัตรูเป็นทหารเงา (Jin-Woo)
         this._extractRun(f, sk, c);
+      } else if (sk.type === "domain") { // Monarch's Domain: บัฟทหารเงา (Jin-Woo)
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._domain(f, sk); }
       } else if (sk.type === "bloodlust") { // Bloodlust: ลดสถานะศัตรูในระยะ (Jin-Woo)
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._bloodlust(f, sk); }
       } else if (sk.type === "vanish") { // หายตัว (Jin-Woo)
@@ -191,6 +193,7 @@ mixin(Battle, class {
       if (s2.closeRange && this._nearestFoeDist(f) > s2.closeRange) continue; // สกิลหนี: ใช้เมื่อศัตรูเข้ามาใกล้เท่านั้น
       if (s2.type === "bloodlust" && this._bloodTargets(f, s2).length < (s2.minFoes || 1)) continue; // ไม่มีศัตรูในระยะที่ยังไม่ติด / มีแต่บอส
       if (s2.type === "vanish" && (f.vanishT > 0 || !(f.hp < f.maxHp * (s2.useBelow || 0.6) || this._foes(f).filter((g) => Math.hypot(g.x - f.x, g.y - f.y) <= (s2.surroundRange || 260)).length >= (s2.surround || 2)))) continue; // หายตัวเมื่อเลือดน้อย/โดนล้อม
+      if (s2.type === "domain" && (this._domainTargets(f, s2).length < (s2.minAllies || 2) || !this._foes(f).length)) continue; // ไม่มีทหารเงาให้บัฟ/ไม่มีศัตรู
       if (s2.type === "extract" && !this._ariseReady(f, s2)) continue; // Arise: ไม่มี Elite ให้เสก และไม่มีวิญญาณให้ดึง
       if (s2.type === "arise" && !this._ariseOk(f)) continue; // เรียกได้เฉพาะตอนสู้คนเดียว และยังไม่มีอัศวินเงาอยู่
       if (s2.type === "darkness" && this.darkness) continue; // มืดอยู่แล้ว

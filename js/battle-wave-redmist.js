@@ -98,7 +98,7 @@ mixin(Battle, class {
 
   // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
   _out(f, dmg) {
-    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.ambushT > 0 ? f.ambushMult : 1)));
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.ambushT > 0 ? f.ambushMult : 1) * (f.domainT > 0 ? f.domainMult : 1)));
   }
 
   // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)
@@ -316,23 +316,32 @@ mixin(Battle, class {
     return c && f.jwLv ? 1 + c.dmg * this._jwEff(f.jwLv, c) : 1;
   }
 
-  // ชุดสกิลตามเลเวล (เฉพาะโหมดคลื่น): ต่ำกว่า dualAt = ฟันธรรมดาด้วยมีดสั้นอย่างเดียว / ตั้งแต่ dualAt = มีดคู่ขาว/แดง + สกิลที่ปลดแล้วตาม c.unlock
-  // สลับได้ทันทีแม้กำลังร่ายท่า (ท่าที่ร่ายอยู่ถือ def ของตัวเองจนจบ) คูลดาวน์ของท่าที่มีอยู่เดิมไม่ถูกรีเซ็ต
+  // อาวุธตามเลเวล: คืน index ของ c.weapons ที่ใช้อยู่ (from มากสุดที่ <= lv)
+  _jwWeaponIdx(c, lv) { let k = 0; c.weapons.forEach((w, i) => { if (lv >= w.from) k = i; }); return k; }
+
+  // ชุดสกิล + อาวุธตามเลเวล (เฉพาะโหมดคลื่น): ต่ำกว่า unlock = ฟันธรรมดาอย่างเดียว / สกิลที่ปลดแล้ว (และยังไม่ถูก lock) ถึงใช้ได้
+  // รอยฟันเปลี่ยนสีตามอาวุธ (c.weapons[].pals) สลับได้ทันทีแม้กำลังร่ายท่า (ท่าที่ร่ายอยู่ถือ def ของตัวเองจนจบ) คูลดาวน์ของท่าที่มีอยู่เดิมไม่ถูกรีเซ็ต
   _jwTier(f) {
     const c = f.def.jwLevel;
     if (!this.wave) return;
     const lv = f.jwLv || 0, all = skillsOf(f.def), base = all.find((sk) => sk.name === "ฟันธรรมดา");
-    const open = lv < c.dualAt ? [] : all.filter((sk) => sk !== base && lv >= (c.unlock[sk.name] !== undefined ? c.unlock[sk.name] : c.dualAt));
-    const key = (lv >= c.dualAt ? "d:" : "s:") + open.map((sk) => sk.name).join("|");
+    const wi = this._jwWeaponIdx(c, lv), wp = c.weapons[wi], pals = wp.pals;
+    const open = all.filter((sk) => sk !== base && lv >= (c.unlock[sk.name] !== undefined ? c.unlock[sk.name] : 18) && !(c.lock[sk.name] !== undefined && lv >= c.lock[sk.name]));
+    const key = wi + ":" + open.map((sk) => sk.name).join("|");
     if (f._jwKey === key) return;
     const old = {};
     if (f._jwKey !== undefined) f.skills.forEach((sk, i) => { old[sk.name] = f.cds[i]; });
-    f._jwKey = key;
-    if (lv < c.dualAt) f.skills = [Object.assign({}, base, { fx: c.basicFx })]; // มีดสั้นธรรมดาเล่มเดียว
-    else {
-      const set = open.map((sk) => (sk.type === "slash" && sk.combo ? Object.assign({}, sk, { combo: Object.assign({}, sk.combo, c.comboFx) }) : sk));
-      f.skills = [Object.assign({}, base, c.dualBasic)].concat(set); // ฟันธรรมดากลายเป็นฟันคู่ + สกิลที่ปลดแล้ว
-    }
+    f._jwKey = key; f.jwWeapon = wp.name;
+    // ฟันธรรมดา: มีดเล่มเดียว = ฟันครั้งเดียว / มีดคู่ = ฟันคู่ (ดาเมจรวมเท่าเดิม) / big (Kamish) = ฟันหนักขึ้น
+    let basic;
+    if (pals.length === 1) basic = Object.assign({}, base, { fx: "jw_slash@" + pals[0] }, wp.big ? { damage: base.damage * 1.3, reach: base.reach * 1.2, name: "ฟันธรรมดา (" + wp.name + ")" } : {});
+    else basic = Object.assign({}, base, { name: "ฟันคู่ (" + wp.name + ")", damage: base.damage / pals.length, reach: base.reach * 1.1, combo: { hits: pals.length, every: 0.14, finalMult: 1, knock: 60, fxCycle: ["jw_rise@" + pals[0]], finalFx: "jw_cut@" + pals[pals.length - 1] } });
+    // ท่าฟันรัว: ไล่รูปทรง cut/rise/cross/thrust สลับสีตามมีดแต่ละเล่ม ท่าปิดแกนขาวขอบแดง (ขาว+แดง) หรือสีมีดเล่มสุดท้าย
+    const shapes = ["jw_cut", "jw_rise", "jw_cross", "jw_thrust"], cyc = [];
+    for (const sh of shapes) for (const pl of pals) cyc.push(sh + "@" + pl);
+    const finalFx = pals.includes("w") && pals.includes("r") ? "jw_final@x" : "jw_final@" + pals[pals.length - 1];
+    const set = open.map((sk) => (sk.type === "slash" && sk.combo ? Object.assign({}, sk, { combo: Object.assign({}, sk.combo, { fxCycle: cyc, finalFx }) }) : sk));
+    f.skills = [basic].concat(set);
     f.cds = f.skills.map((sk, i) => (old[sk.name] !== undefined ? old[sk.name] : sk.initialCooldown !== undefined ? Math.min(sk.initialCooldown, 1.5 + i * 0.5) : 1 + i * 0.5));
   }
 
@@ -435,8 +444,9 @@ mixin(Battle, class {
   // เสก Elite (ทีละตัวเดียว): สุ่ม role จาก sk.elites โผล่ด้านหลัง Jin-Woo เลือดเพิ่มตามเลเวล (+3%/เลเวล สูงสุด 30 เลเวล)
   _riseElite(f, sk) {
     if (typeof makeEnemyDef !== "function") return;
-    const roles = sk.elites || ["igris"];
-    const role = roles[Math.floor(this.rng() * roles.length)];
+    const lv = f.jwLv || 0, pool = (sk.elites || [{ role: "igris", from: 0 }]).filter((e) => lv >= e.from); // Elite ที่เลเวลถึงแล้ว
+    if (!pool.length) return;
+    const role = pool[Math.floor(this.rng() * pool.length)].role;
     const def = makeEnemyDef("mc_ally", role, 1, false, true);
     const tg = this._target(f);
     const side = tg && tg.x < f.x ? 1 : -1;
@@ -445,12 +455,33 @@ mixin(Battle, class {
     const g = this._makeFighter(Object.assign({}, def), x, y, side > 0 ? 0 : Math.PI);
     g.team = f.team; g.idx = -1; g.skin = def.skin; g.isEnemy = true;
     g.ally = true; g.minion = true; g.shadowSoldier = true; g.elite = true; g.owner = f; g.life = sk.eliteLife || 180;
-    const hpM = 1 + 0.03 * Math.min(f.jwLv || 0, 30);
+    const hpM = 1 + 0.02 * Math.min(f.jwLv || 0, 100); // เลือด Elite +2%/เลเวล (สูงสุด Lv.100)
     g.maxHp = Math.round(g.maxHp * hpM); g.hp = g.maxHp;
     if (tg && tg.team !== f.team) g.focus = { target: tg, t: 6, by: f };
     g.cds = g.cds.map(() => 0.4);
+    this._eliteWeapon(g, lv);
     this.fighters.push(g);
     this.events.push({ type: "arise", x, y, ox: f.x, oy: f.y, name: def.name, color: def.color });
+  }
+
+  // Igris: ตั้งแต่ Lv.igrisSwordAt ได้ Demon King's Longsword (ฟันแรงขึ้น x1.6 ไกลขึ้น x1.25 รอยฟันสีม่วงแดง)
+  _eliteWeapon(g, lv) {
+    const c = g.owner && g.owner.def.jwLevel;
+    if (!c || g.def.__key !== "mc_ally_igris" || g.dkSword || lv < c.igrisSwordAt) return;
+    g.dkSword = true;
+    g.skills = g.skills.map((sk) => (sk.type === "slash" ? Object.assign({}, sk, { name: sk.combo ? "ฟันรัว (Demon King's Longsword)" : "Demon King's Longsword", fx: "jw_slash@d", damage: sk.damage * 1.6, reach: sk.reach * 1.25, combo: sk.combo ? Object.assign({}, sk.combo, { fxCycle: ["jw_cut@d", "jw_cross@d"], finalFx: "jw_thrust@d" }) : sk.combo }) : sk));
+  }
+
+  // Monarch's Domain: ทหารเงา/Elite ของ f ในระยะที่ยังไม่ติดบัฟ
+  _domainTargets(f, sk) {
+    return this.fighters.filter((g) => g.shadowSoldier && g.owner === f && g.hp > 0 && !(g.domainT > 0) && Math.hypot(g.x - f.x, g.y - f.y) <= (sk.range || 520));
+  }
+
+  // ทหารเงาในระยะได้พลัง (ดาเมจ + ความถี่โจมตี) x sk.mult ชั่วครู่
+  _domain(f, sk) {
+    const hit = this._domainTargets(f, sk);
+    for (const g of hit) { g.domainT = sk.buffDur || 10; g.domainMult = sk.mult || 1.5; }
+    this.events.push({ type: "domain", x: f.x, y: f.y, range: sk.range || 520, n: hit.length, owner: f });
   }
 
   // วิญญาณกลายเป็นทหารเงา: ร่างเดิมของศัตรู (เลือดเต็ม สกิลเดิม) อยู่ฝั่งเดียวกับ Jin-Woo อยู่ได้ sk.shadowLife วินาที
@@ -495,7 +526,11 @@ mixin(Battle, class {
       const gain = newMax - g.maxHp;
       g.maxHp = newMax;
       g.hp = Math.min(newMax, g.hp + Math.max(0, gain) + c.heal); // เพิ่มเลือดสูงสุด + ฟื้นเลือดเล็กน้อยทุกครั้งที่อัพ
-      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g, dual: g.jwLv === c.dualAt, unlocked: skillsOf(g.def).filter((sk) => sk.name !== "ฟันธรรมดา" && (c.unlock[sk.name] !== undefined ? c.unlock[sk.name] : c.dualAt) === g.jwLv).map((sk) => sk.name) });
+      const wnew = c.weapons.find((w) => w.from === g.jwLv && w.from > 0); // เลเวลนี้เปลี่ยนอาวุธ
+      const ariseSk = skillsOf(g.def).find((sk) => sk.type === "extract");
+      const eliteNew = ariseSk && ariseSk.elites && typeof makeEnemyDef === "function" ? ariseSk.elites.filter((e) => e.from === g.jwLv).map((e) => makeEnemyDef("mc_ally", e.role, 1, false, true).name) : [];
+      if (g.jwLv === c.igrisSwordAt) for (const e of this.fighters) if (e.elite && e.owner === g) this._eliteWeapon(e, g.jwLv); // Igris ที่เสกไว้อัปเกรดดาบทันที
+      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g, weapon: wnew ? wnew.name : null, pals: wnew ? wnew.pals : null, eliteNew, replaced: Object.keys(c.lock).filter((n) => c.lock[n] === g.jwLv), unlocked: skillsOf(g.def).filter((sk) => sk.name !== "ฟันธรรมดา" && c.unlock[sk.name] === g.jwLv).map((sk) => sk.name) });
     }
   }
 

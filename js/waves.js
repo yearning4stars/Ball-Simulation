@@ -423,6 +423,11 @@ ENEMY_CATEGORIES.mc_ally = {
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันรัวอัศวิน", combo: { hits: 3, every: 0.12, finalMult: 1.8, knock: 40, fxCycle: ["jw_cut", "jw_cross"], finalFx: "jw_thrust" }, cooldown: 3.2, initialCooldown: 0.8, duration: 0.55, fireDelay: 0.1, reach: 120, arcDeg: 120, step: 700, maxRange: 190, damage: 4, knockback: 120 }),
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันดาบ", fx: "jw_slash", cooldown: 1.1, initialCooldown: 0.3, duration: 0.4, fireDelay: 0.16, reach: 115, arcDeg: 110, step: 560, maxRange: 150, damage: 7, knockback: 100 }),
     ] },
+    // Tusk (Elite สายเวท): ยิงไฟไกล 2 แบบ ช้าแต่แรง
+    tusk: { name: "Tusk", color: "#a04020", hp: 150, speed: 105, radius: 38, skills: [
+      { type: "projectile", name: "ลูกไฟ", cooldown: 1.5, initialCooldown: 0.5, frame: "idle", duration: 0.45, fireDelay: 0.25, damage: 9, projectileSpeed: 400, projectileRadius: 12 },
+      { type: "projectile", name: "ลูกไฟหนัก", cooldown: 4.5, initialCooldown: 2.0, frame: "idle", duration: 0.7, fireDelay: 0.45, damage: 20, projectileSpeed: 320, projectileRadius: 20, knockback: 260 },
+    ] },
     // Elite ของ Jin-Woo (Arise): เสกได้ทีละตัวเดียว สุ่มจาก sk.elites ใส่รูปที่ assets/allies/<role>.png (ไม่มี = บอลสี)
     beru: { name: "Beru", color: "#7a1030", hp: 130, speed: 235, radius: 34, skills: [
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กรงเล็บรัว", combo: { hits: 4, every: 0.1, finalMult: 1.6, knock: 40, fxCycle: ["jw_cut", "jw_cross"], finalFx: "jw_thrust" }, cooldown: 2.6, initialCooldown: 0.6, duration: 0.6, fireDelay: 0.1, reach: 105, arcDeg: 120, step: 800, maxRange: 180, damage: 3.5, knockback: 100 }),

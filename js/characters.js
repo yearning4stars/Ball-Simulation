@@ -1564,20 +1564,25 @@ const CHARACTERS = {
     toughMax: 0.35, // พาสซีฟ "ไม่ยอมแพ้": เลือดน้อยยิ่งโดนดาเมจลด (สูงสุด 35%)
     toughKnock: 0.6,
     // ระบบเลเวล (โหมดคลื่น/Raid): เริ่ม Lv.0 ฆ่า 1 ตัว = +1 เลเวล  ต่อเลเวล: เลือดสูงสุด +hp, ดาเมจ +dmg (x100 = %), ฟื้นเลือด +heal  เลเวลเกิน soft โตช้าลงเหลือ 30%
-    // dualAt = เลเวลที่ปลดล็อกมีดคู่ + สกิลชุดแรก (Kasaka's Venom Fang ขาว / Knight Killer แดง) ต่ำกว่านี้ (เฉพาะโหมดคลื่น) ใช้ได้แค่ "ฟันธรรมดา" ด้วยมีดสั้นธรรมดา
+    // weapons = อาวุธตามเลเวล (from = เลเวลที่เริ่มใช้, pals = สีรอยฟันของมีดแต่ละเล่ม: s เหล็ก / w ขาว Venom Fang / r แดง Knight Killer / d ม่วงแดง Demon King / k ส้มทอง Kamish) 1 สี = มีดเล่มเดียว 2 สี = มีดคู่
+    // unlock = เลเวลที่ปลดล็อกสกิล (ต่ำกว่านี้ใช้ได้แค่ "ฟันธรรมดา") lock = เลเวลที่สกิลถูกแทนที่/หายไป  hideAfter = เลเวลเกินนี้ป้ายเลเวลแสดง ???
+    // Elite ที่เสกได้ตามเลเวลอยู่ที่สกิล Arise (elites: role + from)
     jwLevel: {
-      hp: 3, dmg: 0.03, heal: 2, soft: 30, dualAt: 10,
-      // Lv 0-9: ใช้เฉพาะสกิล "ฟันธรรมดา" ด้วยมีดสั้น (รอยฟันสีเหล็ก fx jw_slash@s)  basicFx = รอยฟันของมีดสั้นธรรมดา
-      basicFx: "jw_slash@s",
-      // Lv 10+: ฟันธรรมดากลายเป็นฟันคู่ (Venom Fang ขาว -> Knight Killer แดง) และท่าฟันรัวสลับขาว/แดง
-      dualBasic: { type: "slash", name: "ฟันคู่ (Venom Fang + Knight Killer)", cooldown: 0.9, initialCooldown: 0.4, frame: "slash", duration: 0.45, fireDelay: 0.1, reach: 105, arcDeg: 110, step: 550, maxRange: 160, damage: 4, knockback: 90, combo: { hits: 2, every: 0.14, finalMult: 1, knock: 60, fxCycle: ["jw_rise@w"], finalFx: "jw_cut@r" } },
-      // ระดับที่ปลดล็อกแต่ละสกิล (เฉพาะโหมดคลื่น) ไม่ระบุ = ปลดที่ dualAt  ท่าที่ไม่อยู่ในลิสต์นี้แต่อยู่ในชุดสกิลจะปลดที่ dualAt
-      unlock: { "ฟันรัว (8 ครั้ง)": 10, "หายตัว": 10, "Bloodlust": 10, "Arise": 20, "วาร์ปเงา": 30 },
-      comboFx: { fxCycle: ["jw_cut@w", "jw_cut@r", "jw_rise@w", "jw_rise@r", "jw_cross@w", "jw_cross@r", "jw_thrust@w", "jw_thrust@r"], finalFx: "jw_final@x" },
+      hp: 3, dmg: 0.03, heal: 2, soft: 30, hideAfter: 150,
+      weapons: [
+        { from: 0, name: "มีดสั้น", pals: ["s"] },
+        { from: 18, name: "Kasaka's Venom Fang", pals: ["w"] },
+        { from: 40, name: "Kasaka's Venom Fang + Knight Killer", pals: ["w", "r"] },
+        { from: 90, name: "Demon King's Daggers", pals: ["d", "d"] },
+        { from: 130, name: "Kamish's Wrath", pals: ["k"], big: true },
+      ],
+      unlock: { "ฟันรัว (8 ครั้ง)": 18, "Bloodlust": 18, "หายตัว": 30, "Arise": 50, "Monarch's Domain": 50, "วาร์ปเงา": 90 },
+      lock: { "หายตัว": 90 }, // Lv.90 วาร์ปแทนที่ล่องหน
+      igrisSwordAt: 90, // Igris อัปเกรดเป็น Demon King's Longsword
     },
     passives: [
       { name: "ไม่ยอมแพ้", desc: "เลือดยิ่งน้อย ยิ่งโดนดาเมจลดและกระเด็นยาก (ลดสูงสุด 35% / 60%)" },
-      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0-9 ใช้ได้แค่ฟันธรรมดาด้วยมีดสั้น Lv.10 ปลดล็อกฟันรัว/หายตัว/Bloodlust และมีดคู่ Lv.20 ปลดล็อก Arise เสก Elite (Igris/Beru/Iron/Tank ทีละตัว) และดึงวิญญาณศัตรูที่ฆ่าเป็นทหารเงา สูงสุด 29 ตัว (วาร์ปเงาปลดที่ Lv.30) Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) ใช้ในโหมดคลื่น/Raid" },
+      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0 มีดสั้น+ฟันธรรมดา / Lv.18 Kasaka's Venom Fang + ฟันรัว + Bloodlust / Lv.30 ล่องหน / Lv.40 + Knight Killer / Lv.50 Arise (Elite Igris Tank Iron) + Monarch's Domain / Lv.70 Elite Tusk / Lv.90 Demon King's Daggers, Igris ได้ Demon King's Longsword, วาร์ปแทนล่องหน / Lv.99 Elite Beru / Lv.130 Kamish's Wrath / เกิน Lv.150 แสดง ???" },
     ],
     frames: {
       idle: "assets/characters/jinwoo/idle.png",
@@ -1586,7 +1591,7 @@ const CHARACTERS = {
     skills: [
       {
         // Arise (รวมกับ Arise: Igris เดิม) ร่าย 1 ครั้งมี 2 โหมด:
-        //  1) ยังไม่มี Elite อยู่ = เสก Elite (สุ่มจาก elites: Igris / Beru / Iron / Tank) ได้ทีละตัวเดียว ตายแล้วเสกใหม่ได้
+        //  1) ยังไม่มี Elite อยู่ = เสก Elite (สุ่มจาก elites ที่เลเวลถึงแล้ว: Igris / Tank / Iron Lv.50, Tusk Lv.70, Beru Lv.99) ได้ทีละตัวเดียว ตายแล้วเสกใหม่ได้
         //  2) มี Elite แล้ว = ดึงวิญญาณศัตรูที่ฆ่าไว้เป็นทหารเงา ลองได้ 3 ครั้งต่อวิญญาณ ทหารเงาธรรมดามีได้ max (29) ตัว
         //     โอกาสติด = 1 - เลือดสูงสุดของศัตรู / (เลือดสูงสุด Jin-Woo x 1.1) (ต่ำสุด 5% สูงสุด 92% บอสหาร 2) ยิ่งอ่อนแอยิ่งติดง่าย ครบ 3 ครั้งไม่ติด = วิญญาณสลาย
         //     ถ้าทหารเงาเต็ม: ดึงเฉพาะวิญญาณที่แข็งกว่าตัวที่อ่อนแอที่สุด แล้วฆ่าตัวอ่อนแอสุดทิ้งเพื่อเปลี่ยนตัว
@@ -1603,8 +1608,23 @@ const CHARACTERS = {
         calmRange: 130, // ดึงวิญญาณเมื่อศัตรูไม่ประชิดตัว (เสก Elite ไม่ติดเงื่อนไขนี้)
         max: 29, // ทหารเงาธรรมดาพร้อมกันสูงสุด (Elite ไม่นับ)
         shadowLife: 90,
-        elites: ["igris", "beru", "iron", "tank"],
+        elites: [{ role: "igris", from: 50 }, { role: "tank", from: 50 }, { role: "iron", from: 50 }, { role: "tusk", from: 70 }, { role: "beru", from: 99 }], // Elite ที่เสกได้ตามเลเวล
         eliteLife: 180,
+      },
+      {
+        // Monarch's Domain: ทหารเงา (รวม Elite) ในระยะได้พลัง +50% ชั่วครู่ = ดาเมจ x1.5 และตีถี่ขึ้น x1.5 (คูลดาวน์เดินเร็วขึ้น)
+        type: "domain",
+        name: "Monarch's Domain",
+        icon: "👑",
+        cooldown: 18,
+        initialCooldown: 5,
+        frame: "idle",
+        duration: 0.8,
+        fireDelay: 0.35,
+        range: 520,
+        buffDur: 10,
+        mult: 1.5,
+        minAllies: 2, // ต้องมีทหารเงาในระยะอย่างน้อยกี่ตัว (และยังไม่ติดบัฟ) + มีศัตรูให้สู้
       },
       {
         // วาร์ปเงา: หายไปโผล่หลังศัตรูทันที แล้วท่าฟันรัวพร้อมใช้ทันที

@@ -333,6 +333,7 @@ class Battle {
       if (f.bloodT > 0) f.bloodT = Math.max(0, f.bloodT - dt); // Bloodlust (Jin-Woo): ลดสถานะ
       if (f.vanishT > 0) f.vanishT = Math.max(0, f.vanishT - dt); // หายตัว
       if (f.ambushT > 0) f.ambushT = Math.max(0, f.ambushT - dt); // ซุ่มโจมตี
+      if (f.domainT > 0) f.domainT = Math.max(0, f.domainT - dt); // Monarch's Domain: บัฟทหารเงา
       // เวลาที่ตัวนี้ "รู้สึก": ถูกชะลอ (ts) และ/หรือเร่งเอง (rate)
       // cdt = นาฬิกาของสกิลที่กำลังร่าย (ไม่คูณ rate เพราะ duration ของเร่งเวลาเป็นวินาทีจริง)
       const ts = this._timeScale(f.x, f.y, f);
@@ -400,7 +401,7 @@ class Battle {
       const tcd = 1 - (f.def.tiredCd !== undefined ? f.def.tiredCd : 0.5) * this._fatigue(f); // เหนื่อย = คูลดาวน์เดินช้าลง
       for (let i = 0; i < f.cds.length; i++) {
         const rush = f.skills[i].hpRush ? 1 + (f.skills[i].hpRush - 1) * lost : 1;
-        f.cds[i] -= fdt * slow * rush * tcd * (f.bannerT > 0 ? f.bannerMult : 1) * (f.bloodT > 0 ? f.bloodMult : 1); // ในวงธงกัปตัน: คูลดาวน์เดินเร็วขึ้น = ตีถี่ขึ้น
+        f.cds[i] -= fdt * slow * rush * tcd * (f.bannerT > 0 ? f.bannerMult : 1) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.domainT > 0 ? f.domainMult : 1); // ในวงธงกัปตัน: คูลดาวน์เดินเร็วขึ้น = ตีถี่ขึ้น
       }
       f.kickCd = Math.max(0, f.kickCd - fdt);
       f.ramCd = Math.max(0, f.ramCd - fdt);
