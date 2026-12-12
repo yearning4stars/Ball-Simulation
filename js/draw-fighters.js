@@ -128,21 +128,68 @@ function drawGlitchmobile(f) {
   ctx.restore();
 }
 
-// ทหารเงา (Jin-Woo Arise): ภาพย้อมม่วงเข้ม สร้างสำเนาครั้งเดียวต่อภาพแล้วเก็บไว้ (ไม่ใช้ ctx.filter ต่อเฟรม เพราะแลคมาก)
+// ทหารเงา (Jin-Woo Arise): ตัวดำสนิท เฉพาะจุดสำคัญ (ตา อาวุธ ส่วนที่สว่าง/สีจัด) เรืองสีฟ้า
+// แปลงพิกเซลครั้งเดียวต่อภาพแล้วเก็บแคช (ไม่ใช้ ctx.filter ต่อเฟรมเพราะแลคมาก)
 const shadowImgCache = new Map();
 function shadowImg(img) {
   if (!img || !img.naturalWidth) return img;
   let cv = shadowImgCache.get(img);
-  if (!cv) {
-    cv = document.createElement("canvas");
-    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
-    const c = cv.getContext("2d");
-    c.drawImage(img, 0, 0);
-    c.globalCompositeOperation = "source-atop"; // ลงสีเฉพาะส่วนตัวละคร (พื้นหลังโปร่งใสไม่โดน)
-    c.globalAlpha = 0.45; c.fillStyle = "#0a0420"; c.fillRect(0, 0, cv.width, cv.height); // ทำให้เข้มลง
-    c.globalAlpha = 0.55; c.fillStyle = "#5a2cd0"; c.fillRect(0, 0, cv.width, cv.height); // ย้อมม่วง
-    shadowImgCache.set(img, cv);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  const sc = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight)); // ย่อให้ไม่เกิน 256px (ตอนวาดจริงเล็กกว่านี้มาก) ประมวลผลครั้งเดียวจึงไม่กระตุก
+  cv.width = Math.max(1, Math.round(img.naturalWidth * sc)); cv.height = Math.max(1, Math.round(img.naturalHeight * sc));
+  const c = cv.getContext("2d");
+  c.drawImage(img, 0, 0, cv.width, cv.height);
+  try {
+    const W = cv.width, H = cv.height, id = c.getImageData(0, 0, W, H), d = id.data;
+    // ภาพ integral ของความสว่าง (เฉพาะพิกเซลทึบ) ไว้หา "ตา" = จุดมืดเล็กๆ ที่อยู่ในบริเวณสว่างกว่ามาก (หน้า/หัว)
+    const S = new Float64Array((W + 1) * (H + 1)), N = new Float64Array((W + 1) * (H + 1)), Ls = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) {
+      let rs = 0, rn = 0;
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4, op = d[i + 3] > 40 ? 1 : 0, L = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        Ls[y * W + x] = L; rs += op * L; rn += op;
+        S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + rs; N[(y + 1) * (W + 1) + x + 1] = N[y * (W + 1) + x + 1] + rn;
+      }
+    }
+    const R = Math.max(3, Math.round(Math.min(W, H) / 28));
+    const box = (T, x, y) => { const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(W, x + R + 1), y1 = Math.min(H, y + R + 1); return T[y1 * (W + 1) + x1] - T[y0 * (W + 1) + x1] - T[y1 * (W + 1) + x0] + T[y0 * (W + 1) + x0]; };
+    let top = H, bot = 0; // ขอบบน/ล่างของส่วนที่ทึบ: ตาหาเฉพาะส่วนบน 38% (หัว)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 4) if (d[(y * W + x) * 4 + 3] > 40) { if (y < top) top = y; if (y > bot) bot = y; }
+    const eyeLim = top + (bot - top) * 0.38;
+    const eyeM = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (d[i + 3] === 0) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const L = Ls[y * W + x], sat = mx ? (mx - mn) / mx : 0;
+      const warm = r > b * 1.4 && r >= g * 0.8, cool = b > r * 1.4; // แดง/ส้ม/เหลือง (ตา ทอง ไฟ) และ ฟ้า/น้ำเงิน — เขียว/ม่วงที่เป็นสีตัวจะกลายเป็นดำ
+      let eye = false;
+      if (L < 0.24 && y < eyeLim) { const n = box(N, x, y); if (n >= 0.97 * (2 * R + 1) * (2 * R + 1)) { const m = box(S, x, y) / n; eye = m > 0.33 && m - L > 0.24; } } // ต้องอยู่ในตัวภาพเต็มๆ (ไม่ใช่ขอบ/เส้นขอบมืด)
+      if (eye) eyeM[y * W + x] = 1; // ตา: จุดมืดเด่นกลางบริเวณสว่าง (ขยายให้ใหญ่ขึ้นด้านล่าง เพราะตอนวาดจริงภาพถูกย่อเล็กมาก)
+      if ((sat > 0.45 && mx > 150 && (warm || cool)) || L > 0.86) { // จุดสำคัญ: ตาเรืองแสง อาวุธ/ของสว่าง/สีจัด -> ฟ้าเรือง
+        const v = Math.max(0.6, mx / 255);
+        d[i] = 70 * v; d[i + 1] = 175 * v; d[i + 2] = 255 * v;
+      } else { // ตัว -> ดำ (เหลือเงาจางๆ ให้เห็นรูปร่าง)
+        const k = 0.04 + 0.2 * L;
+        d[i] = k * 60; d[i + 1] = k * 80; d[i + 2] = k * 140;
+      }
+    }
+    const gr = Math.max(2, Math.round(W / 70)); // ขยายจุดตาออก gr พิกเซล + เรืองขอบ
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!eyeM[y * W + x]) continue;
+      for (let yy = Math.max(0, y - gr); yy <= Math.min(H - 1, y + gr); yy++) for (let xx = Math.max(0, x - gr); xx <= Math.min(W - 1, x + gr); xx++) {
+        const j = (yy * W + xx) * 4;
+        if (d[j + 3] < 40) continue;
+        const core = Math.abs(yy - y) <= gr / 2 && Math.abs(xx - x) <= gr / 2;
+        d[j] = core ? 150 : 40; d[j + 1] = core ? 220 : 140; d[j + 2] = 255;
+      }
+    }
+    c.putImageData(id, 0, 0);
+  } catch (e) { // อ่านพิกเซลไม่ได้ (เปิดไฟล์ในเครื่องตรงๆ โดน CORS) -> ลงสีดำทับแทน
+    c.globalCompositeOperation = "source-atop"; c.globalAlpha = 0.85; c.fillStyle = "#05060e"; c.fillRect(0, 0, cv.width, cv.height);
   }
+  shadowImgCache.set(img, cv);
   return cv;
 }
 
@@ -214,10 +261,14 @@ function drawFighter(f, key) {
     }
   } else {
     // ไม่มีภาพ -> วาดเป็นบอลสีแทน
-    ctx.fillStyle = f.hitFlash > 0 ? "#fff" : f.shadowSoldier ? "#4a2a9a" : f.def.color;
+    ctx.fillStyle = f.hitFlash > 0 ? "#fff" : f.shadowSoldier ? "#07080f" : f.def.color;
     ctx.beginPath();
     ctx.arc(0, 0, f.r, 0, Math.PI * 2);
     ctx.fill();
+    if (f.shadowSoldier) { // ทหารเงาที่ไม่มีรูป: บอลดำ ตาฟ้าเรือง 2 ข้าง
+      ctx.fillStyle = "#6cc4ff";
+      ctx.beginPath(); ctx.arc(-f.r * 0.32, -f.r * 0.15, f.r * 0.13, 0, Math.PI * 2); ctx.arc(f.r * 0.32, -f.r * 0.15, f.r * 0.13, 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.restore();
 }

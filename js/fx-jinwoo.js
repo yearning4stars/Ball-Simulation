@@ -206,7 +206,7 @@ function drawShadowMark(f) {
   const t = performance.now() / 1000, p = 0.5 + 0.5 * Math.sin(t * 3 + f.x * 0.02);
   ctx.save();
   ctx.translate(f.x, f.y + f.r * 0.8); ctx.scale(1, 0.34);
-  ctx.strokeStyle = "rgba(150,100,255," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(70,170,255," + (0.5 + 0.3 * p).toFixed(2) + ")"; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(0, 0, f.r * (1.0 + 0.08 * p), 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
