@@ -559,7 +559,9 @@ function drawSlashFx(dt) {
     ctx.save();
     ctx.translate(o.x, o.y); // รอยฟันตามตัวคนฟัน
     ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.35) / 0.65);
-    if (s.ill) {
+    if (s.jw) {
+      drawJwSlash(s, k);
+    } else if (s.ill) {
       drawIllagerSlash(s, k);
     } else if (s.rm && !s.img) {
       drawRmSlash(s, k);

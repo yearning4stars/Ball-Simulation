@@ -5,6 +5,7 @@ function handleEvents(events) {
   for (const e of events) {
     momentCaption(e);
     illusionerEventSfx(e);
+    if (typeof jwEvent === "function") jwEvent(e); // เอฟเฟกต์ Sung Jin-Woo (fx-jinwoo.js)
     if (e.type === "hit") {
       spawnParticles(e.x, e.y, "#ffd54a", 10, 260);
       floaters.push({ x: e.x, y: e.y - 10, text: "-" + Math.round(e.amount), life: 0.8 });
@@ -246,7 +247,7 @@ function handleEvents(events) {
       illRing(e.x, e.y, 380, "180,190,255", 0.7, 3, { flat: 0.75, delay: 0.1 });
       illSparks(e.x, e.y, "#9fb0ff", 22, 360, { life: 0.7, g: -40 });
       shake = Math.max(shake, 6);
-    } else if (e.type === "shadowWarp") {
+    } else if (e.type === "shadowWarp" && !isJwFx(e.owner)) {
       spawnParticles(e.x, e.y, e.ender ? "#7a2cc8" : "#3a4290", 12, 220);
       spawnParticles(e.tx, e.ty, e.ender ? "#d79bff" : "#9fe8ff", 12, 220);
       // วาร์ป: สายฟ้าเชื่อมจุดเก่า -> ใหม่ + วงพอร์ทัลทั้งสองฝั่ง (จุดเก่าหดเข้า จุดใหม่ขยายออก) + ประกายพุ่งตามเส้นทาง
@@ -630,7 +631,7 @@ function handleEvents(events) {
           illDust(tx, ty + 6, 9, 170);
         }
       }
-      slashFxList.push({ ill, heavy: ilHeavy, x: e.x, y: e.y, ang: e.ang, arc: e.arc, reach: e.reach, color: e.color, owner: e.owner, img: key && fxImages[key] ? fxImages[key][e.fx] || null : null, t: 0, rm, fx: e.fx, life: rm ? (e.fx === "split" ? 0.6 : e.fx === "vertical" ? 0.55 : e.fx === "counter" ? 0.3 : 0.38) : 0.28 });
+      slashFxList.push({ jw: /^jw_/.test(e.fx || ""), n: e.n || 0, ill, heavy: ilHeavy, x: e.x, y: e.y, ang: e.ang, arc: e.arc, reach: e.reach, color: e.color, owner: e.owner, img: key && fxImages[key] ? fxImages[key][e.fx] || null : null, t: 0, rm, fx: e.fx, life: rm ? (e.fx === "split" ? 0.6 : e.fx === "vertical" ? 0.55 : e.fx === "counter" ? 0.3 : 0.38) : 0.28 });
       if (rm) rmSlashSparks(e);
       shake = Math.max(shake, e.arc >= 360 ? 10 : 6);
       sfx.slash();

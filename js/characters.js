@@ -1596,7 +1596,7 @@ const CHARACTERS = {
         frame: "slash",
         duration: 0.85,
         fireDelay: 0.1,
-        combo: { hits: 8, every: 0.075, finalMult: 2, knock: 30 },
+        combo: { hits: 8, every: 0.075, finalMult: 2, knock: 30, fxCycle: ["jw_cut", "jw_rise", "jw_cross", "jw_thrust"], finalFx: "jw_final" }, // รอยฟันสลับ 4 แบบ ครั้งสุดท้ายเป็น jw_final (วาดใน fx-jinwoo.js)
         reach: 115,
         arcDeg: 120,
         step: 750,
@@ -1610,6 +1610,7 @@ const CHARACTERS = {
         // Monarch's Domain: คลื่นพลังรอบตัวผลักศัตรูออกและทำลายกระสุนทุกอย่างที่เข้ามา
         type: "shockwave",
         name: "Monarch's Domain",
+        style: "monarch",
         cooldown: 13,
         initialCooldown: 5,
         frame: "idle",
@@ -1627,6 +1628,7 @@ const CHARACTERS = {
       {
         type: "slash",
         name: "ฟันธรรมดา",
+        fx: "jw_slash",
         cooldown: 1.0,
         initialCooldown: 0.3,
         frame: "slash",

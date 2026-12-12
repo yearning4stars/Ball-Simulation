@@ -59,6 +59,7 @@ function render() {
       if (f.enchantT > 0) drawEnchantAura(f); // ถูก Enchanter เสริมมนตร์: ออร่าม่วงใต้เท้า
       if (f.reinforce) drawReinforceMark(f); // กองเสริมของกัปตัน: วงแดงทองใต้เท้า
       if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
+      if (isJwFx(f)) drawJwAura(f); // ออร่าเงาของ Jin-Woo อยู่หลังตัว
       drawFighter(f, keyOf(f.def));
       ctx.globalAlpha = 1;
       drawTotemMark(f); // Totem พร้อมใช้ / แตกแล้ว เหนือหัว

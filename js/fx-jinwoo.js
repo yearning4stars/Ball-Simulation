@@ -1,0 +1,142 @@
+// fx-jinwoo.js — เอฟเฟกต์ของ Sung Jin-Woo (ธีมเงาสีม่วง: รอยฟันหลายแบบสลับกัน / วาร์ปทิ้งเงาตามหลัง / Monarch's Domain / ออร่าเงาที่เท้า)
+// ใช้ตัวแปรร่วมกับไฟล์ fx อื่น (โหลดต่อจาก fx-redmist-warden.js) ชื่อสกิลที่ผูกเอฟเฟกต์อยู่ใน characters.js (fx: "jw_...")
+
+const JW_NAME = "Sung Jin-Woo";
+const isJwFx = (f) => !!(f && f.def && f.def.name === JW_NAME);
+const JW_PAL = { out: "#1b0638", mid: "#8a4dff", core: "#f4ecff", glow: "#7a3cff" };
+
+// ใบมีดเรียวหัวท้าย: ยื่นจาก p0 -> p1 (head = ปลายที่พุ่งไป, tail = โคนที่หดตาม) w = ความหนาสูงสุด
+function jwBlade(x0, y0, x1, y1, w, head, tail, core) {
+  const ax = x0 + (x1 - x0) * tail, ay = y0 + (y1 - y0) * tail, bx = x0 + (x1 - x0) * head, by = y0 + (y1 - y0) * head;
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+  if (L < 2) return;
+  const nx = -dy / L, ny = dx / L;
+  const mx = ax + dx * 0.4, my = ay + dy * 0.4;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay); ctx.lineTo(mx + nx * w * 0.5, my + ny * w * 0.5); ctx.lineTo(bx, by); ctx.lineTo(mx - nx * w * 0.5, my - ny * w * 0.5); ctx.closePath();
+  ctx.fillStyle = core ? JW_PAL.core : JW_PAL.mid;
+  ctx.shadowColor = JW_PAL.glow; ctx.shadowBlur = core ? 10 : 26;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// วาดรอยฟัน (เรียกจาก drawSlashFx ในพิกัดที่อยู่ที่ตัวคนฟัน) k = 0..1 ความคืบหน้าของรอยฟัน
+function drawJwSlash(s, k) {
+  const R = s.reach, a = s.ang, side = (s.n || 0) % 2 ? 1 : -1;
+  const head = Math.min(1, k * 4.5), tail = Math.max(0, (k - 0.12) * 1.5);
+  const fade = Math.max(0, 1 - Math.max(0, k - 0.3) / 0.7);
+  ctx.save();
+  ctx.globalAlpha *= fade;
+  ctx.lineCap = "round";
+  const C = (r) => [Math.cos(a) * r, Math.sin(a) * r];
+  if (s.fx === "jw_slash") { // ฟันธรรมดา: เสี้ยวเงาม่วงเข้ม + แกนขาวบางๆ
+    const half = (s.arc * Math.PI) / 360;
+    rmCrescent(a - half * side, a + half * side, R * 0.85, 34, tail * 0.6, head, JW_PAL.mid, 24, JW_PAL.glow);
+    rmCrescent(a - half * side, a + half * side, R * 0.85, 12, tail * 0.6, head, JW_PAL.core, 8, "#fff");
+  } else if (s.fx === "jw_cut") { // ฟันเฉียงเส้นตรงยาว ตัดผ่านตัวเป้า (สลับเฉียงขึ้น/ลงตามครั้งที่)
+    const [cx, cy] = C(R * 0.7), d = a + Math.PI / 2 + 0.55 * side;
+    const ex = Math.cos(d) * R * 0.95, ey = Math.sin(d) * R * 0.95;
+    jwBlade(cx - ex, cy - ey, cx + ex, cy + ey, 22, head, tail, false);
+    jwBlade(cx - ex, cy - ey, cx + ex, cy + ey, 7, head, tail, true);
+  } else if (s.fx === "jw_rise") { // ฟันเฉือนขึ้น: เสี้ยวกว้างกวาดจากล่างขึ้นบน
+    rmCrescent(a + 1.2 * side, a - 1.1 * side, R * 0.75, 40, tail * 0.5, head, JW_PAL.mid, 26, JW_PAL.glow);
+    rmCrescent(a + 1.2 * side, a - 1.1 * side, R * 0.75, 12, tail * 0.5, head, JW_PAL.core, 8, "#fff");
+  } else if (s.fx === "jw_cross") { // ฟันไขว้เป็นกากบาท
+    const [cx, cy] = C(R * 0.65);
+    for (const sg of [-1, 1]) {
+      const d = a + Math.PI / 2 + sg * 0.75, ex = Math.cos(d) * R * 0.8, ey = Math.sin(d) * R * 0.8;
+      jwBlade(cx - ex, cy - ey, cx + ex, cy + ey, 18, head, tail, false);
+      jwBlade(cx - ex, cy - ey, cx + ex, cy + ey, 6, head, tail, true);
+    }
+  } else if (s.fx === "jw_thrust") { // แทงตรง: ใบมีดพุ่งออกไปข้างหน้า มีวงแสงที่ปลาย
+    const [ex, ey] = C(R * 1.35);
+    jwBlade(0, 0, ex, ey, 16, head, tail * 0.5, false);
+    jwBlade(0, 0, ex, ey, 5, head, tail * 0.5, true);
+    ctx.strokeStyle = JW_PAL.core; ctx.globalAlpha *= 0.9; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(ex, ey, 10 + k * 34, 0, Math.PI * 2); ctx.stroke();
+  } else if (s.fx === "jw_final") { // ฟันปิดท่า: เส้นแสงขาวตัดทะลุยาว + กากบาทเงา + วงกระแทกที่ตัวเป้า
+    const [px, py] = C(R * 0.8);
+    jwBlade(-Math.cos(a) * R * 0.3, -Math.sin(a) * R * 0.3, Math.cos(a) * R * 2.1, Math.sin(a) * R * 2.1, 38, head, tail * 0.6, false);
+    jwBlade(-Math.cos(a) * R * 0.3, -Math.sin(a) * R * 0.3, Math.cos(a) * R * 2.1, Math.sin(a) * R * 2.1, 11, head, tail * 0.6, true);
+    for (const sg of [-1, 1]) {
+      const d = a + sg * 0.9;
+      jwBlade(px - Math.cos(d) * R * 0.7, py - Math.sin(d) * R * 0.7, px + Math.cos(d) * R * 0.7, py + Math.sin(d) * R * 0.7, 16, head, tail, false);
+    }
+    ctx.strokeStyle = JW_PAL.mid; ctx.shadowColor = JW_PAL.glow; ctx.shadowBlur = 18; ctx.lineWidth = 8 * (1 - k) + 2;
+    ctx.beginPath(); ctx.ellipse(px, py, R * (0.2 + k * 0.9), R * (0.2 + k * 0.9) * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+}
+
+// ประกาย/ควันเงาตอนฟันโดน: ตำแหน่งปลายรอยฟัน
+function jwSlashSpark(e) {
+  const tx = e.x + Math.cos(e.ang) * e.reach * 0.8, ty = e.y + Math.sin(e.ang) * e.reach * 0.8;
+  const big = e.fx === "jw_final";
+  spawnParticles(tx, ty, "#8a4dff", big ? 22 : 7, big ? 420 : 260);
+  spawnParticles(tx, ty, "#1b0638", big ? 14 : 4, big ? 300 : 180);
+  illSparks(tx, ty, "#e6d6ff", big ? 22 : 6, big ? 560 : 420, { ang: e.ang, spread: big ? 1.6 : 0.9, life: big ? 0.45 : 0.28, size: big ? 3.4 : 2.4 });
+  if (big) {
+    illRing(tx, ty, e.reach * 1.1, "138,77,255", 0.5, 7, { flat: 0.7 });
+    illRing(tx, ty, e.reach * 0.6, "240,230,255", 0.3, 3, { flat: 0.7, delay: 0.05 });
+    screenFlash = Math.max(screenFlash, 0.12);
+    shake = Math.max(shake, 11);
+  }
+}
+
+// วาร์ปเงา: ทิ้งภาพเงาดำม่วงเรียงตามเส้นทาง + ควันที่จุดเก่า + ประกายเฉือนที่จุดโผล่
+function jwWarpFx(e) {
+  const f = e.owner;
+  const key = typeof charKey === "function" ? charKey(f.def) : null;
+  if (key) for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    ghosts.push({ key, x: e.x + (e.tx - e.x) * t, y: e.y + (e.ty - e.y) * t, r: f.r, vy: 0, facing: f.facing, frame: "idle", form: f.form, life: 0.18 + 0.05 * (7 - i), tint: "violet" });
+  }
+  illDust(e.x, e.y, 12, 150, "rgba(60,20,120,0.8)");
+  illRing(e.x, e.y, 80, "110,60,210", 0.35, 6, { flat: 0.8 });
+  illRing(e.tx, e.ty, 130, "210,180,255", 0.4, 4, { flat: 0.8 });
+  illSparks(e.tx, e.ty, "#e8d9ff", 14, 430, { life: 0.4 });
+  illSparks(e.x, e.y, "#5a2fb8", 12, 220, { life: 0.5, g: -80, size: 3 });
+  spawnParticles(e.x, e.y, "#12062a", 14, 240);
+  const a = Math.atan2(e.ty - e.y, e.tx - e.x);
+  slashFxList.push({ jw: true, fx: "jw_cross", n: 0, x: e.tx, y: e.ty, ang: a, arc: 120, reach: 95, color: JW_PAL.mid, owner: f, img: null, t: 0, life: 0.3, rm: false, ill: false });
+  shake = Math.max(shake, 3);
+}
+
+// Monarch's Domain: วงเวทเงาแผ่ออก 3 ชั้น + ควันเงาลอยขึ้น
+function jwDomainFx(e) {
+  illRing(e.x, e.y, 480, "138,77,255", 0.8, 8, { flat: 0.78 });
+  illRing(e.x, e.y, 320, "190,150,255", 0.7, 5, { flat: 0.78, delay: 0.08 });
+  illRing(e.x, e.y, 180, "245,235,255", 0.55, 3, { flat: 0.78, delay: 0.16 });
+  illRune(e.x, e.y, 170, "150,90,255", 1.0, { pts: 6, spin: -2.2 });
+  illRune(e.x, e.y, 95, "235,220,255", 0.8, { pts: 3, spin: 3 });
+  illSparks(e.x, e.y, "#6a3ad8", 34, 320, { life: 1.0, g: -130, size: 3.2 });
+  spawnParticles(e.x, e.y, "#12062a", 30, 300);
+  shake = Math.max(shake, 8);
+  screenFlash = Math.max(screenFlash, 0.1);
+}
+
+// เรียกจากต้นลูปของ handleEvents: เอฟเฟกต์ที่ผูกกับ Jin-Woo (ไม่แตะการทำงานของเอฟเฟกต์ตัวอื่น)
+function jwEvent(e) {
+  if (e.type === "shadowWarp" && isJwFx(e.owner)) jwWarpFx(e);
+  else if (e.type === "slashFx" && /^jw_/.test(e.fx || "")) jwSlashSpark(e);
+  else if (e.type === "wave" && e.style === "monarch") jwDomainFx(e);
+}
+
+// ออร่าเงาใต้เท้า: วงเงาเต้นช้าๆ + ควันม่วงลอยขึ้นเป็นระยะ (วาดก่อนตัวละคร จึงอยู่ด้านหลัง)
+function drawJwAura(f) {
+  if (f.hp <= 0) return;
+  const t = performance.now() / 1000, p = 0.5 + 0.5 * Math.sin(t * 3 + f.x * 0.01);
+  ctx.save();
+  ctx.translate(f.x, f.y + f.r * 0.8);
+  ctx.scale(1, 0.34);
+  const R = f.r * (1.25 + 0.12 * p);
+  const g = ctx.createRadialGradient(0, 0, R * 0.15, 0, 0, R);
+  g.addColorStop(0, "rgba(120,60,230,0.55)");
+  g.addColorStop(0.6, "rgba(50,15,110,0.4)");
+  g.addColorStop(1, "rgba(20,5,50,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  if (!(paused || modalPause) && Math.random() < 0.22) illSparks(f.x + (Math.random() - 0.5) * f.r, f.y + f.r * 0.6, "#8a4dff", 1, 45, { life: 0.9, g: -90, size: 2.6 });
+}

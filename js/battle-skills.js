@@ -476,9 +476,10 @@ mixin(Battle, class {
     if (c.t < c.nextHit) return;
     const last = c.hitsDone === cb.hits - 1;
     c.ang = Math.atan2(dy, dx) + (c.hitsDone % 2 ? 0.55 : -0.55) * (last ? 0 : 1); // ฟันสลับซ้ายขวา ครั้งสุดท้ายฟันตรง
+    const pat = cb.fxCycle ? cb.fxCycle[c.hitsDone % cb.fxCycle.length] : sk.fx; // เอฟเฟกต์ไม่ซ้ำกัน: สลับรูปแบบรอยฟันตามครั้งที่
     const hit = last
-      ? Object.assign({}, sk, { damage: sk.damage * (cb.finalMult || 2) })
-      : Object.assign({}, sk, { knockback: cb.knock || 30, bleed: 0 });
+      ? Object.assign({}, sk, { damage: sk.damage * (cb.finalMult || 2), fx: cb.finalFx || pat, fxN: c.hitsDone })
+      : Object.assign({}, sk, { knockback: cb.knock || 30, bleed: 0, fx: pat, fxN: c.hitsDone });
     this._slashStrike(f, hit, c);
     c.fired = true;
     c.hitsDone++;
@@ -494,7 +495,7 @@ mixin(Battle, class {
     const reach = sk.reach || 100;
     const full = (sk.arcDeg || 100) >= 360;
     const half = ((sk.arcDeg || 100) * Math.PI) / 360;
-    this.events.push({ type: "slashFx", x: f.x, y: f.y, ang: c.ang, arc: sk.arcDeg || 100, reach, fx: sk.fx || "slash", color: f.def.color, owner: f });
+    this.events.push({ type: "slashFx", x: f.x, y: f.y, ang: c.ang, arc: sk.arcDeg || 100, reach, fx: sk.fx || "slash", n: sk.fxN || 0, color: f.def.color, owner: f });
     if (sk.strikeFrame) f.frame = sk.strikeFrame; // เปลี่ยนท่าตอนฟันจริง (Focus Spirit: การ์ด -> ฟาดทื่อ)
     let landed = false;
     for (const t of this._foes(f)) {

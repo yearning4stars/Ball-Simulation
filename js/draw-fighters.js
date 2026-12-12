@@ -521,7 +521,7 @@ function drawGhosts() {
   for (const g of ghosts) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, g.life / 0.3)) * 0.35;
-    ctx.filter = g.tint === "blue" ? "sepia(1) hue-rotate(160deg) saturate(5) brightness(1.2)" : g.tint === "red" ? "sepia(1) hue-rotate(310deg) saturate(8) brightness(0.95)" : "sepia(1) saturate(4) brightness(1.1)";
+    ctx.filter = g.tint === "violet" ? "brightness(0.32) sepia(1) hue-rotate(225deg) saturate(6)" : g.tint === "blue" ? "sepia(1) hue-rotate(160deg) saturate(5) brightness(1.2)" : g.tint === "red" ? "sepia(1) hue-rotate(310deg) saturate(8) brightness(0.95)" : "sepia(1) saturate(4) brightness(1.1)";
     drawFighter({ x: g.x, y: g.y, r: g.r, vy: g.vy, facing: g.facing, frame: g.frame, form: g.form, hitFlash: 0, def: CHARACTERS[g.key] }, g.key);
     ctx.restore();
   }

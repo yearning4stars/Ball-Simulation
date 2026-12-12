@@ -478,7 +478,7 @@ mixin(Battle, class {
       f.phaseT = Math.max(f.phaseT || 0, sk.phase || 0.3);
       f.knockX = 0; f.knockY = 0;
       for (let i = 0; i < f.skills.length; i++) if (sk.then && f.skills[i].type === sk.then && (!sk.thenCombo || f.skills[i].combo)) f.cds[i] = Math.min(f.cds[i], 0.1); // ทุบทันทีหลังโผล่
-      this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y, ender: !!sk.ender });
+      this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y, ender: !!sk.ender, owner: f });
       return;
     }
     // เลือกจุดโผล่จาก 16 จุดสุ่ม: ไกลผู้เล่นทุกคนมากที่สุด (สร้างระยะ) แต่ไม่ไกลเกิน 520 px และไม่ชิดกำแพง
@@ -498,7 +498,7 @@ mixin(Battle, class {
     f.phaseT = Math.max(f.phaseT || 0, sk.phase || 0.35);
     f.knockX = 0; f.knockY = 0;
     for (let i = 0; i < f.skills.length; i++) if (f.skills[i].shape === "arrow") f.cds[i] = Math.min(f.cds[i], 0.25);
-    this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y, ender: !!sk.ender });
+    this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y, ender: !!sk.ender, owner: f });
   }
 
   // ---------- เรียกสมุน/ภาพลวง (type "conjure") ----------
