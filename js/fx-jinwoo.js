@@ -122,6 +122,27 @@ function jwEvent(e) {
   else if (e.type === "slashFx" && /^jw_/.test(e.fx || "")) jwSlashSpark(e);
   else if (e.type === "wave" && e.style === "monarch") jwDomainFx(e);
   else if (e.type === "arise") jwAriseFx(e);
+  else if (e.type === "jwLevel") jwLevelFx(e);
+}
+
+// เลเวลอัพ: คอลัมน์แสงม่วงพุ่งขึ้น + ตัวอักษร LEVEL UP
+function jwLevelFx(e) {
+  illRing(e.x, e.y, 120, "138,77,255", 0.6, 4, { flat: 0.7 });
+  illSparks(e.x, e.y, "#c9a8ff", 14, 260, { ang: -Math.PI / 2, spread: 0.9, g: -140, life: 0.8, size: 3 });
+  floaters.push({ x: e.x, y: e.y - 78, text: "LEVEL UP! Lv." + e.lv, life: 1.1, color: "#d9c2ff", size: 26 });
+}
+
+// ป้ายเลเวลเหนือหัว (วาดในพิกัดโลก เรียกจาก render-loop)
+function drawJwLevel(f) {
+  if (!f.def.jwLevel || f.hp <= 0) return;
+  const txt = "Lv." + (f.jwLv || 0), y = f.y - f.r - 14;
+  ctx.save();
+  ctx.font = "800 18px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  const w = ctx.measureText(txt).width + 14;
+  ctx.fillStyle = "rgba(20,6,48,0.78)"; ctx.fillRect(f.x - w / 2, y - 16, w, 22);
+  ctx.strokeStyle = "#8a4dff"; ctx.lineWidth = 1.5; ctx.strokeRect(f.x - w / 2, y - 16, w, 22);
+  ctx.fillStyle = "#e6d8ff"; ctx.fillText(txt, f.x, y);
+  ctx.restore();
 }
 
 // Arise: เงาม่วงพุ่งขึ้นจากพื้น วงรูนแดงเข้ม แล้วอัศวินเงาโผล่ขึ้นมา

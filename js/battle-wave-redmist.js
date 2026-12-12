@@ -98,7 +98,7 @@ mixin(Battle, class {
 
   // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
   _out(f, dmg) {
-    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1)));
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f)));
   }
 
   // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)
@@ -307,6 +307,35 @@ mixin(Battle, class {
     this.events.push({ type: "strength", x: f.x, y: f.y, stacks: f.strength });
   }
 
+  // ---------- Sung Jin-Woo: ระบบเลเวล (เฉพาะโหมดคลื่น/Raid) เริ่ม Lv.0 ฆ่าศัตรู 1 ตัว = +1 เลเวล ----------
+  // เลเวลช่วงหลัง (เกิน jwSoft) โตช้าลง เพื่อไม่ให้แรงจนล้นเมื่อฆ่าเยอะ
+  _jwEff(lv, c) { return Math.min(lv, c.soft) + Math.max(0, lv - c.soft) * 0.3; }
+
+  _jwDmgMult(f) {
+    const c = f.def.jwLevel;
+    return c && f.jwLv ? 1 + c.dmg * this._jwEff(f.jwLv, c) : 1;
+  }
+
+  // victim ตาย: Jin-Woo ที่อยู่คนละทีมกับเหยื่อได้เลเวล ถ้าเขาเป็นคนฆ่า (ใช้สกิลภายใน 3 วิ) หรือสู้คนเดียว (Igris ฆ่าก็นับ)
+  _jwLevelUp(victim) {
+    if (!this.wave || victim.def.decoy) return;
+    for (const g of this.fighters) {
+      const c = g.def.jwLevel;
+      if (!c || g.hp <= 0 || g.team === victim.team || g === victim) continue;
+      const solo = !this.fighters.some((o) => o !== g && o.team === g.team && !o.ally && o.hp > 0);
+      const mine = g.lastSkillAt !== undefined && this.time - g.lastSkillAt <= 3;
+      if (!solo && !mine) continue;
+      g.jwLv = (g.jwLv || 0) + 1;
+      const eff = this._jwEff(g.jwLv, c);
+      const base = g.def.__base ? g.def.__base.hp : g.def.hp;
+      const newMax = Math.round(base + c.hp * eff);
+      const gain = newMax - g.maxHp;
+      g.maxHp = newMax;
+      g.hp = Math.min(newMax, g.hp + Math.max(0, gain) + c.heal); // เพิ่มเลือดสูงสุด + ฟื้นเลือดเล็กน้อยทุกครั้งที่อัพ
+      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g });
+    }
+  }
+
   // Red Mist stacks (passive ตอน E.G.O.): ฆ่าศัตรูได้ +1 ชั้น (สูงสุด def.redMist.max)
   _noteKill(f) {
     const rm = f.def.redMist;
@@ -494,6 +523,7 @@ mixin(Battle, class {
       f.frame = "idle";
       f.dashTimer = 0;
       this._lastDeath = f;
+      this._jwLevelUp(f);
       const kl = this._killerOf(f);
       this.events.push({ type: "death", fighter: f, x: f.x, y: f.y, by: kl.by, skill: kl.skill });
     }
