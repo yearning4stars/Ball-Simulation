@@ -1564,10 +1564,18 @@ const CHARACTERS = {
     toughMax: 0.35, // พาสซีฟ "ไม่ยอมแพ้": เลือดน้อยยิ่งโดนดาเมจลด (สูงสุด 35%)
     toughKnock: 0.6,
     // ระบบเลเวล (โหมดคลื่น/Raid): เริ่ม Lv.0 ฆ่า 1 ตัว = +1 เลเวล  ต่อเลเวล: เลือดสูงสุด +hp, ดาเมจ +dmg (x100 = %), ฟื้นเลือด +heal  เลเวลเกิน soft โตช้าลงเหลือ 30%
-    jwLevel: { hp: 3, dmg: 0.03, heal: 2, soft: 30 },
+    // dualAt = เลเวลที่ปลดล็อกสกิลทั้งชุด + มีดคู่ (Kasaka's Venom Fang ขาว / Knight Killer แดง) ต่ำกว่านี้ (เฉพาะโหมดคลื่น) ใช้ได้แค่ "ฟันธรรมดา" ด้วยมีดสั้นธรรมดา
+    jwLevel: {
+      hp: 3, dmg: 0.03, heal: 2, soft: 30, dualAt: 10,
+      // Lv 0-9: ใช้เฉพาะสกิล "ฟันธรรมดา" ด้วยมีดสั้น (รอยฟันสีเหล็ก fx jw_slash@s)  basicFx = รอยฟันของมีดสั้นธรรมดา
+      basicFx: "jw_slash@s",
+      // Lv 10+: ฟันธรรมดากลายเป็นฟันคู่ (Venom Fang ขาว -> Knight Killer แดง) และท่าฟันรัวสลับขาว/แดง
+      dualBasic: { type: "slash", name: "ฟันคู่ (Venom Fang + Knight Killer)", cooldown: 0.9, initialCooldown: 0.4, frame: "slash", duration: 0.45, fireDelay: 0.1, reach: 105, arcDeg: 110, step: 550, maxRange: 160, damage: 4, knockback: 90, combo: { hits: 2, every: 0.14, finalMult: 1, knock: 60, fxCycle: ["jw_rise@w"], finalFx: "jw_cut@r" } },
+      comboFx: { fxCycle: ["jw_cut@w", "jw_cut@r", "jw_rise@w", "jw_rise@r", "jw_cross@w", "jw_cross@r", "jw_thrust@w", "jw_thrust@r"], finalFx: "jw_final@x" },
+    },
     passives: [
       { name: "ไม่ยอมแพ้", desc: "เลือดยิ่งน้อย ยิ่งโดนดาเมจลดและกระเด็นยาก (ลดสูงสุด 35% / 60%)" },
-      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) ใช้ในโหมดคลื่น/Raid" },
+      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0-9 ใช้ได้แค่ฟันธรรมดาด้วยมีดสั้น Lv.10 ปลดล็อกสกิลทั้งชุดและมีดคู่ Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) ใช้ในโหมดคลื่น/Raid" },
     ],
     frames: {
       idle: "assets/characters/jinwoo/idle.png",

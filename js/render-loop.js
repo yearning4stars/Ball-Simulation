@@ -62,7 +62,7 @@ function render() {
       if (isJwFx(f)) drawJwAura(f); // ออร่าเงาของ Jin-Woo อยู่หลังตัว
       drawFighter(f, keyOf(f.def));
       ctx.globalAlpha = 1;
-      if (isJwFx(f)) drawJwLevel(f); // ป้ายเลเวลของ Jin-Woo
+      if (isJwFx(f)) { drawJwWeapons(f); drawJwLevel(f); } // มีดสั้น + ป้ายเลเวลของ Jin-Woo
       drawTotemMark(f); // Totem พร้อมใช้ / แตกแล้ว เหนือหัว
       if (f.isEnemy && !f.def.decoy) drawEnemyBar(f);
       ctx.globalAlpha = 1;

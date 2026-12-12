@@ -4,6 +4,15 @@
 const JW_NAME = "Sung Jin-Woo";
 const isJwFx = (f) => !!(f && f.def && f.def.name === JW_NAME);
 const JW_PAL = { out: "#1b0638", mid: "#8a4dff", core: "#f4ecff", glow: "#7a3cff" };
+// ชุดสีรอยฟันตามอาวุธ (ต่อท้ายชื่อ fx ด้วย @): s = มีดสั้นธรรมดา (เหล็กเทา) / w = Kasaka's Venom Fang (ขาว) / r = Knight Killer (แดง) / x = ท่าปิด (แกนขาว ขอบแดง)
+const JW_PALS = {
+  s: { mid: "#aab4c2", core: "#f2f5f8", glow: "#8896aa" },
+  w: { mid: "#f4f6ff", core: "#ffffff", glow: "#cfe2ff" },
+  r: { mid: "#ff2a3a", core: "#ffd6d6", glow: "#ff0a22" },
+  x: { mid: "#ff3a4a", core: "#ffffff", glow: "#ff1030" },
+};
+let jwCur = JW_PAL; // ชุดสีที่ใช้วาดรอยฟันอยู่ตอนนี้
+const jwSplit = (fx) => { const a = String(fx || "").split("@"); return { base: a[0], pal: JW_PALS[a[1]] || JW_PAL, key: a[1] || "" }; };
 
 // ใบมีดเรียวหัวท้าย: ยื่นจาก p0 -> p1 (head = ปลายที่พุ่งไป, tail = โคนที่หดตาม) w = ความหนาสูงสุด
 function jwBlade(x0, y0, x1, y1, w, head, tail, core) {
@@ -14,14 +23,15 @@ function jwBlade(x0, y0, x1, y1, w, head, tail, core) {
   const mx = ax + dx * 0.4, my = ay + dy * 0.4;
   ctx.beginPath();
   ctx.moveTo(ax, ay); ctx.lineTo(mx + nx * w * 0.5, my + ny * w * 0.5); ctx.lineTo(bx, by); ctx.lineTo(mx - nx * w * 0.5, my - ny * w * 0.5); ctx.closePath();
-  ctx.fillStyle = core ? JW_PAL.core : JW_PAL.mid;
-  ctx.shadowColor = JW_PAL.glow; ctx.shadowBlur = core ? 10 : 26;
+  ctx.fillStyle = core ? jwCur.core : jwCur.mid;
+  ctx.shadowColor = jwCur.glow; ctx.shadowBlur = core ? 10 : 26;
   ctx.fill();
   ctx.shadowBlur = 0;
 }
 
 // วาดรอยฟัน (เรียกจาก drawSlashFx ในพิกัดที่อยู่ที่ตัวคนฟัน) k = 0..1 ความคืบหน้าของรอยฟัน
 function drawJwSlash(s, k) {
+  const sp = jwSplit(s.fx); jwCur = sp.pal; const FX = sp.base;
   const R = s.reach, a = s.ang, side = (s.n || 0) % 2 ? 1 : -1;
   const head = Math.min(1, k * 4.5), tail = Math.max(0, (k - 0.12) * 1.5);
   const fade = Math.max(0, 1 - Math.max(0, k - 0.3) / 0.7);
@@ -29,32 +39,32 @@ function drawJwSlash(s, k) {
   ctx.globalAlpha *= fade;
   ctx.lineCap = "round";
   const C = (r) => [Math.cos(a) * r, Math.sin(a) * r];
-  if (s.fx === "jw_slash") { // ฟันธรรมดา: เสี้ยวเงาม่วงเข้ม + แกนขาวบางๆ
+  if (FX === "jw_slash") { // ฟันธรรมดา: เสี้ยวเงาม่วงเข้ม + แกนขาวบางๆ
     const half = (s.arc * Math.PI) / 360;
-    rmCrescent(a - half * side, a + half * side, R * 0.85, 34, tail * 0.6, head, JW_PAL.mid, 24, JW_PAL.glow);
-    rmCrescent(a - half * side, a + half * side, R * 0.85, 12, tail * 0.6, head, JW_PAL.core, 8, "#fff");
-  } else if (s.fx === "jw_cut") { // ฟันเฉียงเส้นตรงยาว ตัดผ่านตัวเป้า (สลับเฉียงขึ้น/ลงตามครั้งที่)
+    rmCrescent(a - half * side, a + half * side, R * 0.85, 34, tail * 0.6, head, jwCur.mid, 24, jwCur.glow);
+    rmCrescent(a - half * side, a + half * side, R * 0.85, 12, tail * 0.6, head, jwCur.core, 8, "#fff");
+  } else if (FX === "jw_cut") { // ฟันเฉียงเส้นตรงยาว ตัดผ่านตัวเป้า (สลับเฉียงขึ้น/ลงตามครั้งที่)
     const [cx, cy] = C(R * 0.7), d = a + Math.PI / 2 + 0.55 * side;
     const ex = Math.cos(d) * R * 0.95, ey = Math.sin(d) * R * 0.95;
     jwBlade(cx - ex, cy - ey, cx + ex, cy + ey, 22, head, tail, false);
     jwBlade(cx - ex, cy - ey, cx + ex, cy + ey, 7, head, tail, true);
-  } else if (s.fx === "jw_rise") { // ฟันเฉือนขึ้น: เสี้ยวกว้างกวาดจากล่างขึ้นบน
-    rmCrescent(a + 1.2 * side, a - 1.1 * side, R * 0.75, 40, tail * 0.5, head, JW_PAL.mid, 26, JW_PAL.glow);
-    rmCrescent(a + 1.2 * side, a - 1.1 * side, R * 0.75, 12, tail * 0.5, head, JW_PAL.core, 8, "#fff");
-  } else if (s.fx === "jw_cross") { // ฟันไขว้เป็นกากบาท
+  } else if (FX === "jw_rise") { // ฟันเฉือนขึ้น: เสี้ยวกว้างกวาดจากล่างขึ้นบน
+    rmCrescent(a + 1.2 * side, a - 1.1 * side, R * 0.75, 40, tail * 0.5, head, jwCur.mid, 26, jwCur.glow);
+    rmCrescent(a + 1.2 * side, a - 1.1 * side, R * 0.75, 12, tail * 0.5, head, jwCur.core, 8, "#fff");
+  } else if (FX === "jw_cross") { // ฟันไขว้เป็นกากบาท
     const [cx, cy] = C(R * 0.65);
     for (const sg of [-1, 1]) {
       const d = a + Math.PI / 2 + sg * 0.75, ex = Math.cos(d) * R * 0.8, ey = Math.sin(d) * R * 0.8;
       jwBlade(cx - ex, cy - ey, cx + ex, cy + ey, 18, head, tail, false);
       jwBlade(cx - ex, cy - ey, cx + ex, cy + ey, 6, head, tail, true);
     }
-  } else if (s.fx === "jw_thrust") { // แทงตรง: ใบมีดพุ่งออกไปข้างหน้า มีวงแสงที่ปลาย
+  } else if (FX === "jw_thrust") { // แทงตรง: ใบมีดพุ่งออกไปข้างหน้า มีวงแสงที่ปลาย
     const [ex, ey] = C(R * 1.35);
     jwBlade(0, 0, ex, ey, 16, head, tail * 0.5, false);
     jwBlade(0, 0, ex, ey, 5, head, tail * 0.5, true);
-    ctx.strokeStyle = JW_PAL.core; ctx.globalAlpha *= 0.9; ctx.lineWidth = 3;
+    ctx.strokeStyle = jwCur.core; ctx.globalAlpha *= 0.9; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(ex, ey, 10 + k * 34, 0, Math.PI * 2); ctx.stroke();
-  } else if (s.fx === "jw_final") { // ฟันปิดท่า: เส้นแสงขาวตัดทะลุยาว + กากบาทเงา + วงกระแทกที่ตัวเป้า
+  } else if (FX === "jw_final") { // ฟันปิดท่า: เส้นแสงขาวตัดทะลุยาว + กากบาทเงา + วงกระแทกที่ตัวเป้า
     const [px, py] = C(R * 0.8);
     jwBlade(-Math.cos(a) * R * 0.3, -Math.sin(a) * R * 0.3, Math.cos(a) * R * 2.1, Math.sin(a) * R * 2.1, 38, head, tail * 0.6, false);
     jwBlade(-Math.cos(a) * R * 0.3, -Math.sin(a) * R * 0.3, Math.cos(a) * R * 2.1, Math.sin(a) * R * 2.1, 11, head, tail * 0.6, true);
@@ -62,22 +72,25 @@ function drawJwSlash(s, k) {
       const d = a + sg * 0.9;
       jwBlade(px - Math.cos(d) * R * 0.7, py - Math.sin(d) * R * 0.7, px + Math.cos(d) * R * 0.7, py + Math.sin(d) * R * 0.7, 16, head, tail, false);
     }
-    ctx.strokeStyle = JW_PAL.mid; ctx.shadowColor = JW_PAL.glow; ctx.shadowBlur = 18; ctx.lineWidth = 8 * (1 - k) + 2;
+    ctx.strokeStyle = jwCur.mid; ctx.shadowColor = jwCur.glow; ctx.shadowBlur = 18; ctx.lineWidth = 8 * (1 - k) + 2;
     ctx.beginPath(); ctx.ellipse(px, py, R * (0.2 + k * 0.9), R * (0.2 + k * 0.9) * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.shadowBlur = 0;
   }
   ctx.restore();
+  jwCur = JW_PAL;
 }
 
 // ประกาย/ควันเงาตอนฟันโดน: ตำแหน่งปลายรอยฟัน
 function jwSlashSpark(e) {
+  const q = jwSplit(e.fx), P = q.pal, tint = !!q.key;
   const tx = e.x + Math.cos(e.ang) * e.reach * 0.8, ty = e.y + Math.sin(e.ang) * e.reach * 0.8;
-  const big = e.fx === "jw_final";
-  spawnParticles(tx, ty, "#8a4dff", big ? 22 : 7, big ? 420 : 260);
-  spawnParticles(tx, ty, "#1b0638", big ? 14 : 4, big ? 300 : 180);
-  illSparks(tx, ty, "#e6d6ff", big ? 22 : 6, big ? 560 : 420, { ang: e.ang, spread: big ? 1.6 : 0.9, life: big ? 0.45 : 0.28, size: big ? 3.4 : 2.4 });
+  const big = q.base === "jw_final";
+  spawnParticles(tx, ty, tint ? P.mid : "#8a4dff", big ? 22 : 7, big ? 420 : 260);
+  if (!tint) spawnParticles(tx, ty, "#1b0638", big ? 14 : 4, big ? 300 : 180);
+  illSparks(tx, ty, tint ? P.core : "#e6d6ff", big ? 22 : 6, big ? 560 : 420, { ang: e.ang, spread: big ? 1.6 : 0.9, life: big ? 0.45 : 0.28, size: big ? 3.4 : 2.4 });
   if (big) {
-    illRing(tx, ty, e.reach * 1.1, "138,77,255", 0.5, 7, { flat: 0.7 });
+    const rgb = q.key === "r" || q.key === "x" ? "255,50,70" : q.key === "w" ? "230,240,255" : "138,77,255";
+    illRing(tx, ty, e.reach * 1.1, rgb, 0.5, 7, { flat: 0.7 });
     illRing(tx, ty, e.reach * 0.6, "240,230,255", 0.3, 3, { flat: 0.7, delay: 0.05 });
     screenFlash = Math.max(screenFlash, 0.12);
     shake = Math.max(shake, 11);
@@ -130,6 +143,38 @@ function jwLevelFx(e) {
   illRing(e.x, e.y, 120, "138,77,255", 0.6, 4, { flat: 0.7 });
   illSparks(e.x, e.y, "#c9a8ff", 14, 260, { ang: -Math.PI / 2, spread: 0.9, g: -140, life: 0.8, size: 3 });
   floaters.push({ x: e.x, y: e.y - 78, text: "LEVEL UP! Lv." + e.lv, life: 1.1, color: "#d9c2ff", size: 26 });
+  if (e.dual) { // ปลดล็อกมีดคู่: Kasaka's Venom Fang (ขาว) + Knight Killer (แดง) + สกิลทั้งชุด
+    illRing(e.x, e.y, 200, "240,245,255", 0.8, 6, { flat: 0.7 });
+    illRing(e.x, e.y, 150, "255,40,60", 0.8, 6, { flat: 0.7, delay: 0.1 });
+    illSparks(e.x, e.y, "#ffffff", 22, 340, { ang: -Math.PI / 2, spread: 1.2, g: -150, life: 1.0, size: 3.2 });
+    illSparks(e.x, e.y, "#ff2a3a", 22, 340, { ang: -Math.PI / 2, spread: 1.2, g: -150, life: 1.0, size: 3.2 });
+    floaters.push({ x: e.x, y: e.y - 112, text: "Kasaka's Venom Fang + Knight Killer", life: 2.0, color: "#ffffff", size: 24 });
+    screenFlash = Math.max(screenFlash, 0.15);
+    shake = Math.max(shake, 8);
+  }
+}
+
+// อาวุธในมือ: Lv ต่ำ = มีดสั้นธรรมดา 1 เล่ม / ตั้งแต่ Lv ปลดล็อก = มีดคู่ (Venom Fang ขาวซ้าย, Knight Killer แดงขวา) แกว่งตามท่าฟัน
+function drawJwWeapons(f) {
+  const c = f.def.jwLevel;
+  if (!c || f.hp <= 0) return;
+  const dual = (f.jwLv || 0) >= c.dualAt;
+  const sw = f.cast && f.cast.sk.type === "slash" ? Math.sin(Math.min(1, f.cast.t / 0.3) * Math.PI) : 0;
+  const face = f.facing || 1;
+  const draw = (side, pal, len, wid) => {
+    ctx.save();
+    ctx.translate(f.x + face * f.r * 0.8, f.y + f.r * 0.25 + side * f.r * 0.22);
+    ctx.rotate((face > 0 ? 0.5 : Math.PI - 0.5) + face * side * sw * 1.5);
+    ctx.shadowColor = pal.glow; ctx.shadowBlur = dual ? 14 : 4;
+    ctx.fillStyle = pal.mid;
+    ctx.beginPath(); ctx.moveTo(0, -wid); ctx.lineTo(len, 0); ctx.lineTo(0, wid); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = pal.core;
+    ctx.beginPath(); ctx.moveTo(0, -wid * 0.35); ctx.lineTo(len * 0.9, 0); ctx.lineTo(0, wid * 0.35); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#2a2230"; ctx.fillRect(-9, -wid * 0.9, 9, wid * 1.8); // ด้ามมีด
+    ctx.restore();
+  };
+  if (dual) { draw(-1, JW_PALS.w, f.r * 0.95, 5); draw(1, JW_PALS.r, f.r * 1.0, 5); }
+  else draw(0, JW_PALS.s, f.r * 0.8, 4);
 }
 
 // ป้ายเลเวลเหนือหัว (วาดในพิกัดโลก เรียกจาก render-loop)

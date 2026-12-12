@@ -316,6 +316,23 @@ mixin(Battle, class {
     return c && f.jwLv ? 1 + c.dmg * this._jwEff(f.jwLv, c) : 1;
   }
 
+  // ชุดสกิลตามเลเวล (เฉพาะโหมดคลื่น): ต่ำกว่า dualAt = ฟันธรรมดาอย่างเดียว / ตั้งแต่ dualAt = สกิลทั้งชุด + มีดคู่ขาว/แดง
+  // สลับตอนไม่ได้ร่ายท่าอยู่เท่านั้น (ไม่ตัดท่ากลางคัน)
+  _jwTier(f) {
+    const c = f.def.jwLevel;
+    if (!this.wave || f.cast) return;
+    const tier = (f.jwLv || 0) >= c.dualAt ? 1 : 0;
+    if (f._jwTier === tier) return;
+    f._jwTier = tier;
+    const all = skillsOf(f.def), base = all.find((sk) => sk.name === "ฟันธรรมดา");
+    if (tier === 0) f.skills = [Object.assign({}, base, { fx: c.basicFx })]; // มีดสั้นธรรมดาเล่มเดียว
+    else {
+      const full = all.filter((sk) => sk !== base).map((sk) => (sk.type === "slash" && sk.combo ? Object.assign({}, sk, { combo: Object.assign({}, sk.combo, c.comboFx) }) : sk));
+      f.skills = [Object.assign({}, base, c.dualBasic)].concat(full); // ฟันธรรมดากลายเป็นฟันคู่ + สกิลทั้งชุด
+    }
+    f.cds = f.skills.map((sk, i) => (sk.initialCooldown !== undefined ? Math.min(sk.initialCooldown, 1.5 + i * 0.5) : 1 + i * 0.5));
+  }
+
   // victim ตาย: Jin-Woo ที่อยู่คนละทีมกับเหยื่อได้เลเวล ถ้าเขาเป็นคนฆ่า (ใช้สกิลภายใน 3 วิ) หรือสู้คนเดียว (Igris ฆ่าก็นับ)
   _jwLevelUp(victim) {
     if (!this.wave || victim.def.decoy) return;
@@ -332,7 +349,7 @@ mixin(Battle, class {
       const gain = newMax - g.maxHp;
       g.maxHp = newMax;
       g.hp = Math.min(newMax, g.hp + Math.max(0, gain) + c.heal); // เพิ่มเลือดสูงสุด + ฟื้นเลือดเล็กน้อยทุกครั้งที่อัพ
-      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g });
+      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g, dual: g.jwLv === c.dualAt });
     }
   }
 

@@ -5,6 +5,7 @@ mixin(Battle, class {
 
   // ---------- สกิล ----------
   _updateSkill(f, enemy, dt) {
+    if (f.def.jwLevel) this._jwTier(f); // Jin-Woo: ชุดสกิล/อาวุธตามเลเวล (battle-wave-redmist.js)
     if (!f.skills.length) return;
     if (f.riftPose && !(f.cast && f.cast.sk.type === "riftslash")) f.riftPose = null; // จบ/ถูกตัดท่า: ตรีศูลกลับมาหมุนรอบตัวตามเดิม
 
