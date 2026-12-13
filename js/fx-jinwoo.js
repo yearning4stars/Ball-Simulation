@@ -135,7 +135,7 @@ function jwDomainFx(e) {
 
 // เรียกจากต้นลูปของ handleEvents: เอฟเฟกต์ที่ผูกกับ Jin-Woo (ไม่แตะการทำงานของเอฟเฟกต์ตัวอื่น)
 function jwEvent(e) {
-  if (e.type === "shadowWarp" && isJwFx(e.owner)) jwWarpFx(e);
+  if (e.type === "shadowWarp" && isJwFx(e.owner)) { if (e.blitz) { illBlitz(e.x, e.y, e.tx, e.ty, e.owner.r, "140,80,255"); shake = Math.max(shake, 3); } else jwWarpFx(e); }
   else if (e.type === "slashFx" && /^jw_/.test(e.fx || "")) jwSlashSpark(e);
   else if (e.type === "wave" && e.style === "monarch") jwDomainFx(e);
   else if (e.type === "arise") jwAriseFx(e);
@@ -170,6 +170,7 @@ function jwLevelFx(e) {
   }
   if (e.unlocked && e.unlocked.length) note("ปลดล็อก: " + e.unlocked.join(", "), "#ffd9a8", 22);
   if (e.replaced && e.replaced.length) note("แทนที่: " + e.replaced.join(", "), "#ffb0b0", 20);
+  if (e.blitz) note("เร็วเหนือ Beru! วาร์ปเงาเป็น Blitz", "#c9b0ff", 22);
   if (e.eliteNew && e.eliteNew.length) note("Elite ใหม่: " + e.eliteNew.join(", "), "#bfe6ff", 22);
 }
 

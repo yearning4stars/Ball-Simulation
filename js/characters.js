@@ -1576,6 +1576,8 @@ const CHARACTERS = {
       ],
       unlock: { "ฟันรัว (8 ครั้ง)": 18, "Bloodlust": 18, "หายตัว": 30, "Ruler's Authority": 30, "Arise": 50, "Monarch's Domain": 50, "วาร์ปเงา": 90 },
       lock: { "หายตัว": 90 }, // Lv.90 วาร์ปแทนที่ล่องหน
+      blitzAt: 99, // Lv.99 (ปลด Beru): Jin-Woo เร็วกว่า Beru + วาร์ปเงากลายเป็น Blitz ตามได้ทุกตัว
+      speedMult: 3.6, // ความเร็วเดิน x3.6 = ~720 px/s (Beru ที่เร่งเวลา x2 วิ่งได้ ~600 px/s) เหนือกว่า Beru
       igrisSwordAt: 90, // Igris อัปเกรดเป็น Demon King's Longsword
     },
     passives: [

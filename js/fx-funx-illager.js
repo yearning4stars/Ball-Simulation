@@ -635,15 +635,16 @@ function illBolt(x1, y1, x2, y2, col, life, jit) {
   illAdd({ k: "bolt", pts, col, life: life || 0.3 });
 }
 // Blitz (Beru): ร่างพุ่งด้วยความเร็วเสียง = ริ้วแสงเรียวยาวจากจุดเดิม -> จุดใหม่ + เส้นความเร็วขนาน + วงคลื่นกระแทกเสียงตรงจุดถึง (ไม่มีสายฟ้า/วงเวทย์)
-function illBlitz(x1, y1, x2, y2, r) {
+function illBlitz(x1, y1, x2, y2, r, col) {
+  col = col || "255,70,100";
   const L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L, ang = Math.atan2(uy, ux);
   const lines = [];
   for (let i = 0; i < 7; i++) lines.push({ o: (Math.random() * 2 - 1) * r * 0.9, a: Math.random() * 0.35, b: 0.6 + Math.random() * 0.4 });
-  illAdd({ k: "blitz", x1, y1, x2, y2, ux, uy, r, lines, life: 0.3, col: "255,70,100" });
+  illAdd({ k: "blitz", x1, y1, x2, y2, ux, uy, r, lines, life: 0.3, col });
   illAdd({ k: "blitz", x1, y1, x2, y2, ux, uy, r: r * 0.5, lines: [], life: 0.16, col: "255,255,255", core: true });
   illRing(x1, y1, 55, "255,255,255", 0.14, 3, { flat: 0.9 }); // อากาศแตกตรงจุดออกตัว
   illRing(x2, y2, 150, "255,255,255", 0.32, 4, { flat: 0.55 }); // คลื่นกระแทกเสียงตรงจุดถึง (วงเดียว ไม่ซ้อนเวท)
-  illRing(x2, y2, 85, "255,90,120", 0.24, 6, { flat: 0.55 });
+  illRing(x2, y2, 85, col, 0.24, 6, { flat: 0.55 });
   illSparks(x2, y2, "#ffffff", 12, 520, { ang: ang + Math.PI, spread: 0.35, life: 0.22, size: 2.6, drag: 5 }); // ลมตีกลับย้อนทิศพุ่ง
   illDust(x2, y2, 4, 150, "210,200,200");
 }

@@ -327,7 +327,9 @@ mixin(Battle, class {
     const lv = f.jwLv || 0, all = skillsOf(f.def), base = all.find((sk) => sk.name === "ฟันธรรมดา");
     const wi = this._jwWeaponIdx(c, lv), wp = c.weapons[wi], pals = wp.pals;
     const open = all.filter((sk) => sk !== base && lv >= (c.unlock[sk.name] !== undefined ? c.unlock[sk.name] : 18) && !(c.lock[sk.name] !== undefined && lv >= c.lock[sk.name]));
-    const key = wi + ":" + open.map((sk) => sk.name).join("|");
+    const fast = c.blitzAt !== undefined && lv >= c.blitzAt; // Lv.99+: เร็วกว่า Beru + วาร์ปเงาเป็น Blitz
+    f.jwSpeed = fast ? c.speedMult || 1 : 1;
+    const key = wi + ":" + open.map((sk) => sk.name).join("|") + (fast ? ":blitz" : "");
     if (f._jwKey === key) return;
     const old = {};
     if (f._jwKey !== undefined) f.skills.forEach((sk, i) => { old[sk.name] = f.cds[i]; });
@@ -340,7 +342,8 @@ mixin(Battle, class {
     const shapes = ["jw_cut", "jw_rise", "jw_cross", "jw_thrust"], cyc = [];
     for (const sh of shapes) for (const pl of pals) cyc.push(sh + "@" + pl);
     const finalFx = pals.includes("w") && pals.includes("r") ? "jw_final@x" : "jw_final@" + pals[pals.length - 1];
-    const set = open.map((sk) => (sk.type === "slash" && sk.combo ? Object.assign({}, sk, { combo: Object.assign({}, sk.combo, { fxCycle: cyc, finalFx }) }) : sk));
+    const blitzed = (sk) => (fast && sk.type === "shadowwarp" ? Object.assign({}, sk, { name: "วาร์ป Blitz", blitz: true, anyFoe: true, farRange: 90, cooldown: 2.4, initialCooldown: 1.2, duration: 0.45, fireDelay: 0.1, phase: 0.25 }) : sk);
+    const set = open.map(blitzed).map((sk) => (sk.type === "slash" && sk.combo ? Object.assign({}, sk, { combo: Object.assign({}, sk.combo, { fxCycle: cyc, finalFx }) }) : sk));
     f.skills = [basic].concat(set);
     f.cds = f.skills.map((sk, i) => (old[sk.name] !== undefined ? old[sk.name] : sk.initialCooldown !== undefined ? Math.min(sk.initialCooldown, 1.5 + i * 0.5) : 1 + i * 0.5));
   }
@@ -533,7 +536,7 @@ mixin(Battle, class {
       const ariseSk = skillsOf(g.def).find((sk) => sk.type === "extract");
       const eliteNew = ariseSk && ariseSk.elites && typeof makeEnemyDef === "function" ? ariseSk.elites.filter((e) => e.from === g.jwLv).map((e) => makeEnemyDef("mc_ally", e.role, 1, false, true).name) : [];
       if (g.jwLv === c.igrisSwordAt) for (const e of this.fighters) if (e.elite && e.owner === g) this._eliteWeapon(e, g.jwLv); // Igris ที่เสกไว้อัปเกรดดาบทันที
-      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g, weapon: wnew ? wnew.name : null, pals: wnew ? wnew.pals : null, eliteNew, replaced: Object.keys(c.lock).filter((n) => c.lock[n] === g.jwLv), unlocked: skillsOf(g.def).filter((sk) => sk.name !== "ฟันธรรมดา" && c.unlock[sk.name] === g.jwLv).map((sk) => sk.name) });
+      this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g, weapon: wnew ? wnew.name : null, pals: wnew ? wnew.pals : null, eliteNew, blitz: g.jwLv === c.blitzAt, replaced: Object.keys(c.lock).filter((n) => c.lock[n] === g.jwLv), unlocked: skillsOf(g.def).filter((sk) => sk.name !== "ฟันธรรมดา" && c.unlock[sk.name] === g.jwLv).map((sk) => sk.name) });
     }
   }
 
