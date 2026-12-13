@@ -1576,13 +1576,13 @@ const CHARACTERS = {
         { from: 90, name: "Demon King's Daggers", pals: ["d", "d"] },
         { from: 130, name: "Kamish's Wrath", pals: ["k"], big: true },
       ],
-      unlock: { "ฟันรัว (8 ครั้ง)": 18, "Bloodlust": 18, "หายตัว": 30, "Arise": 50, "Monarch's Domain": 50, "วาร์ปเงา": 90 },
+      unlock: { "ฟันรัว (8 ครั้ง)": 18, "Bloodlust": 18, "หายตัว": 30, "Ruler's Authority": 30, "Arise": 50, "Monarch's Domain": 50, "วาร์ปเงา": 90 },
       lock: { "หายตัว": 90 }, // Lv.90 วาร์ปแทนที่ล่องหน
       igrisSwordAt: 90, // Igris อัปเกรดเป็น Demon King's Longsword
     },
     passives: [
       { name: "ไม่ยอมแพ้", desc: "เลือดยิ่งน้อย ยิ่งโดนดาเมจลดและกระเด็นยาก (ลดสูงสุด 35% / 60%)" },
-      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0 มีดสั้น+ฟันธรรมดา / Lv.18 Kasaka's Venom Fang + ฟันรัว + Bloodlust / Lv.30 ล่องหน / Lv.40 + Knight Killer / Lv.50 Arise (Elite Igris Tank Iron) + Monarch's Domain / Lv.70 Elite Tusk / Lv.90 Demon King's Daggers, Igris ได้ Demon King's Longsword, วาร์ปแทนล่องหน / Lv.99 Elite Beru / Lv.130 Kamish's Wrath / เกิน Lv.150 แสดง ???" },
+      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0 มีดสั้น+ฟันธรรมดา / Lv.18 Kasaka's Venom Fang + ฟันรัว + Bloodlust / Lv.30 ล่องหน + Ruler's Authority (Telekinesis จับกดไว้/โยนทิ้ง) / Lv.40 + Knight Killer / Lv.50 Arise (Elite Igris Tank Iron) + Monarch's Domain / Lv.70 Elite Tusk / Lv.90 Demon King's Daggers, Igris ได้ Demon King's Longsword, วาร์ปแทนล่องหน / Lv.99 Elite Beru / Lv.130 Kamish's Wrath / เกิน Lv.150 แสดง ???" },
     ],
     frames: {
       idle: "assets/characters/jinwoo/idle.png",
@@ -1678,6 +1678,27 @@ const CHARACTERS = {
         useBelow: 0.6, // ใช้เมื่อเลือดต่ำกว่า 60% หรือโดนล้อมตั้งแต่ 2 ตัวขึ้นไป
         surround: 2,
         surroundRange: 260,
+      },
+      {
+        // Ruler's Authority (Telekinesis): จับศัตรูด้วยพลังจิต แล้วสุ่ม "กดไว้กับพื้น" (สตั้น+ดาเมจต่อเนื่อง) หรือ "โยนทิ้ง" (พุ่งไปชนกำแพง/ศัตรูคนอื่นระหว่างทาง) บอสโยนไม่ได้ กดได้อย่างเดียว (สั้นลง)
+        type: "telekinesis",
+        name: "Ruler's Authority",
+        icon: "🖐️",
+        cooldown: 9,
+        initialCooldown: 3,
+        frame: "idle",
+        duration: 3.2,
+        fireDelay: 0.3,
+        maxRange: 520,
+        pinTime: 2.4,
+        pinDps: 6,
+        bossPinTime: 1.3,
+        liftTime: 0.55,
+        throwSpeed: 1500,
+        throwDamage: 20,
+        hitDamage: 9,
+        throwStun: 1.0,
+        throwChance: 0.5,
       },
       {
         // Bloodlust: ศัตรู (ยกเว้นบอส) ในระยะ ถูกลดสถานะลง 50% ชั่วครู่ = ดาเมจที่ทำ / ความเร็วเดิน / ความถี่โจมตี (คูลดาวน์เดินช้าลง) เหลือครึ่งเดียว

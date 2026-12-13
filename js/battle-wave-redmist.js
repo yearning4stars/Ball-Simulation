@@ -537,6 +537,79 @@ mixin(Battle, class {
     }
   }
 
+  // ---------- Ruler's Authority (Telekinesis ของ Jin-Woo) ----------
+  // จับศัตรู 1 ตัว (ไม่จับตัวที่ถูกจับอยู่แล้ว) -> สุ่ม "กด" (ตรึงอยู่กับที่ สตั้น + ดาเมจต่อเนื่อง) หรือ "โยน" (ลอยขึ้นแล้วพุ่งออกไปชนกำแพง/ศัตรูอื่น)
+  // บอส: กดได้อย่างเดียว และเวลาสั้นลง. Jin-Woo สตั้น/ตาย = ปล่อยเป้า
+  _teleTarget(f, sk, enemy) {
+    const ok = (g) => g && g.hp > 0 && g.team !== f.team && g !== this.eraser && !g.escaped && !(g.tkBy && g.tkBy !== f && g.tkBy.hp > 0) && Math.hypot(g.x - f.x, g.y - f.y) <= (sk.maxRange || 520);
+    if (ok(enemy)) return enemy;
+    let best = null, bd = Infinity;
+    for (const g of this._foes(f)) { if (!ok(g)) continue; const d = Math.hypot(g.x - f.x, g.y - f.y); if (d < bd) { bd = d; best = g; } }
+    return best;
+  }
+
+  _teleRun(f, enemy, sk, c, dt) {
+    const rel = () => { if (c.target) c.target.tkBy = null; c.t = Math.max(c.t, sk.duration); c.target = null; };
+    if (!c.target) {
+      if (c.fired || c.t < (sk.fireDelay || 0)) return;
+      c.fired = true;
+      const t = this._teleTarget(f, sk, enemy);
+      if (!t) { c.t = sk.duration; return; }
+      c.target = t; t.tkBy = f;
+      c.boss = !!(t.def && t.def.boss);
+      c.mode = !c.boss && this.rng() < (sk.throwChance || 0.5) ? "throw" : "pin";
+      c.ph = 0; c.pt = 0; c.tick = 0; c.cx = t.x; c.cy = t.y; c.hit = [];
+      t.cast = null; t.frame = "idle";
+      this.events.push({ type: "tkGrab", x: t.x, y: t.y, fx: f.x, fy: f.y, mode: c.mode });
+    }
+    const t = c.target;
+    if (!t) return;
+    if (t.hp <= 0 || f.hp <= 0 || f.stun > 0) { rel(); return; }
+    t.stun = Math.max(t.stun, 0.2);
+    const hold = () => { // ตรึงเป้าไว้ที่จุดเดียว (ไม่แตะ vx/vy ตรงๆ เหมือน _psychicRun)
+      let kx = (c.cx - t.x) * 9, ky = (c.cy - t.y) * 9; const m = Math.hypot(kx, ky);
+      if (m > 900) { kx *= 900 / m; ky *= 900 / m; }
+      t.knockX = kx - t.vx; t.knockY = ky - t.vy;
+    };
+    c.pt += dt;
+    if (c.mode === "pin") {
+      hold();
+      c.tick += dt;
+      while (c.tick >= 0.4) { c.tick -= 0.4; this._damage(t, this._out(f, (sk.pinDps || 6) * 0.4), t.x, t.y, false); if (t.hp <= 0) { this._noteKill(f); rel(); return; } }
+      if (c.pt >= (c.boss ? (sk.bossPinTime || 1.3) : (sk.pinTime || 2.4))) rel();
+      return;
+    }
+    if (c.ph === 0) { // ลอยค้าง แล้วเล็งทิศโยน (จากตัว Jin-Woo ผ่านเป้าออกไป)
+      hold();
+      if (c.pt >= (sk.liftTime || 0.55)) {
+        c.ph = 1; c.pt = 0;
+        const d = Math.hypot(t.x - f.x, t.y - f.y) || 1;
+        c.sx = (t.x - f.x) / d; c.sy = (t.y - f.y) / d;
+        this.events.push({ type: "psyWind", x: t.x, y: t.y, dx: c.sx, dy: c.sy });
+      }
+      return;
+    }
+    const sp = sk.throwSpeed || 1500;
+    t.knockX = c.sx * sp - t.vx; t.knockY = c.sy * sp - t.vy;
+    for (const g of this._foes(f)) { // ชนศัตรูอื่นระหว่างทาง
+      if (g === t || g.hp <= 0 || c.hit.includes(g)) continue;
+      if (Math.hypot(g.x - t.x, g.y - t.y) > g.r + t.r) continue;
+      c.hit.push(g);
+      this._damage(g, this._out(f, sk.hitDamage || 9), g.x, g.y, true);
+      g.knockX = c.sx * 500; g.knockY = c.sy * 500;
+      if (g.hp <= 0) this._noteKill(f);
+    }
+    const hitWall = (this.map && this._pointInWall(t.x, t.y, t.r + 4)) || Math.min(t.x, this.w - t.x, t.y, this.h - t.y) <= t.r + 4;
+    if (hitWall) {
+      this._damage(t, this._out(f, sk.throwDamage || 20), t.x + c.sx * t.r, t.y + c.sy * t.r, true);
+      t.stun = Math.max(t.stun, sk.throwStun || 1.0);
+      t.knockX = -c.sx * 260; t.knockY = -c.sy * 260;
+      this.events.push({ type: "tkSlam", x: t.x + c.sx * t.r, y: t.y + c.sy * t.r, dx: c.sx, dy: c.sy });
+      if (t.hp <= 0) this._noteKill(f);
+      rel();
+    } else if (c.pt > 0.9) rel();
+  }
+
   // Red Mist stacks (passive ตอน E.G.O.): ฆ่าศัตรูได้ +1 ชั้น (สูงสุด def.redMist.max)
   _noteKill(f) {
     const rm = f.def.redMist;

@@ -25,6 +25,8 @@ mixin(Battle, class {
           this._fireProjectile(f, enemy, sk);
           c.shots++;
         }
+      } else if (sk.type === "telekinesis") { // Jin-Woo: Ruler's Authority
+        this._teleRun(f, enemy, sk, c, dt);
       } else if (sk.type === "psychic") { // Mage: พลังจิตจับศัตรูเหวี่ยงไปมา แล้วฟาดลงกำแพง
         this._psychicRun(f, enemy, sk, c, dt);
       } else if (sk.type === "dunk") {
@@ -192,6 +194,7 @@ mixin(Battle, class {
       if (s2.type === "squeeze" && f.hp > f.maxHp * (s2.useBelow || 0.85)) continue; // เลือดยังเกือบเต็ม: ไม่บีบ
       if (s2.closeRange && this._nearestFoeDist(f) > s2.closeRange) continue; // สกิลหนี: ใช้เมื่อศัตรูเข้ามาใกล้เท่านั้น
       if (s2.type === "bloodlust" && this._bloodTargets(f, s2).length < (s2.minFoes || 1)) continue; // ไม่มีศัตรูในระยะที่ยังไม่ติด / มีแต่บอส
+      if (s2.type === "telekinesis" && !this._teleTarget(f, s2, enemy)) continue; // ไม่มีศัตรูในระยะที่จับได้
       if (s2.type === "vanish" && (f.vanishT > 0 || !(f.hp < f.maxHp * (s2.useBelow || 0.6) || this._foes(f).filter((g) => Math.hypot(g.x - f.x, g.y - f.y) <= (s2.surroundRange || 260)).length >= (s2.surround || 2)))) continue; // หายตัวเมื่อเลือดน้อย/โดนล้อม
       if (s2.type === "domain" && (this._domainTargets(f, s2).length < (s2.minAllies || 2) || !this._foes(f).length)) continue; // ไม่มีทหารเงาให้บัฟ/ไม่มีศัตรู
       if (s2.type === "extract" && !this._ariseReady(f, s2)) continue; // Arise: ไม่มี Elite ให้เสก และไม่มีวิญญาณให้ดึง

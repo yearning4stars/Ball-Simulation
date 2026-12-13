@@ -357,6 +357,18 @@ function handleEvents(events) {
       illRing(e.x, e.y, 100, "210,140,255", 0.5, 4, { flat: 0.7 });
       illBolt(e.fx, e.fy, e.x, e.y, "200,120,255", 0.4, 30);
       floaters.push({ x: e.x, y: e.y - 58, text: "ถูกพลังจิตจับ!", life: 1.1, color: "#d9a0ff", size: 22 });
+    } else if (e.type === "tkGrab") { // Ruler's Authority: จับด้วยพลังจิตสีม่วงน้ำเงิน
+      illRune(e.x, e.y, 90, "140,110,255", 0.9, { pts: 6, spin: 3 });
+      illRing(e.x, e.y, 100, "170,140,255", 0.5, 4, { flat: 0.7 });
+      illBolt(e.fx, e.fy, e.x, e.y, "150,120,255", 0.4, 30);
+      floaters.push({ x: e.x, y: e.y - 58, text: e.mode === "throw" ? "Ruler's Authority!" : "ถูกกดไว้!", life: 1.1, color: "#b9a6ff", size: 22 });
+    } else if (e.type === "tkSlam") {
+      illRing(e.x, e.y, 130, "160,130,255", 0.4, 6, { flat: 0.8 });
+      illCrack(e.x, e.y, 80, 1.2);
+      illDust(e.x, e.y, 8, 120);
+      illSparks(e.x, e.y, "#d6caff", 16, 420, { ang: Math.atan2(-e.dy, -e.dx), spread: 1.0, life: 0.5, g: 200 });
+      shake = Math.max(shake, 14);
+      sfx.hit();
     } else if (e.type === "psyWind") { // เตรียมฟาดลงกำแพง: ประกายลากไปทางที่จะฟาด
       illSparks(e.x, e.y, "#e2b8ff", 10, 360, { ang: Math.atan2(e.dy, e.dx), spread: 0.35, life: 0.35, size: 3 });
     } else if (e.type === "psySlam") { // ฟาดโดนกำแพง

@@ -30,16 +30,17 @@ function render() {
     if (battle.fireRing) drawFireRing(battle.fireRing);
     for (const m of battle.fighters) { // เส้นพลังจิตจาก Mage ไปหาเป้าที่ถูกจับ + ออร่าม่วงรอบเป้า
       const c = m.hp > 0 && m.cast;
-      if (!c || c.sk.type !== "psychic" || !c.target) continue;
+      if (!c || (c.sk.type !== "psychic" && c.sk.type !== "telekinesis") || !c.target) continue;
+      const tk = c.sk.type === "telekinesis";
       const t = c.target, tt = performance.now() / 1000;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.strokeStyle = "rgba(200,120,255,0.75)"; ctx.lineWidth = 4;
+      ctx.strokeStyle = tk ? "rgba(140,120,255,0.8)" : "rgba(200,120,255,0.75)"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(m.x, m.y);
       const mx = (m.x + t.x) / 2 + Math.sin(tt * 14) * 10, my = (m.y + t.y) / 2 + Math.cos(tt * 12) * 10;
       ctx.quadraticCurveTo(mx, my, t.x, t.y); ctx.stroke();
       ctx.strokeStyle = "rgba(255,235,255,0.6)"; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = "rgba(190,110,255," + (0.22 + 0.1 * Math.sin(tt * 10)).toFixed(2) + ")";
+      ctx.fillStyle = (tk ? "rgba(130,110,255," : "rgba(190,110,255,") + (0.22 + 0.1 * Math.sin(tt * 10)).toFixed(2) + ")";
       ctx.beginPath(); ctx.arc(t.x, t.y, t.r + 14 + 3 * Math.sin(tt * 12), 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
