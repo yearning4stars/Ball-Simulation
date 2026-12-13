@@ -638,7 +638,7 @@ function startBattle() {
   musicState = { team: null, since: 0 };
   sfx.start();
   const defs = playerSels.map((sel) => CHARACTERS[sel.value]);
-  const raidMap = layout.mode === "waves" && waveCfg.cat === "mc_pillager" && waveCfg.arena !== "normal" ? buildRaidMap() : null; // ด่านประจำคลื่น: ป้อม Raid
+  const raidMap = layout.mode === "waves" && waveCfg.arena !== "normal" ? (waveCfg.cat === "mc_pillager" ? buildRaidMap() : waveCfg.cat === "skibidi" ? buildSkibidiMap() : null) : null; // ด่านประจำคลื่น: ป้อม Raid
   battle = new Battle(raidMap ? raidMap.w : W, raidMap ? raidMap.h : H, defs, Math.random, layout.teams);
   if (raidMap) battle.setMap(raidMap);
   roomFlash = [];

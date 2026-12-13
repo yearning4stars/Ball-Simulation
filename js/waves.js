@@ -563,6 +563,46 @@ function buildRaidMap() {
   return { id: "raid", w: S * N, h: S * N, thick: T, walls, doors, rooms, start: { x: S * 1.5, y: S * 1.5 } };
 }
 
+// ---------- แผนที่หมวด Skibidi: คอมเพล็กซ์ห้องน้ำ/ท่อระบายน้ำ 1800x1800 (ขนาดเท่าป้อม Raid) ----------
+// ไม่ใช่ห้องสี่เหลี่ยมซ้ำๆ: แต่ละโซนมีโครงสร้างต่างกัน = แถวคอกส้วม (หวี) / เคาน์เตอร์อ่างล้างหน้า / ท่อระบายน้ำคดเคี้ยว / ห้องแล็บคอนโซล / ลานเสาท่อ / ท่อลมซิกแซก / ลานกลางมีโถยักษ์
+// rooms[] = โซนที่ศัตรูโผล่ (พื้นที่เปิด ไม่ได้ปิดล้อม) ทางเดินกว้างอย่างน้อย ~170 ให้ตัวใหญ่ผ่านได้
+function buildSkibidiMap() {
+  const T = 32, walls = [];
+  const wall = (x, y, w, h, kind) => walls.push({ x, y, w, h, kind: kind || "wall" });
+  const pipe = (cx, cy, d) => wall(cx - d / 2, cy - d / 2, d, d, "pipe");
+  // โซนตะวันตก: คอกส้วมเป็นซี่หวี เปิดออกด้านตะวันออก
+  for (const y of [380, 560, 740, 920]) wall(0, y, 230, 28, "stall");
+  wall(230, 380, 28, 70, "stall"); wall(230, 920, 28, 70, "stall"); // ปลายคอกบนสุด/ล่างสุดมีขอบกั้นสั้นๆ
+  // โซนเหนือ: เคาน์เตอร์อ่างล้างหน้า (ช่องเดินกลาง 160 + ปลายเปิด)
+  wall(640, 150, 260, 70, "counter"); wall(1060, 150, 250, 70, "counter");
+  wall(1000, 420, 240, T, "wall"); wall(1208, 420, T, 150, "wall"); // ผนังกระเบื้องรูปตัว L ใกล้ลาน
+  // ลานกลาง: โถยักษ์ + เสาท่อไม่สมมาตร + ลังกระดาษทิชชู่
+  wall(780, 700, 190, 130, "toilet");
+  pipe(650, 640, 84); pipe(1180, 800, 72); pipe(1050, 1130, 96); pipe(660, 1080, 64);
+  wall(560, 920, 74, 74, "paper"); wall(1260, 1010, 64, 100, "paper");
+  // โซนตะวันออกเฉียงเหนือ: แล็บคอนโซล (กระจายไม่เป็นระเบียบ) + ผนัง L เปิดทางด้านล่าง
+  wall(1330, 70, T, 210, "wall");
+  wall(1400, 150, 130, 60, "console"); wall(1610, 90, 60, 150, "console"); wall(1450, 370, 160, 60, "console"); wall(1670, 340, 60, 170, "console"); wall(1350, 500, 64, 64, "console");
+  // โซนตะวันออก: ลานเสาท่อขนาดต่างกัน
+  pipe(1500, 830, 120); pipe(1680, 960, 84); pipe(1470, 1120, 140); pipe(1690, 1230, 70); pipe(1360, 960, 60);
+  // โซนตะวันตกเฉียงใต้: ท่อลมซิกแซก
+  wall(0, 1230, 270, T, "wall"); wall(150, 1420, 250, T, "wall"); wall(0, 1610, 270, T, "wall");
+  // โซนใต้: ท่อระบายน้ำคดเคี้ยวรูปตัว S + เสาท่อ
+  wall(520, 1460, 660, T, "wall"); wall(760, 1690, 740, T, "wall");
+  pipe(1320, 1570, 90); pipe(560, 1620, 70); wall(1560, 1330, 150, 60, "paper");
+  const room = (id, x, y, w, h, spawns) => ({ id, kind: "room", x, y, w, h, spawns: spawns.map(([sx, sy]) => ({ x: sx, y: sy })) });
+  const rooms = [
+    room("stalls", 0, 300, 520, 700, [[110, 470], [110, 650], [110, 830], [380, 650]]),
+    room("washroom", 520, 0, 780, 380, [[780, 80], [1000, 100], [1200, 90], [600, 300]]),
+    room("lab", 1300, 40, 500, 560, [[1500, 280], [1560, 540], [1450, 290], [1740, 160]]),
+    room("lobby", 1360, 700, 440, 600, [[1580, 1000], [1700, 790], [1380, 1240]]),
+    room("sewer", 440, 1380, 1100, 420, [[650, 1560], [1000, 1590], [1440, 1600], [1650, 1700]]),
+    room("vent", 0, 1100, 440, 700, [[330, 1160], [100, 1330], [330, 1530], [100, 1710]]),
+    { id: "plaza", kind: "court", x: 540, y: 540, w: 720, h: 720, spawns: [] },
+  ];
+  return { id: "skibidi", theme: "skibidi", w: 1800, h: 1800, thick: T, walls, doors: [], rooms, start: { x: 900, y: 1000 } };
+}
+
 // รายการภาพที่ต้องโหลด: [{key, src}] เฉพาะหมวดที่ใช้ PNG
 function enemyImageList() {
   const out = [];
@@ -582,4 +622,4 @@ function enemyImageList() {
 }
 
 if (typeof window !== "undefined") (window.BB_FILES = window.BB_FILES || {}).waves = 41;
-if (typeof module !== "undefined") module.exports = { buildRaidMap, ENEMY_CATEGORIES, ENEMY_ROLES, makeEnemyDef, waveRoster, surviveConfig };
+if (typeof module !== "undefined") module.exports = { buildRaidMap, buildSkibidiMap, ENEMY_CATEGORIES, ENEMY_ROLES, makeEnemyDef, waveRoster, surviveConfig };

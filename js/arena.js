@@ -136,7 +136,94 @@ function screenSpace(fn) { // วาดในพิกัดหน้าจอ (
   if (!cam.on) return fn();
   ctx.save(); ctx.translate(cam.x, cam.y); ctx.scale(1 / cam.zoom, 1 / cam.zoom); fn(); ctx.restore();
 }
+// ภาพพื้น/กำแพงของแมพ Skibidi (ห้องน้ำ + ท่อระบายน้ำ): กระเบื้องแต่ละโซนคนละสี วาดครั้งเดียวลง canvas เก็บไว้
+function buildSkibidiArt(map) {
+  const cv = document.createElement("canvas");
+  cv.width = map.w; cv.height = map.h;
+  const c = cv.getContext("2d");
+  const rnd = arenaRng(4242);
+  c.fillStyle = "#b9c6cf"; c.fillRect(0, 0, map.w, map.h);
+  const tile = (r, size, f1, f2, grout) => { // เติมกระเบื้องลายหมากรุกในโซน
+    for (let y = r.y; y < r.y + r.h; y += size) for (let x = r.x; x < r.x + r.w; x += size) {
+      const v = (rnd() * 8) | 0, dark = (((x - r.x) / size + (y - r.y) / size) | 0) % 2;
+      c.fillStyle = dark ? f2(v) : f1(v); c.fillRect(x, y, size, size);
+      c.strokeStyle = grout; c.lineWidth = 2; c.strokeRect(x + 1, y + 1, size - 2, size - 2);
+    }
+  };
+  const L = {
+    stalls: () => (r) => tile(r, 40, (v) => "rgb(" + (176 + v) + "," + (214 + v) + "," + (222 + v) + ")", (v) => "rgb(" + (160 + v) + "," + (202 + v) + "," + (212 + v) + ")", "rgba(255,255,255,0.55)"),
+    washroom: () => (r) => tile(r, 50, (v) => "rgb(" + (226 + v) + "," + (232 + v) + "," + (238 + v) + ")", (v) => "rgb(" + (150 + v) + "," + (172 + v) + "," + (196 + v) + ")", "rgba(60,80,110,0.25)"),
+    lab: () => (r) => tile(r, 50, (v) => "rgb(" + (52 + v) + "," + (58 + v) + "," + (70 + v) + ")", (v) => "rgb(" + (44 + v) + "," + (50 + v) + "," + (62 + v) + ")", "rgba(120,200,255,0.18)"),
+    lobby: () => (r) => tile(r, 60, (v) => "rgb(" + (124 + v) + "," + (126 + v) + "," + (128 + v) + ")", (v) => "rgb(" + (116 + v) + "," + (118 + v) + "," + (120 + v) + ")", "rgba(0,0,0,0.22)"),
+    sewer: () => (r) => tile(r, 50, (v) => "rgb(" + (52 + v) + "," + (78 + v) + "," + (62 + v) + ")", (v) => "rgb(" + (44 + v) + "," + (68 + v) + "," + (56 + v) + ")", "rgba(0,0,0,0.3)"),
+    vent: () => (r) => tile(r, 30, (v) => "rgb(" + (78 + v) + "," + (84 + v) + "," + (92 + v) + ")", (v) => "rgb(" + (66 + v) + "," + (72 + v) + "," + (80 + v) + ")", "rgba(0,0,0,0.35)"),
+    plaza: () => (r) => tile(r, 60, (v) => "rgb(" + (236 + v) + "," + (238 + v) + "," + (240 + v) + ")", (v) => "rgb(" + (40 + v) + "," + (44 + v) + "," + (52 + v) + ")", "rgba(0,0,0,0.2)"),
+  };
+  for (const r of map.rooms) (L[r.id] ? L[r.id]() : L.washroom())(r);
+  // ลวดลายประจำโซน
+  const sew = map.rooms.find((r) => r.id === "sewer");
+  if (sew) { // ท่อน้ำเสียไหลตามแนวตัว S + ฝาท่อ
+    c.fillStyle = "rgba(60,150,90,0.45)";
+    c.fillRect(sew.x + 80, 1496, 700, 194); c.fillRect(sew.x + 400, 1722, 700, 70);
+    c.strokeStyle = "rgba(180,255,190,0.25)"; c.lineWidth = 2;
+    for (let i = 0; i < 18; i++) { const y = 1510 + rnd() * 170, x = sew.x + 100 + rnd() * 600; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 30, y - 6, x + 60, y); c.stroke(); }
+  }
+  const plaza = map.rooms.find((r) => r.id === "plaza");
+  if (plaza) { c.strokeStyle = "rgba(90,150,220,0.7)"; c.lineWidth = 8; c.beginPath(); c.arc(plaza.x + plaza.w / 2, plaza.y + plaza.h / 2, 300, 0, Math.PI * 2); c.stroke(); c.lineWidth = 3; c.beginPath(); c.arc(plaza.x + plaza.w / 2, plaza.y + plaza.h / 2, 270, 0, Math.PI * 2); c.stroke(); }
+  const lobby = map.rooms.find((r) => r.id === "lobby");
+  if (lobby) { c.fillStyle = "rgba(240,200,40,0.55)"; for (let y = lobby.y; y < lobby.y + lobby.h; y += 80) c.fillRect(lobby.x + 18, y, 8, 44); }
+  const lab = map.rooms.find((r) => r.id === "lab");
+  if (lab) { c.fillStyle = "rgba(255,200,40,0.45)"; for (let i = 0; i < 12; i++) c.fillRect(lab.x + 20 + i * 36, lab.y + lab.h - 26, 18, 10); }
+  // ขอบเขตโซน (เส้นเหลื่อมกระเบื้องเบาๆ)
+  c.strokeStyle = "rgba(0,0,0,0.18)"; c.lineWidth = 3;
+  for (const r of map.rooms) if (r.kind === "room") c.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
+  // เงา
+  c.fillStyle = "rgba(0,0,0,0.32)";
+  for (const w of map.walls) c.fillRect(w.x + 7, w.y + 9, w.w, w.h);
+  for (const w of map.walls) {
+    const cx = w.x + w.w / 2, cy = w.y + w.h / 2;
+    if (w.kind === "pipe") { // เสาท่อโลหะสีเขียวน้ำทะเล
+      const R = w.w / 2, g = c.createRadialGradient(cx - R * 0.3, cy - R * 0.3, 2, cx, cy, R);
+      g.addColorStop(0, "#9fe0d0"); g.addColorStop(1, "#2f7f78");
+      c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#173f3c"; c.lineWidth = 3; c.stroke();
+      c.beginPath(); c.arc(cx, cy, R * 0.6, 0, Math.PI * 2); c.stroke();
+    } else if (w.kind === "toilet") { // โถยักษ์ (มองจากด้านบน)
+      c.fillStyle = "#f4f6f8"; c.beginPath(); c.roundRect ? c.roundRect(w.x, w.y, w.w, w.h, 40) : c.rect(w.x, w.y, w.w, w.h); c.fill();
+      c.strokeStyle = "#7d8a96"; c.lineWidth = 4; c.stroke();
+      c.fillStyle = "#6ec0f0"; c.beginPath(); c.ellipse(cx, cy + 8, w.w * 0.32, w.h * 0.3, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = "#cfd6dc"; c.fillRect(w.x + w.w * 0.2, w.y + 6, w.w * 0.6, 16); c.strokeRect(w.x + w.w * 0.2, w.y + 6, w.w * 0.6, 16);
+    } else if (w.kind === "counter") { // เคาน์เตอร์อ่างล้างหน้า
+      c.fillStyle = "#e6ebef"; c.fillRect(w.x, w.y, w.w, w.h);
+      c.strokeStyle = "#69798a"; c.lineWidth = 3; c.strokeRect(w.x + 1.5, w.y + 1.5, w.w - 3, w.h - 3);
+      for (let x = w.x + 50; x < w.x + w.w - 30; x += 90) { c.fillStyle = "#9ec9e6"; c.beginPath(); c.ellipse(x, cy + 6, 28, 20, 0, 0, Math.PI * 2); c.fill(); c.stroke(); c.fillStyle = "#c0c8d0"; c.fillRect(x - 3, w.y + 6, 6, 14); }
+    } else if (w.kind === "console") { // คอนโซลแล็บ จอเรืองฟ้า
+      c.fillStyle = "#222a36"; c.fillRect(w.x, w.y, w.w, w.h);
+      c.strokeStyle = "#0e1218"; c.lineWidth = 3; c.strokeRect(w.x + 1.5, w.y + 1.5, w.w - 3, w.h - 3);
+      c.fillStyle = "rgba(110,220,255,0.75)"; c.fillRect(w.x + 8, w.y + 8, Math.max(8, w.w - 16), Math.max(8, Math.min(w.h - 16, 22)));
+      c.fillStyle = "rgba(255,90,90,0.8)"; for (let i = 0; i < 3; i++) c.fillRect(w.x + 10 + i * 14, w.y + w.h - 14, 8, 6);
+    } else if (w.kind === "paper") { // กองกระดาษทิชชู่
+      c.fillStyle = "#f2efe6"; c.fillRect(w.x, w.y, w.w, w.h);
+      c.strokeStyle = "#a89f8a"; c.lineWidth = 3; c.strokeRect(w.x + 1.5, w.y + 1.5, w.w - 3, w.h - 3);
+      c.beginPath(); c.moveTo(w.x, cy); c.lineTo(w.x + w.w, cy); c.moveTo(cx, w.y); c.lineTo(cx, w.y + w.h); c.stroke();
+    } else if (w.kind === "stall") { // ผนังกั้นคอกส้วม
+      c.fillStyle = "#6fb4cf"; c.fillRect(w.x, w.y, w.w, w.h);
+      c.strokeStyle = "#2c6178"; c.lineWidth = 3; c.strokeRect(w.x + 1.5, w.y + 1.5, w.w - 3, w.h - 3);
+      c.fillStyle = "rgba(255,255,255,0.28)"; if (w.w > w.h) c.fillRect(w.x, w.y, w.w, 5); else c.fillRect(w.x, w.y, 5, w.h);
+    } else { // ผนังกระเบื้องฟ้าเทา
+      c.fillStyle = "#7f93a6"; c.fillRect(w.x, w.y, w.w, w.h);
+      c.strokeStyle = "rgba(255,255,255,0.22)"; c.lineWidth = 1.5;
+      const vert = w.h > w.w, Ln = vert ? w.h : w.w;
+      for (let q = 0; q < Ln; q += 24) { c.beginPath(); if (vert) { c.moveTo(w.x, w.y + q); c.lineTo(w.x + w.w, w.y + q); } else { c.moveTo(w.x + q, w.y); c.lineTo(w.x + q, w.y + w.h); } c.stroke(); }
+      c.strokeStyle = "#2b3a48"; c.lineWidth = 3; c.strokeRect(w.x + 1.5, w.y + 1.5, w.w - 3, w.h - 3);
+    }
+  }
+  c.strokeStyle = "#1a2530"; c.lineWidth = 28; c.strokeRect(0, 0, map.w, map.h);
+  c.strokeStyle = "rgba(110,200,255,0.5)"; c.lineWidth = 4; c.strokeRect(16, 16, map.w - 32, map.h - 32);
+  return { map, cv, torches: [] };
+}
 function buildRaidArt(map) {
+  if (map.theme === "skibidi") return buildSkibidiArt(map);
   const cv = document.createElement("canvas");
   cv.width = map.w; cv.height = map.h;
   const c = cv.getContext("2d");
