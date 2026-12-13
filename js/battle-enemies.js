@@ -470,6 +470,10 @@ mixin(Battle, class {
   // วาร์ปหนีไปจุดที่ไกลผู้เล่นที่สุด ไม่โดนดาเมจชั่วครู่ แล้วยิงต่อทันที
   _shadowWarp(f, enemy, sk) {
     const ox = f.x, oy = f.y;
+    if (sk.anyFoe) { // วาร์ปตามได้ทุกตัว (ทั้งแผนที่): สุ่มศัตรูตัวใดก็ได้ที่ยังมีชีวิต (Beru)
+      const pool = this._foes(f).filter((g) => g.hp > 0 && g.team !== f.team && !(g.vanishT > 0));
+      if (pool.length) enemy = pool[Math.floor(this.rng() * pool.length)];
+    }
     if (sk.mode === "behind") { // วาร์ปไปด้านหลังเป้า (ฝั่งตรงข้ามกับที่ยืนอยู่) ชิดพอทุบถึง
       const a = Math.atan2(f.y - enemy.y, f.x - enemy.x) + Math.PI;
       const d = enemy.r + f.r + 30;
