@@ -404,12 +404,15 @@ mixin(Battle, class {
   _soulFor(f, sk) {
     const full = this._shadowCount(f) >= (sk.max || 29);
     const weak = full ? this._weakestShadow(f) : null;
-    let best = null, bd = sk.range || 900;
+    // เลือกวิญญาณที่ "เก่งที่สุด" (maxHp สูงสุด) ในระยะก่อน เท่ากันค่อยเอาตัวที่ใกล้กว่า
+    let best = null, bd = Infinity;
+    const rng = sk.range || 900;
     for (const so of this.souls) {
       if (so.owner !== f || so.tries <= 0) continue;
       if (full && !(weak && so.maxHp > weak.maxHp)) continue;
       const d = Math.hypot(so.x - f.x, so.y - f.y);
-      if (d <= bd) { bd = d; best = so; }
+      if (d > rng) continue;
+      if (!best || so.maxHp > best.maxHp || (so.maxHp === best.maxHp && d < bd)) { bd = d; best = so; }
     }
     return best;
   }
