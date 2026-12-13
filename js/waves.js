@@ -422,22 +422,35 @@ ENEMY_CATEGORIES.mc_ally = {
     igris: { name: "Igris", color: "#b3202e", hp: 95, speed: 185, radius: 40, skills: [
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันรัวอัศวิน", combo: { hits: 3, every: 0.12, finalMult: 1.8, knock: 40, fxCycle: ["jw_cut", "jw_cross"], finalFx: "jw_thrust" }, cooldown: 3.2, initialCooldown: 0.8, duration: 0.55, fireDelay: 0.1, reach: 120, arcDeg: 120, step: 700, maxRange: 190, damage: 4, knockback: 120 }),
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันดาบ", fx: "jw_slash", cooldown: 1.1, initialCooldown: 0.3, duration: 0.4, fireDelay: 0.16, reach: 115, arcDeg: 110, step: 560, maxRange: 150, damage: 7, knockback: 100 }),
+      { type: "dash", name: "พุ่งฟัน", cooldown: 4.5, initialCooldown: 1.5, frame: "idle", duration: 0.45, speedMult: 3.2, homing: 2, damage: 9, knockback: 220 },
+      { type: "shield", name: "ตั้งรับ", cooldown: 8, initialCooldown: 3, frame: "idle", duration: 1.6, reduce: 0.7, arcDeg: 140, shieldDist: 38, moveMult: 0.7, useNear: 200, threatRange: 380 },
+      Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันกวาดวงกว้าง", fx: "jw_slash", cooldown: 6, initialCooldown: 2.5, duration: 0.7, fireDelay: 0.3, reach: 150, arcDeg: 300, step: 200, maxRange: 140, damage: 11, knockback: 380 }),
     ] },
     // Tusk (Elite สายเวท): ยิงไฟไกล 2 แบบ ช้าแต่แรง
     tusk: { name: "Tusk", color: "#a04020", hp: 150, speed: 105, radius: 38, skills: [
       { type: "projectile", name: "ลูกไฟ", cooldown: 1.5, initialCooldown: 0.5, frame: "idle", duration: 0.45, fireDelay: 0.25, damage: 9, projectileSpeed: 400, projectileRadius: 12 },
       { type: "projectile", name: "ลูกไฟหนัก", cooldown: 4.5, initialCooldown: 2.0, frame: "idle", duration: 0.7, fireDelay: 0.45, damage: 20, projectileSpeed: 320, projectileRadius: 20, knockback: 260 },
+      { type: "projectile", name: "ลูกไฟรัว", count: 5, interval: 0.12, cooldown: 6, initialCooldown: 2.5, frame: "idle", duration: 1.0, fireDelay: 0.3, damage: 6, projectileSpeed: 460, projectileRadius: 10 },
+      { type: "dash", name: "แดชถอย", away: true, cooldown: 5, initialCooldown: 3, frame: "idle", duration: 0.45, speedMult: 3, damage: 0, knockback: 0, closeRange: 200 },
+      { type: "shockwave", name: "คลื่นเวทระเบิด", cooldown: 9, initialCooldown: 4, frame: "idle", duration: 0.8, fireDelay: 0.35, damage: 14, damageFar: 6, waveSpeed: 420, waveRange: 380, waveArcDeg: 360, knockback: 420 },
     ] },
     // Elite ของ Jin-Woo (Arise): เสกได้ทีละตัวเดียว สุ่มจาก sk.elites ใส่รูปที่ assets/allies/<role>.png (ไม่มี = บอลสี)
     beru: { name: "Beru", color: "#7a1030", hp: 130, speed: 235, radius: 34, skills: [
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กรงเล็บรัว", combo: { hits: 4, every: 0.1, finalMult: 1.6, knock: 40, fxCycle: ["jw_cut", "jw_cross"], finalFx: "jw_thrust" }, cooldown: 2.6, initialCooldown: 0.6, duration: 0.6, fireDelay: 0.1, reach: 105, arcDeg: 120, step: 800, maxRange: 180, damage: 3.5, knockback: 100 }),
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กัด", fx: "jw_slash", cooldown: 0.9, initialCooldown: 0.2, duration: 0.35, fireDelay: 0.14, reach: 90, arcDeg: 100, step: 520, maxRange: 130, damage: 6, knockback: 80 }),
+      { type: "dash", name: "พุ่งกระโจน", cooldown: 3.6, initialCooldown: 1.2, frame: "idle", duration: 0.4, speedMult: 3.6, homing: 2.4, damage: 8, knockback: 200 },
+      Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันกรงเล็บวงกว้าง", cooldown: 5.5, initialCooldown: 2.5, duration: 0.6, fireDelay: 0.22, reach: 125, arcDeg: 300, step: 240, maxRange: 140, damage: 9, knockback: 300 }),
     ] },
     iron: { name: "Iron", color: "#9aa0b4", hp: 160, speed: 150, radius: 38, skills: [
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟาดดาบหนัก", fx: "jw_slash", cooldown: 1.5, initialCooldown: 0.4, duration: 0.5, fireDelay: 0.2, reach: 118, arcDeg: 130, step: 520, maxRange: 150, damage: 10, knockback: 280 }),
+      { type: "shield", name: "ยกโล่", cooldown: 7, initialCooldown: 2.5, frame: "idle", duration: 2.2, reduce: 0.65, arcDeg: 150, shieldDist: 36, moveMult: 0.6, useNear: 220, threatRange: 400 },
+      { type: "shockwave", name: "กระแทกพื้น", cooldown: 7.5, initialCooldown: 3, frame: "idle", duration: 0.7, fireDelay: 0.3, damage: 16, damageFar: 8, stunNear: 0.8, stunRange: 0.5, waveSpeed: 440, waveRange: 330, waveArcDeg: 120, knockback: 400 },
     ] },
     tank: { name: "Tank", color: "#6b5a44", hp: 230, speed: 95, radius: 44, skills: [
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ทุบหมี", cooldown: 2.0, initialCooldown: 0.6, duration: 0.6, fireDelay: 0.25, reach: 110, arcDeg: 140, step: 300, maxRange: 130, damage: 14, knockback: 460 }),
+      { type: "dash", name: "พุ่งชนหมี", cooldown: 6, initialCooldown: 2.5, frame: "idle", duration: 0.6, speedMult: 3.4, homing: 1.4, damage: 15, knockback: 520 },
+      { type: "shockwave", name: "คำรามสะเทือน", cooldown: 9, initialCooldown: 4, frame: "idle", duration: 0.8, fireDelay: 0.35, damage: 12, damageFar: 6, stunNear: 1.0, stunRange: 0.5, waveSpeed: 420, waveRange: 340, waveArcDeg: 360, knockback: 380 },
+      { type: "shield", name: "ตั้งการ์ด", cooldown: 8, initialCooldown: 3, frame: "idle", duration: 2.4, reduce: 0.7, arcDeg: 180, shieldDist: 42, moveMult: 0.5, useNear: 240, threatRange: 420 },
     ] },
     bee: { name: "Bee", color: "#f2c230", hp: 9, speed: 195, radius: 12, skills: [Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ต่อย", cooldown: 0.7, initialCooldown: 0.2, reach: 40, arcDeg: 90, step: 140, maxRange: 52, damage: 3, knockback: 20 })] },
   },
