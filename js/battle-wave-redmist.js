@@ -447,7 +447,7 @@ mixin(Battle, class {
   // เสก Elite (ทีละตัวเดียว): สุ่ม role จาก sk.elites โผล่ด้านหลัง Jin-Woo เลือดเพิ่มตามเลเวล (+3%/เลเวล สูงสุด 30 เลเวล)
   _riseElite(f, sk) {
     if (typeof makeEnemyDef !== "function") return;
-    const lv = f.jwLv || 0, pool = (sk.elites || [{ role: "igris", from: 0 }]).filter((e) => lv >= e.from); // Elite ที่เลเวลถึงแล้ว
+    const lv = f.jwLv === undefined ? Infinity : f.jwLv, pool = (sk.elites || [{ role: "igris", from: 0 }]).filter((e) => lv >= e.from); // Elite ที่เลเวลถึงแล้ว
     if (!pool.length) return;
     const role = pool[Math.floor(this.rng() * pool.length)].role;
     const def = makeEnemyDef("mc_ally", role, 1, false, true);
