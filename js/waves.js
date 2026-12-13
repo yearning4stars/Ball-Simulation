@@ -439,7 +439,7 @@ ENEMY_CATEGORIES.mc_ally = {
     beru: { name: "Beru", color: "#7a1030", hp: 130, speed: 300, haste: 2, radius: 34, skills: [
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กรงเล็บรัว", combo: { hits: 4, every: 0.1, finalMult: 1.6, knock: 40, fxCycle: ["jw_cut", "jw_cross"], finalFx: "jw_thrust" }, cooldown: 2.6, initialCooldown: 0.6, duration: 0.6, fireDelay: 0.1, reach: 105, arcDeg: 120, step: 800, maxRange: 180, damage: 3.5, knockback: 100 }),
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "กัด", fx: "jw_slash", cooldown: 0.9, initialCooldown: 0.2, duration: 0.35, fireDelay: 0.14, reach: 90, arcDeg: 100, step: 520, maxRange: 130, damage: 6, knockback: 80 }),
-      { type: "shadowwarp", name: "วาร์ปตามล่า", free: true, mode: "behind", anyFoe: true, then: "slash", thenCombo: true, ender: true, farRange: 90, cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.5, fireDelay: 0.12, phase: 0.25 },
+      { type: "shadowwarp", name: "วาร์ปตามล่า", free: true, mode: "behind", anyFoe: true, blitz: true, then: "slash", thenCombo: true, ender: true, farRange: 90, cooldown: 2.2, initialCooldown: 0.8, frame: "idle", duration: 0.5, fireDelay: 0.12, phase: 0.25 },
       { type: "dash", name: "พุ่งกระโจน", cooldown: 3.6, initialCooldown: 1.2, frame: "idle", duration: 0.4, speedMult: 3.6, homing: 2.4, damage: 8, knockback: 200 },
       Object.assign({}, ENEMY_ROLES.walker.skills[0], { name: "ฟันกรงเล็บวงกว้าง", cooldown: 5.5, initialCooldown: 2.5, duration: 0.6, fireDelay: 0.22, reach: 125, arcDeg: 300, step: 240, maxRange: 140, damage: 9, knockback: 300 }),
     ] },

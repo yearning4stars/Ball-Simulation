@@ -634,6 +634,19 @@ function illBolt(x1, y1, x2, y2, col, life, jit) {
   }
   illAdd({ k: "bolt", pts, col, life: life || 0.3 });
 }
+// Blitz (Beru): ร่างพุ่งด้วยความเร็วเสียง = ริ้วแสงเรียวยาวจากจุดเดิม -> จุดใหม่ + เส้นความเร็วขนาน + วงคลื่นกระแทกเสียงตรงจุดถึง (ไม่มีสายฟ้า/วงเวทย์)
+function illBlitz(x1, y1, x2, y2, r) {
+  const L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L, ang = Math.atan2(uy, ux);
+  const lines = [];
+  for (let i = 0; i < 7; i++) lines.push({ o: (Math.random() * 2 - 1) * r * 0.9, a: Math.random() * 0.35, b: 0.6 + Math.random() * 0.4 });
+  illAdd({ k: "blitz", x1, y1, x2, y2, ux, uy, r, lines, life: 0.3, col: "255,70,100" });
+  illAdd({ k: "blitz", x1, y1, x2, y2, ux, uy, r: r * 0.5, lines: [], life: 0.16, col: "255,255,255", core: true });
+  illRing(x1, y1, 55, "255,255,255", 0.14, 3, { flat: 0.9 }); // อากาศแตกตรงจุดออกตัว
+  illRing(x2, y2, 150, "255,255,255", 0.32, 4, { flat: 0.55 }); // คลื่นกระแทกเสียงตรงจุดถึง (วงเดียว ไม่ซ้อนเวท)
+  illRing(x2, y2, 85, "255,90,120", 0.24, 6, { flat: 0.55 });
+  illSparks(x2, y2, "#ffffff", 12, 520, { ang: ang + Math.PI, spread: 0.35, life: 0.22, size: 2.6, drag: 5 }); // ลมตีกลับย้อนทิศพุ่ง
+  illDust(x2, y2, 4, 150, "210,200,200");
+}
 function illPuddle(x, y, r, col, life) {
   const bubbles = [];
   for (let i = 0; i < 9; i++) bubbles.push({ a: Math.random() * 6.283, d: Math.random() * r * 0.8, ph: Math.random(), sz: 2 + Math.random() * 4 });
@@ -710,6 +723,23 @@ function drawIllagerFx(dt) {
       ctx.globalAlpha = a * 0.12; ctx.fillStyle = "rgb(" + e.col + ")";
       ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+    } else if (e.k === "blitz") {
+      ctx.globalCompositeOperation = "lighter";
+      const run = Math.min(1, e.t / (e.life * 0.35)); // หัวริ้วพุ่งถึงปลายใน ~1/3 ของเวลา (เร็วมาก) แล้วหางจางตาม
+      const hx = e.x1 + (e.x2 - e.x1) * run, hy = e.y1 + (e.y2 - e.y1) * run;
+      const tk = Math.max(0, (e.t - e.life * 0.2) / (e.life * 0.8)); // หางหดตามหลัง
+      const tx = e.x1 + (e.x2 - e.x1) * tk, ty = e.y1 + (e.y2 - e.y1) * tk;
+      const nx = -e.uy, ny = e.ux, w = e.r * (e.core ? 0.5 : 1) * inv;
+      ctx.globalAlpha = inv;
+      ctx.fillStyle = e.core ? "#ffffff" : "rgba(" + e.col + ",0.75)";
+      ctx.beginPath(); // ริ้วเรียว: กว้างที่หัว แหลมที่หาง
+      ctx.moveTo(tx, ty); ctx.lineTo(hx + nx * w, hy + ny * w); ctx.lineTo(hx - nx * w, hy - ny * w); ctx.closePath(); ctx.fill();
+      for (const ln of e.lines) { // เส้นความเร็วขนาน
+        const sx = tx + (hx - tx) * ln.a + nx * ln.o, sy = ty + (hy - ty) * ln.a + ny * ln.o;
+        const ex = tx + (hx - tx) * ln.b + nx * ln.o, ey = ty + (hy - ty) * ln.b + ny * ln.o;
+        ctx.globalAlpha = inv * 0.9; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+      }
     } else if (e.k === "bolt") {
       ctx.globalCompositeOperation = "lighter";
       const fl = 0.6 + 0.4 * Math.random();

@@ -247,6 +247,9 @@ function handleEvents(events) {
       illRing(e.x, e.y, 380, "180,190,255", 0.7, 3, { flat: 0.75, delay: 0.1 });
       illSparks(e.x, e.y, "#9fb0ff", 22, 360, { life: 0.7, g: -40 });
       shake = Math.max(shake, 6);
+    } else if (e.type === "shadowWarp" && !isJwFx(e.owner) && e.blitz) { // Beru: วาร์ปแบบ blitz ความเร็วเสียง = เส้นความเร็ว + คลื่นกระแทกเสียง ไม่มีสายฟ้า/วงเวท
+      illBlitz(e.x, e.y, e.tx, e.ty, e.owner ? e.owner.r : 34);
+      shake = Math.max(shake, 3);
     } else if (e.type === "shadowWarp" && !isJwFx(e.owner)) {
       spawnParticles(e.x, e.y, e.ender ? "#7a2cc8" : "#3a4290", 12, 220);
       spawnParticles(e.tx, e.ty, e.ender ? "#d79bff" : "#9fe8ff", 12, 220);
