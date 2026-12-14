@@ -540,6 +540,31 @@ mixin(Battle, class {
     }
   }
 
+  // ---------- Shadow Exchange: สลับที่กับทหารเงา ----------
+  _swapPick(f, enemy, sk) {
+    if (!enemy || enemy.hp <= 0) return null;
+    const dme = Math.hypot(f.x - enemy.x, f.y - enemy.y);
+    let best = null, bd = Infinity;
+    for (const g of this.fighters) {
+      if (g.hp <= 0 || !g.shadowSoldier || g.owner !== f) continue;
+      const d = Math.hypot(g.x - enemy.x, g.y - enemy.y);
+      if (d < bd) { bd = d; best = g; }
+    }
+    return best && bd <= dme - (sk.minGain || 120) ? best : null;
+  }
+
+  _shadowSwap(f, enemy, sk) {
+    const s = this._swapPick(f, enemy, sk);
+    if (!s) return;
+    const ox = f.x, oy = f.y;
+    f.x = s.x; f.y = s.y; s.x = ox; s.y = oy;
+    f.phaseT = Math.max(f.phaseT || 0, sk.phase || 0.3);
+    f.knockX = 0; f.knockY = 0; s.knockX = 0; s.knockY = 0;
+    for (let i = 0; i < f.skills.length; i++) if (f.skills[i].type === "slash" && f.skills[i].combo) f.cds[i] = Math.min(f.cds[i], 0.1); // ฟันรัวต่อทันที
+    this.events.push({ type: "shadowWarp", x: ox, y: oy, tx: f.x, ty: f.y, blitz: true, owner: f });
+    this.events.push({ type: "jwSwap", x: ox, y: oy, tx: f.x, ty: f.y, owner: f });
+  }
+
   // ---------- Ruler's Authority (Telekinesis ของ Jin-Woo) ----------
   // จับศัตรู 1 ตัว (ไม่จับตัวที่ถูกจับอยู่แล้ว) -> สุ่ม "กด" (ตรึงอยู่กับที่ สตั้น + ดาเมจต่อเนื่อง) หรือ "โยน" (ลอยขึ้นแล้วพุ่งออกไปชนกำแพง/ศัตรูอื่น)
   // บอส: กดได้อย่างเดียว และเวลาสั้นลง. Jin-Woo สตั้น/ตาย = ปล่อยเป้า

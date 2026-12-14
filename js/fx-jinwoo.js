@@ -137,6 +137,12 @@ function jwDomainFx(e) {
 // เรียกจากต้นลูปของ handleEvents: เอฟเฟกต์ที่ผูกกับ Jin-Woo (ไม่แตะการทำงานของเอฟเฟกต์ตัวอื่น)
 function jwEvent(e) {
   if (e.type === "shadowWarp" && isJwFx(e.owner)) { if (e.blitz) { illBlitz(e.x, e.y, e.tx, e.ty, e.owner.r, "140,80,255"); shake = Math.max(shake, 3); } else jwWarpFx(e); }
+  else if (e.type === "jwSwap") { // วงเงาสีน้ำเงินที่ทั้งสองจุดที่สลับกัน
+    illRing(e.x, e.y, 90, "70,120,255", 0.4, 5, { flat: 0.8 });
+    illRing(e.tx, e.ty, 90, "70,120,255", 0.4, 5, { flat: 0.8 });
+    illSparks(e.x, e.y, "#7aa8ff", 10, 260, { life: 0.4 });
+    floaters.push({ x: e.tx, y: e.ty - 50, text: "Shadow Exchange", life: 0.9, color: "#9fc0ff", size: 20 });
+  }
   else if (e.type === "slashFx" && /^jw_/.test(e.fx || "")) jwSlashSpark(e);
   else if (e.type === "wave" && e.style === "monarch") jwDomainFx(e);
   else if (e.type === "arise") jwAriseFx(e);
