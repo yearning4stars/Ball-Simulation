@@ -137,6 +137,13 @@ function jwDomainFx(e) {
 // เรียกจากต้นลูปของ handleEvents: เอฟเฟกต์ที่ผูกกับ Jin-Woo (ไม่แตะการทำงานของเอฟเฟกต์ตัวอื่น)
 function jwEvent(e) {
   if (e.type === "shadowWarp" && isJwFx(e.owner)) { if (e.blitz) { illBlitz(e.x, e.y, e.tx, e.ty, e.owner.r, "140,80,255"); shake = Math.max(shake, 3); } else jwWarpFx(e); }
+  else if (e.type === "dragonFear") { // คำรามมังกร: วงไฟทองแผ่ออก + ข้อความ
+    illRing(e.x, e.y, e.range, "255,150,40", 0.7, 9, { flat: 0.78 });
+    illRing(e.x, e.y, e.range * 0.6, "255,220,120", 0.55, 5, { flat: 0.78, delay: 0.08 });
+    illSparks(e.x, e.y, "#ffb040", 30, 380, { life: 0.8, g: -60, size: 3.2 });
+    floaters.push({ x: e.x, y: e.y - 70, text: "Dragon's Fear", life: 1.4, color: "#ffc070", size: 26 });
+    shake = Math.max(shake, 9); screenFlash = Math.max(screenFlash, 0.1);
+  }
   else if (e.type === "jwSwap") { // วงเงาสีน้ำเงินที่ทั้งสองจุดที่สลับกัน
     illRing(e.x, e.y, 90, "70,120,255", 0.4, 5, { flat: 0.8 });
     illRing(e.tx, e.ty, 90, "70,120,255", 0.4, 5, { flat: 0.8 });
@@ -350,6 +357,7 @@ function jwAriseFx(e) {
   illRing(e.x, e.y, 150, "138,77,255", 0.8, 6, { flat: 0.7 });
   illRing(e.x, e.y, 80, "255,120,140", 0.6, 3, { flat: 0.7, delay: 0.1 });
   illSparks(e.x, e.y, "#8a4dff", 30, 300, { ang: -Math.PI / 2, spread: 1.1, g: -160, life: 1.0, size: 3.2 });
+  if (e.elite) floaters.push({ x: e.x, y: e.y - 110, text: "Arise: " + String(e.name || "").replace(/^Shadow /, ""), life: 1.8, color: "#d9c4ff", size: 28 });
   illSparks(e.x, e.y, "#d62a44", 16, 220, { ang: -Math.PI / 2, spread: 1.4, g: -110, life: 0.8, size: 2.6 });
   spawnParticles(e.x, e.y, "#12062a", 26, 260);
   if (e.ox !== undefined) illSparks(e.ox, e.oy, "#6a3ad8", 12, 200, { life: 0.6, g: -60 }); // เจ้าของร่ายอยู่

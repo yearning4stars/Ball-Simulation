@@ -98,7 +98,7 @@ mixin(Battle, class {
 
   // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
   _out(f, dmg) {
-    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.ambushT > 0 ? f.ambushMult : 1) * (f.domainT > 0 ? f.domainMult : 1)));
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f) * (f.shadowPow || 1) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.ambushT > 0 ? f.ambushMult : 1) * (f.domainT > 0 ? f.domainMult : 1)));
   }
 
   // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)
@@ -465,9 +465,10 @@ mixin(Battle, class {
     g.maxHp = Math.round(g.maxHp * hpM); g.hp = g.maxHp;
     if (tg && tg.team !== f.team) g.focus = { target: tg, t: 6, by: f };
     g.cds = g.cds.map(() => 0.4);
+    g.shadowPow = 1 + 0.008 * Math.min(f.jwLv || 0, 150);
     this._eliteWeapon(g, lv);
     this.fighters.push(g);
-    this.events.push({ type: "arise", x, y, ox: f.x, oy: f.y, name: def.name, color: def.color });
+    this.events.push({ type: "arise", x, y, ox: f.x, oy: f.y, name: def.name, color: def.color, elite: true });
   }
 
   // Igris: ตั้งแต่ Lv.igrisSwordAt ได้ Demon King's Longsword (ฟันแรงขึ้น x1.6 ไกลขึ้น x1.25 รอยฟันสีม่วงแดง)
@@ -504,6 +505,8 @@ mixin(Battle, class {
     g.team = f.team; g.idx = -1; g.skin = def.skin; g.isEnemy = true;
     g.ally = true; g.minion = true; g.shadowSoldier = true; g.owner = f; g.life = sk.shadowLife || 90;
     g.cds = g.cds.map(() => 0.5);
+    const lvS = f.jwLv || 0; // ทหารเงาแข็งแกร่งขึ้นตามเลเวล: เลือด +1.5%/Lv (สูงสุด Lv.100) ดาเมจ +0.8%/Lv (สูงสุด Lv.150)
+    g.maxHp = Math.round(g.maxHp * (1 + 0.015 * Math.min(lvS, 100))); g.hp = g.maxHp; g.shadowPow = 1 + 0.008 * Math.min(lvS, 150);
     this.fighters.push(g);
     this.events.push({ type: "shadowRise", x, y, ox: f.x, oy: f.y, name: def.name });
   }
@@ -537,6 +540,31 @@ mixin(Battle, class {
       const eliteNew = ariseSk && ariseSk.elites && typeof makeEnemyDef === "function" ? ariseSk.elites.filter((e) => e.from === g.jwLv).map((e) => makeEnemyDef("mc_ally", e.role, 1, false, true).name) : [];
       if (g.jwLv === c.igrisSwordAt) for (const e of this.fighters) if (e.elite && e.owner === g) this._eliteWeapon(e, g.jwLv); // Igris ที่เสกไว้อัปเกรดดาบทันที
       this.events.push({ type: "jwLevel", x: g.x, y: g.y, lv: g.jwLv, who: g, weapon: wnew ? wnew.name : null, pals: wnew ? wnew.pals : null, eliteNew, blitz: g.jwLv === c.blitzAt, replaced: Object.keys(c.lock).filter((n) => c.lock[n] === g.jwLv), unlocked: skillsOf(g.def).filter((sk) => sk.name !== "ฟันธรรมดา" && c.unlock[sk.name] === g.jwLv).map((sk) => sk.name) });
+    }
+  }
+
+  // ---------- Dragon's Fear: ศัตรูที่ไม่ใช่บอสในระยะกลัวจนตัวแข็ง (สตั้น) ----------
+  _fearTargets(f, sk) {
+    return this._foes(f).filter((g) => !g.def.boss && g.hp > 0 && Math.hypot(g.x - f.x, g.y - f.y) - g.r <= (sk.range || 520));
+  }
+  _dragonFear(f, sk) {
+    const hit = this._fearTargets(f, sk);
+    for (const g of hit) g.stun = Math.max(g.stun || 0, sk.stunDur || 2.2);
+    this.events.push({ type: "dragonFear", x: f.x, y: f.y, range: sk.range || 520, n: hit.length, owner: f });
+  }
+
+  // ---------- Elite ทำท่าตามจังหวะ Jin-Woo (ซิงก์) ----------
+  // Blitz -> Beru วาร์ปตาม / ฟันรัว -> Igris ฟันรัวตาม / Ruler's Authority หรือ Dragon's Fear -> Tank คำรามสะเทือน + Tusk ยิงลูกไฟรัว
+  _eliteSync(f, sk) {
+    const tg = this._target(f);
+    for (const g of this.fighters) {
+      if (!g.elite || g.owner !== f || g.hp <= 0) continue;
+      const key = g.def.__key, soon = (pred) => { for (let i = 0; i < g.skills.length; i++) if (pred(g.skills[i])) g.cds[i] = Math.min(g.cds[i], 0.15); };
+      if (tg && tg.team !== f.team && (!g.focus || g.focus.target !== tg)) g.focus = { target: tg, t: 4, by: f };
+      if (key === "mc_ally_beru" && sk.type === "shadowwarp") soon((s) => s.type === "shadowwarp");
+      else if (key === "mc_ally_igris" && sk.type === "slash" && sk.combo) soon((s) => s.type === "slash" && s.combo);
+      else if (key === "mc_ally_tank" && (sk.type === "telekinesis" || sk.type === "dragonfear")) soon((s) => s.type === "shockwave");
+      else if (key === "mc_ally_tusk" && (sk.type === "telekinesis" || sk.type === "dragonfear")) soon((s) => s.type === "projectile" && s.count > 1);
     }
   }
 

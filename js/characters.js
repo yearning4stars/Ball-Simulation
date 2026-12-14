@@ -1575,7 +1575,7 @@ const CHARACTERS = {
         { from: 90, name: "Demon King's Daggers", pals: ["d", "d"] },
         { from: 130, name: "Kamish's Wrath", pals: ["k"], big: true },
       ],
-      unlock: { "ฟันรัว (8 ครั้ง)": 18, "Bloodlust": 18, "หายตัว": 30, "Ruler's Authority": 30, "Shadow Exchange": 100, "Kamish's Wrath": 130, "Arise": 50, "Monarch's Domain": 50, "วาร์ปเงา": 90 },
+      unlock: { "ฟันรัว (8 ครั้ง)": 18, "Bloodlust": 18, "หายตัว": 30, "Ruler's Authority": 30, "Shadow Exchange": 100, "Dragon's Fear": 110, "Kamish's Wrath": 130, "Arise": 50, "Monarch's Domain": 50, "วาร์ปเงา": 90 },
       lock: { "หายตัว": 90 }, // Lv.90 วาร์ปแทนที่ล่องหน
       blitzAt: 99, // Lv.99 (ปลด Beru): Jin-Woo เร็วกว่า Beru + วาร์ปเงากลายเป็น Blitz ตามได้ทุกตัว
       speedMult: 3.6, // ความเร็วเดิน x3.6 = ~720 px/s (Beru ที่เร่งเวลา x2 วิ่งได้ ~600 px/s) เหนือกว่า Beru
@@ -1583,7 +1583,7 @@ const CHARACTERS = {
     },
     passives: [
       { name: "ไม่ยอมแพ้", desc: "เลือดยิ่งน้อย ยิ่งโดนดาเมจลดและกระเด็นยาก (ลดสูงสุด 35% / 60%)" },
-      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0 มีดสั้น+ฟันธรรมดา / Lv.18 Kasaka's Venom Fang + ฟันรัว + Bloodlust / Lv.30 ล่องหน + Ruler's Authority (Telekinesis จับกดไว้/โยนทิ้ง) / Lv.40 + Knight Killer / Lv.50 Arise (Elite Igris Tank Iron) + Monarch's Domain / Lv.60 Baruka's Dagger (มีดเล่มเดียว ฟ้าน้ำแข็ง) / Lv.70 Elite Tusk / Lv.100 Shadow Exchange (สลับที่กับทหารเงา) / Lv.90 Demon King's Daggers, Igris ได้ Demon King's Longsword, วาร์ปแทนล่องหน / Lv.99 Elite Beru / Lv.130 Kamish's Wrath (อาวุธ + สกิลฟันเปลวไฟมังกร) / เกิน Lv.150 แสดง ???" },
+      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0 มีดสั้น+ฟันธรรมดา / Lv.18 Kasaka's Venom Fang + ฟันรัว + Bloodlust / Lv.30 ล่องหน + Ruler's Authority (Telekinesis จับกดไว้/โยนทิ้ง) / Lv.40 + Knight Killer / Lv.50 Arise (Elite Igris Tank Iron) + Monarch's Domain / Lv.60 Baruka's Dagger (มีดเล่มเดียว ฟ้าน้ำแข็ง) / Lv.70 Elite Tusk / Lv.100 Shadow Exchange (สลับที่กับทหารเงา) / Lv.110 Dragon's Fear (ศัตรูในระยะกลัวจนตัวแข็ง ยกเว้นบอส) / Lv.90 Demon King's Daggers, Igris ได้ Demon King's Longsword, วาร์ปแทนล่องหน / Lv.99 Elite Beru / Lv.130 Kamish's Wrath (อาวุธ + สกิลฟันเปลวไฟมังกร) / เกิน Lv.150 แสดง ???" },
     ],
     frames: {
       idle: "assets/characters/jinwoo/idle.png",
@@ -1728,6 +1728,20 @@ const CHARACTERS = {
         fireDelay: 0.1,
         phase: 0.3,
         minGain: 120,
+      },
+      {
+        // Dragon's Fear (Lv.110): ราชามังกรคำราม ศัตรูที่ไม่ใช่บอสในระยะกลัวจนตัวแข็ง
+        type: "dragonfear",
+        name: "Dragon's Fear",
+        icon: "😱",
+        cooldown: 20,
+        initialCooldown: 5,
+        frame: "idle",
+        duration: 0.9,
+        fireDelay: 0.35,
+        range: 520,
+        stunDur: 2.2,
+        minFoes: 1,
       },
       {
         // Kamish's Wrath (Lv.130): ฟันเปลวไฟมังกรกวาดไกลและแรง ผลักศัตรูกระเด็น

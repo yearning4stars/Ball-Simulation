@@ -220,7 +220,9 @@ function buildSkibidiArt(map) {
   }
   c.strokeStyle = "#1a2530"; c.lineWidth = 28; c.strokeRect(0, 0, map.w, map.h);
   c.strokeStyle = "rgba(110,200,255,0.5)"; c.lineWidth = 4; c.strokeRect(16, 16, map.w - 32, map.h - 32);
-  return { map, cv, torches: [] };
+  // ไฟเพดาน: โคมเรืองเย็นประจำโซน บางดวงกะพริบ (ph = เฟส, bad = ดวงที่ชอบกะพริบ/ดับ)
+  const lamps = [[300, 650, "170,230,255", 0], [780, 90, "230,240,255", 0], [1160, 240, "230,240,255", 1], [900, 900, "200,230,255", 0], [1550, 330, "120,220,255", 1], [1600, 1000, "255,240,180", 0], [900, 1600, "110,255,170", 1], [200, 1400, "170,180,200", 1]].map(([x, y, col, bad], i) => ({ x, y, col, bad, ph: i * 1.7 }));
+  return { map, cv, torches: [], lamps };
 }
 function buildRaidArt(map) {
   if (map.theme === "skibidi") return buildSkibidiArt(map);
@@ -329,6 +331,14 @@ function drawRaidMap() {
     g.addColorStop(0, "rgba(255,170,70,0.34)"); g.addColorStop(1, "rgba(255,120,30,0)");
     ctx.fillStyle = g; ctx.fillRect(tc.x - 140, tc.y - 140, 280, 280);
     ctx.fillStyle = "rgba(255,225,140," + (0.85 * fl).toFixed(2) + ")"; ctx.beginPath(); ctx.arc(tc.x, tc.y, 5 * fl, 0, Math.PI * 2); ctx.fill();
+  }
+  if (raidArt.lamps) for (const lp of raidArt.lamps) { // Skibidi: ไฟเพดานเย็น (ดวง bad กะพริบ/ดับเป็นช่วงๆ)
+    if (lp.x < cam.x - 300 || lp.x > cam.x + VW + 300 || lp.y < cam.y - 300 || lp.y > cam.y + VH + 300) continue;
+    let fl = 0.85 + 0.1 * Math.sin(t * 3 + lp.ph);
+    if (lp.bad) { const s = Math.sin(t * 1.3 + lp.ph * 3) * Math.sin(t * 7.1 + lp.ph); fl = s > 0.82 ? 0.1 : s > 0.7 ? 0.45 + 0.4 * Math.sin(t * 40) : fl; }
+    const g = ctx.createRadialGradient(lp.x, lp.y, 4, lp.x, lp.y, 280);
+    g.addColorStop(0, "rgba(" + lp.col + "," + (0.2 * fl).toFixed(3) + ")"); g.addColorStop(1, "rgba(" + lp.col + ",0)");
+    ctx.fillStyle = g; ctx.fillRect(lp.x - 280, lp.y - 280, 560, 560);
   }
   for (const rf of roomFlash) { // ห้องที่ศัตรูเพิ่งโผล่: แดงวาบเป็นจังหวะ
     const r = m.rooms.find((q) => q.id === rf.room);

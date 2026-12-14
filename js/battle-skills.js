@@ -62,6 +62,8 @@ mixin(Battle, class {
         }
       } else if (sk.type === "darkvolley") { // ไม้ตายร่างเงา 20 ตัวในความมืด (Illusioner ร่างจริง)
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._darkVolleyStart(f, sk); }
+      } else if (sk.type === "dragonfear") { // Jin-Woo: Dragon's Fear
+        if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._dragonFear(f, sk); }
       } else if (sk.type === "shadowswap") { // Jin-Woo: Shadow Exchange
         if (!c.fired && c.t >= (sk.fireDelay || 0)) { c.fired = true; this._shadowSwap(f, enemy, sk); }
       } else if (sk.type === "shadowwarp") { // หายเข้าไปในความมืดแล้วโผล่ข้างเป้า (ใช้ได้เฉพาะตอนสนามมืด)
@@ -203,6 +205,7 @@ mixin(Battle, class {
       if (s2.type === "arise" && !this._ariseOk(f)) continue; // เรียกได้เฉพาะตอนสู้คนเดียว และยังไม่มีอัศวินเงาอยู่
       if (s2.type === "darkness" && this.darkness) continue; // มืดอยู่แล้ว
       if (s2.type === "darkvolley" && (this.darkness || !this._foes(f).length)) continue; // มืดอยู่แล้ว / ไม่มีศัตรู
+      if (s2.type === "dragonfear" && this._fearTargets(f, s2).filter((g) => !(g.stun > 0.5)).length < (s2.minFoes || 1)) continue; // ศัตรูในระยะน้อยไป/ติดสตั้นอยู่แล้ว
       if (s2.type === "shadowswap" && !this._swapPick(f, enemy, s2)) continue; // ไม่มีเงาที่ใกล้ศัตรูกว่าเรา
       if (s2.type === "shadowwarp" && !s2.free && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปเงาได้เฉพาะในความมืดของตัวเอง (free = วาร์ปได้ตลอด เช่น Enderman)
       if (s2.farRange && this._nearestFoeDist(f) < s2.farRange) continue; // สกิลเข้าหา: ใช้เมื่อศัตรูอยู่ไกลพอ
@@ -248,6 +251,7 @@ mixin(Battle, class {
     if (f.vanishT > 0 && sk.type !== "vanish") this._vanishBreak(f); // โจมตี/ร่ายท่าอื่น = โผล่ตัว
     f.lastSkillName = sk.name || null; // ใช้บอกว่าสกิลไหนปิดเกม (kill cam / คำบรรยาย)
     f.lastSkillAt = this.time;
+    if (f.def.jwLevel && this.wave) this._eliteSync(f, sk);
     f.frame = sk.frame || "idle";
     this._announce(f, sk);
     if (sk.type === "metavision" && f.def.teamwork) this._shareMeta(f, sk);
