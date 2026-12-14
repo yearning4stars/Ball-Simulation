@@ -1571,6 +1571,7 @@ const CHARACTERS = {
         { from: 0, name: "มีดสั้น", pals: ["s"] },
         { from: 18, name: "Kasaka's Venom Fang", pals: ["w"] },
         { from: 40, name: "Kasaka's Venom Fang + Knight Killer", pals: ["w", "r"] },
+        { from: 60, name: "Baruka's Dagger", pals: ["i"] }, // Lv.60: มีดเล่มเดียว รอยฟันฟ้าน้ำแข็ง
         { from: 90, name: "Demon King's Daggers", pals: ["d", "d"] },
         { from: 130, name: "Kamish's Wrath", pals: ["k"], big: true },
       ],
@@ -1582,7 +1583,7 @@ const CHARACTERS = {
     },
     passives: [
       { name: "ไม่ยอมแพ้", desc: "เลือดยิ่งน้อย ยิ่งโดนดาเมจลดและกระเด็นยาก (ลดสูงสุด 35% / 60%)" },
-      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0 มีดสั้น+ฟันธรรมดา / Lv.18 Kasaka's Venom Fang + ฟันรัว + Bloodlust / Lv.30 ล่องหน + Ruler's Authority (Telekinesis จับกดไว้/โยนทิ้ง) / Lv.40 + Knight Killer / Lv.50 Arise (Elite Igris Tank Iron) + Monarch's Domain / Lv.70 Elite Tusk / Lv.90 Demon King's Daggers, Igris ได้ Demon King's Longsword, วาร์ปแทนล่องหน / Lv.99 Elite Beru / Lv.130 Kamish's Wrath / เกิน Lv.150 แสดง ???" },
+      { name: "ผู้เล่นเดียว (เลเวลอัพ)", desc: "เริ่ม Lv.0 ฆ่าศัตรูแล้วเลเวลอัพ: เลือดสูงสุด +3 / ดาเมจ +3% ต่อเลเวล (เกิน Lv.30 โตช้าลง) Lv.0 มีดสั้น+ฟันธรรมดา / Lv.18 Kasaka's Venom Fang + ฟันรัว + Bloodlust / Lv.30 ล่องหน + Ruler's Authority (Telekinesis จับกดไว้/โยนทิ้ง) / Lv.40 + Knight Killer / Lv.50 Arise (Elite Igris Tank Iron) + Monarch's Domain / Lv.60 Baruka's Dagger (มีดเล่มเดียว ฟ้าน้ำแข็ง) / Lv.70 Elite Tusk / Lv.90 Demon King's Daggers, Igris ได้ Demon King's Longsword, วาร์ปแทนล่องหน / Lv.99 Elite Beru / Lv.130 Kamish's Wrath / เกิน Lv.150 แสดง ???" },
     ],
     frames: {
       idle: "assets/characters/jinwoo/idle.png",

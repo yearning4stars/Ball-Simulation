@@ -11,9 +11,10 @@ const JW_PALS = {
   r: { mid: "#ff2a3a", core: "#ffd6d6", glow: "#ff0a22" },
   x: { mid: "#ff3a4a", core: "#ffffff", glow: "#ff1030" },
   d: { mid: "#d0309a", core: "#ffd6f2", glow: "#a0107a" }, // Demon King's Daggers / Longsword (ม่วงแดง)
+  i: { mid: "#5ad0ff", core: "#eafaff", glow: "#22a8ff" }, // Baruka's Dagger (ฟ้าน้ำแข็ง)
   k: { mid: "#ff9a2a", core: "#fff2c0", glow: "#ff5a00" }, // Kamish's Wrath (ส้มทอง เปลวไฟ)
 };
-const JW_PAL_RGB = { s: "170,180,194", w: "230,240,255", r: "255,50,70", x: "255,50,70", d: "208,48,154", k: "255,140,40" }; // สี ring ตามชุดสี
+const JW_PAL_RGB = { s: "170,180,194", w: "230,240,255", r: "255,50,70", x: "255,50,70", d: "208,48,154", i: "90,208,255", k: "255,140,40" }; // สี ring ตามชุดสี
 const jwLvText = (f_or_lv, c) => { const lv = typeof f_or_lv === "number" ? f_or_lv : (f_or_lv.jwLv || 0); return c && lv > c.hideAfter ? "???" : String(lv); }; // เกิน hideAfter (150) แสดง ???
 let jwCur = JW_PAL; // ชุดสีที่ใช้วาดรอยฟันอยู่ตอนนี้
 const jwSplit = (fx) => { const a = String(fx || "").split("@"); return { base: a[0], pal: JW_PALS[a[1]] || JW_PAL, key: a[1] || "" }; };
