@@ -768,6 +768,7 @@ mixin(Battle, class {
       return;
     }
     if (f.totemT > 0) return; // เพิ่งใช้ Totem / เพิ่งถูกชุบ: อมตะช่วงสั้นๆ
+    if (f.def.damageReduce && amount > 0) amount *= 1 - f.def.damageReduce; // พาสซีฟลดดาเมจเลือดทุกชนิด (Knight) ดาเมจจิตใจเข้าทาง _addMind ไม่ผ่านตรงนี้
     if (f.enchantT > 0 && f.enchant && amount > 0) amount *= f.enchant.taken; // มนตร์ Enchanter: โดนดาเมจลด
     // Gentleman's Duel: ระหว่างดวล ดาเมจระยะใกล้ (แทง/ฟัน/พุ่งชน) ที่โดน Florentino ลดลง 50%
     if (melee && f.duel) amount *= 1 - (f.duel.resist || 0);

@@ -257,6 +257,8 @@ const CHARACTERS = {
     radius: 41,
     seek: 1.3,
     shieldStyle: "knight", // วาดโล่เป็นโล่ตราอัศวิน (fx-items.js drawKnightShield)
+    damageReduce: 0.25, // พาสซีฟเกราะเหล็ก: ลดดาเมจเลือดที่โดนทุกชนิด 25% (ดาเมจทางจิตใจ/สติ ไม่ลด)
+    passives: [{ name: "เกราะเหล็ก", desc: "ลดดาเมจที่โดนทุกชนิด 25% (ยกเว้นดาเมจทางจิตใจ)" }],
     frames: {
       idle: "assets/characters/knight/idle.png",
       slash: "assets/characters/knight/slash.png",
@@ -270,7 +272,7 @@ const CHARACTERS = {
         desc: "ฟันเป็นเสี้ยวแสงสั้นๆ ปัดกระสุนทิ้ง",
         style: "knightslash", // เสี้ยวแสงดาบเงิน-ทอง (fx-redmist-warden.js drawKnightSlash)
         icon: "⚔️",
-        cooldown: 2.4,
+        cooldown: 1.2,
         initialCooldown: 0.6,
         frame: "slash", // ท่าฟัน = ภาพ slash.png
         duration: 0.4,
