@@ -663,7 +663,8 @@ function handleEvents(events) {
     } else if (e.type === "evade") {
       floaters.push({ x: e.x, y: e.y - 60, text: "หลบ!", life: 0.7, color: "#9fe8ff", size: 26 });
     } else if (e.type === "block") {
-      floaters.push({ x: e.x, y: e.y - 48, text: "ป้องกัน!", life: 0.7, color: "#c3c9dc", size: 24 });
+      floaters.push({ x: e.x, y: e.y - 48, text: e.reflect ? "สะท้อน!" : "ป้องกัน!", life: 0.7, color: e.reflect ? "#f1eefb" : "#c3c9dc", size: e.reflect ? 28 : 24 });
+      if (e.reflect) { for (let k = 0; k < 7; k++) { const a = e.ang + (Math.random() - 0.5) * 0.5, sp = 200 + Math.random() * 260; particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35, color: k % 2 ? "#f1eefb" : "#e0365a", size: 2.5 + Math.random() * 2 }); } } // ประกายพุ่งตามทิศที่สะท้อน
       if (e.style === "knight") { spawnParticles(e.x, e.y, "#cfcbe6", 12, 260); spawnParticles(e.x, e.y, "#c22a4a", 6, 200); knightFlashes.push({ x: e.x, y: e.y, t: 0 }); if (e.owner) e.owner.shieldHitAt = performance.now(); } // ประกายเหล็ก-แดงเลือดหมู + แสงกางเขนวาบ
     } else if (e.type === "knightPierce") { // แทงโดน: เส้นแทงทะลุ + วงกระแทก
       knightPierces.push({ x: e.x, y: e.y, ang: e.ang, t: 0 });

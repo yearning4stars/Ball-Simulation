@@ -309,13 +309,14 @@ const CHARACTERS = {
       {
         type: "shield",
         name: "ยกโล่อัศวิน",
-        desc: "ยกโล่ตรงหน้า กันกระสุนและลดดาเมจด้านหน้า",
+        desc: "ยกโล่ตรงหน้า ลดดาเมจด้านหน้า 80% และสะท้อนกระสุนกลับไปหาศัตรู",
+        reflect: true, // สะท้อนกระสุนที่โดนโล่ (กลับทิศแล้วเปลี่ยนเจ้าของเป็นผู้ยกโล่) แทนการทำลายทิ้ง
         icon: "🛡️",
         cooldown: 8,
         initialCooldown: 4,
         frame: "guard",
         duration: 2.2,
-        reduce: 0.55,
+        reduce: 0.8,
         arcDeg: 140,
         shieldDist: 36,
         moveMult: 0.6,

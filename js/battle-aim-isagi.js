@@ -173,6 +173,16 @@ mixin(Battle, class {
         let da = Math.abs(Math.atan2(dy, dx) - f.shieldAng);
         if (da > Math.PI) da = Math.PI * 2 - da;
         if (da > f.shieldArc / 2) continue;
+        if (f.shieldReflect && !p.noReflect) { // สะท้อนกลับ: กระจกเงาตามแนวตั้งฉากโล่ แล้วกระสุนเป็นของผู้ยกโล่ (ไปโดนศัตรูเดิม)
+          const nx = Math.cos(f.shieldAng), ny = Math.sin(f.shieldAng), dot = p.dx * nx + p.dy * ny;
+          if (dot < 0) { p.dx -= 2 * dot * nx; p.dy -= 2 * dot * ny; } else { p.dx = nx; p.dy = ny; }
+          const L = Math.hypot(p.dx, p.dy) || 1; p.dx /= L; p.dy /= L;
+          p.owner = f;
+          p.bx = p.x; p.by = p.y; p.reflected = true;
+          p.t = Math.min(p.t, 0.2);
+          this.events.push({ type: "block", x: p.x, y: p.y, style: f.def.shieldStyle || "", owner: f, reflect: true, ang: Math.atan2(p.dy, p.dx) });
+          continue;
+        }
         p.dead = true;
         this.events.push({ type: "block", x: p.x, y: p.y, style: f.def.shieldStyle || "", owner: f });
       }

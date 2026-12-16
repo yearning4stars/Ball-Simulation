@@ -35,6 +35,7 @@ mixin(Battle, class {
         f.shieldT = 0.2;
         f.shieldAng = Math.atan2(enemy.y - f.y, enemy.x - f.x);
         f.shieldReduce = sk.reduce !== undefined ? sk.reduce : 0.55;
+        f.shieldReflect = !!sk.reflect;
         f.shieldArc = ((sk.arcDeg || 150) * Math.PI) / 180;
         f.shieldDist = sk.shieldDist || 34;
         f.dashTimer = Math.max(f.dashTimer, 0.1); f.dashMult = sk.moveMult || 0.55;
