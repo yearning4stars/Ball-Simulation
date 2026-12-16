@@ -19,16 +19,28 @@ function drawShield(f) {
 // สีชุดเดียวกับภาพ Knight: เหล็กม่วงเทา (ขอบสว่าง #f1eefb / #cfcbe6) + ผ้าคลุมแดงเลือดหมู (#e0365a / #b02347 / #6b1730)
 // โล่อัศวินของ Knight: โล่ทรงว่าวสีเทาม่วงเข้ม ขอบเหล็กอ่อน กางเขนเหล็กสว่าง (เหมือนโล่ในภาพ) + ม่านแสงแดงเลือดหมูจางๆ
 function drawKnightShield(f) {
-  const R = f.r + (f.shieldDist || 34) * 0.9, a = Math.min(1, f.shieldT / 0.15), t = performance.now() / 1000;
-  const arc = f.shieldArc || 2.4, h = 52 + f.r * 0.45, w = h * 0.62;
+  const now = performance.now(), t = now / 1000;
+  if (!f._shLast || now - f._shLast > 150) f._shUp = now; // เริ่มยกโล่ใหม่
+  f._shLast = now;
+  const up = Math.min(1, (now - f._shUp) / 220), eo = 1 + 2.2 * Math.pow(up - 1, 3) + 1.2 * Math.pow(up - 1, 2); // เด้งเข้าที่ (easeOutBack)
+  const hit = Math.max(0, 1 - (now - (f.shieldHitAt || 0)) / 220); // สะเทือนตอนรับกระสุน
+  const a = Math.min(1, f.shieldT / 0.15), arc = f.shieldArc || 2.4;
+  const R = f.r + (f.shieldDist || 34) * 0.9 - 9 * hit, h = (52 + f.r * 0.45) * (0.55 + 0.45 * eo), w = h * 0.62;
   ctx.save();
   ctx.translate(f.x, f.y);
   ctx.globalAlpha = a;
-  ctx.strokeStyle = "rgba(176,35,71," + (0.17 + 0.07 * Math.sin(t * 6)).toFixed(2) + ")"; ctx.lineWidth = 16; ctx.lineCap = "round"; // ม่านแสงแดง
-  ctx.beginPath(); ctx.arc(0, 0, R + 6, f.shieldAng - arc / 2, f.shieldAng + arc / 2); ctx.stroke();
+  // ม่านแสงแดงเลือดหมูโค้งหลังโล่ + ระลอกวงตอนรับกระสุน
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(176,35,71," + (0.15 + 0.06 * Math.sin(t * 6) + 0.25 * hit).toFixed(2) + ")"; ctx.lineWidth = 14;
+  ctx.beginPath(); ctx.arc(0, 0, R + 8, f.shieldAng - arc / 2 * up, f.shieldAng + arc / 2 * up); ctx.stroke();
+  if (hit > 0) {
+    ctx.strokeStyle = "rgba(241,238,251," + (0.8 * hit).toFixed(2) + ")"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, R + 10 + (1 - hit) * 26, f.shieldAng - 0.7, f.shieldAng + 0.7); ctx.stroke();
+  }
   ctx.translate(Math.cos(f.shieldAng) * R, Math.sin(f.shieldAng) * R);
-  ctx.rotate(f.shieldAng);
-  ctx.shadowColor = "#b02347"; ctx.shadowBlur = 14;
+  ctx.rotate(f.shieldAng + (1 - up) * -0.9); // หมุนเข้ามาจากข้างลำตัว
+  ctx.scale(1 + 0.1 * hit, 1 + 0.1 * hit);
+  ctx.shadowColor = "#b02347"; ctx.shadowBlur = 14 + 14 * hit;
   ctx.beginPath(); // ทรงว่าว: บนแบน ล่างแหลม (แกน x = หันออกจากตัว)
   ctx.moveTo(-w * 0.5, -h * 0.5); ctx.lineTo(w * 0.35, -h * 0.5); ctx.lineTo(w * 0.62, 0); ctx.lineTo(w * 0.35, h * 0.5); ctx.lineTo(-w * 0.5, h * 0.5);
   ctx.quadraticCurveTo(-w * 0.8, 0, -w * 0.5, -h * 0.5);
@@ -36,9 +48,15 @@ function drawKnightShield(f) {
   const g = ctx.createLinearGradient(-w * 0.5, 0, w * 0.6, 0);
   g.addColorStop(0, "#2c2840"); g.addColorStop(1, "#4b4668");
   ctx.fillStyle = g; ctx.fill();
-  ctx.shadowBlur = 0; ctx.strokeStyle = "#1a1126"; ctx.lineWidth = 7; ctx.lineJoin = "round"; ctx.stroke(); // เส้นขอบดำแบบภาพพิกเซล
-  ctx.strokeStyle = "#b9b5d3"; ctx.lineWidth = 3.5; ctx.stroke(); // ขอบเหล็ก
-  ctx.strokeStyle = "#e6e2f5"; ctx.lineWidth = 4.5; ctx.lineCap = "butt"; // กางเขนเหล็กสว่าง
+  ctx.shadowBlur = 0; ctx.strokeStyle = "#1a1126"; ctx.lineWidth = 7; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.strokeStyle = "#b9b5d3"; ctx.lineWidth = 3.5; ctx.stroke();
+  ctx.save(); ctx.clip(); // เงาแสงเฉียงวิ่งผ่านหน้าโล่เป็นระยะ
+  const sw = ((t * 0.9) % 1.6) - 0.3; ctx.fillStyle = "rgba(241,238,251,0.16)";
+  ctx.beginPath(); ctx.moveTo(-w * 0.6 + sw * w * 1.4, -h * 0.6); ctx.lineTo(-w * 0.6 + sw * w * 1.4 + w * 0.22, -h * 0.6); ctx.lineTo(-w * 0.6 + sw * w * 1.4 - w * 0.18, h * 0.6); ctx.lineTo(-w * 0.6 + sw * w * 1.4 - w * 0.4, h * 0.6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(176,35,71,0.7)"; ctx.fillRect(-w * 0.55, -h * 0.5, w * 1.2, h * 0.09); // แถบแดงเลือดหมูด้านบน
+  if (hit > 0) { ctx.fillStyle = "rgba(241,238,251," + (0.55 * hit).toFixed(2) + ")"; ctx.fillRect(-w, -h, w * 2, h * 2); } // แฟลชขาวตอนรับ
+  ctx.restore();
+  ctx.strokeStyle = "#e6e2f5"; ctx.lineWidth = 4.5; ctx.lineCap = "butt";
   ctx.beginPath(); ctx.moveTo(-w * 0.35, 0); ctx.lineTo(w * 0.42, 0); ctx.moveTo(w * 0.02, -h * 0.34); ctx.lineTo(w * 0.02, h * 0.34); ctx.stroke();
   ctx.fillStyle = "#e0365a"; ctx.beginPath(); ctx.arc(w * 0.02, 0, 4.2, 0, Math.PI * 2); ctx.fill();
   ctx.restore();

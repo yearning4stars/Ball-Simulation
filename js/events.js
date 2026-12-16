@@ -1,6 +1,7 @@
 // events.js — handleEvents + updateEffects
 // (แยกมาจาก main.js เดิม โหลดต่อกันตามลำดับใน index.html ใช้ตัวแปรร่วมกัน)
 
+let rageRings = []; // วงคำรามตอนเริ่มคลั่ง {x,y,r,t}
 let knightPierces = []; // เส้นแทงทะลุตอน Knight แทงโดน {x,y,ang,t}
 let knightFlashes = []; // แสงกางเขนตอนโล่อัศวินรับกระสุน {x,y,t}
 function handleEvents(events) {
@@ -663,11 +664,16 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 60, text: "หลบ!", life: 0.7, color: "#9fe8ff", size: 26 });
     } else if (e.type === "block") {
       floaters.push({ x: e.x, y: e.y - 48, text: "ป้องกัน!", life: 0.7, color: "#c3c9dc", size: 24 });
-      if (e.style === "knight") { spawnParticles(e.x, e.y, "#cfcbe6", 12, 260); spawnParticles(e.x, e.y, "#c22a4a", 6, 200); knightFlashes.push({ x: e.x, y: e.y, t: 0 }); } // ประกายเหล็ก-แดงเลือดหมู + แสงกางเขนวาบ
+      if (e.style === "knight") { spawnParticles(e.x, e.y, "#cfcbe6", 12, 260); spawnParticles(e.x, e.y, "#c22a4a", 6, 200); knightFlashes.push({ x: e.x, y: e.y, t: 0 }); if (e.owner) e.owner.shieldHitAt = performance.now(); } // ประกายเหล็ก-แดงเลือดหมู + แสงกางเขนวาบ
     } else if (e.type === "knightPierce") { // แทงโดน: เส้นแทงทะลุ + วงกระแทก
       knightPierces.push({ x: e.x, y: e.y, ang: e.ang, t: 0 });
       spawnParticles(e.x, e.y, "#f1eefb", 14, 340); spawnParticles(e.x, e.y, "#c22a4a", 12, 300);
       shake = Math.max(shake, 9); sfx.hit();
+    } else if (e.type === "rageStart") { // เริ่มโหมดคลั่ง: วงคำราม + ไฟ + จอสั่น
+      rageRings.push({ x: e.x, y: e.y, r: e.r, t: 0 });
+      spawnParticles(e.x, e.y, "#ff5a2a", 16, 320); spawnParticles(e.x, e.y, "#ffd25a", 8, 240);
+      shake = Math.max(shake, 10);
+      floaters.push({ x: e.x, y: e.y - 60, text: "คลั่ง!", life: 0.9, color: "#ff6a3a", size: 30 });
     } else if (e.type === "thrustLaunch") { // ปล่อยตัว: ประกายระเบิดออกด้านหลัง
       spawnParticles(e.x, e.y, "#cfcbe6", 10, 240); spawnParticles(e.x, e.y, "#c22a4a", 6, 200);
     } else if (e.type === "bleed") {
@@ -912,6 +918,8 @@ function updateEffects(dt) {
   }
 
   // เร่งเวลา: ทิ้งภาพติดตาสีเหลืองตามหลัง Johan
+  for (const q of rageRings) q.t += dt;
+  rageRings = rageRings.filter((q) => q.t < 0.55);
   for (const q of knightPierces) q.t += dt;
   knightPierces = knightPierces.filter((q) => q.t < 0.35);
   for (const q of knightFlashes) q.t += dt;

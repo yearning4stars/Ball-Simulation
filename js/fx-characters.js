@@ -484,6 +484,36 @@ function drawHasteAura(f) {
   ctx.restore();
 }
 
+// โหมดคลั่ง (Barbarian): ออร่าแดงเต้นเป็นจังหวะ + ประกายไฟลอยขึ้น
+function drawRageAura(f) {
+  const t = performance.now() / 1000, pulse = 0.5 + 0.5 * Math.sin(t * 9);
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  const g = ctx.createRadialGradient(0, 0, f.r * 0.7, 0, 0, f.r * 1.7);
+  g.addColorStop(0, "rgba(255,70,30,0)"); g.addColorStop(0.55, "rgba(255,70,30," + (0.28 + 0.14 * pulse).toFixed(2) + ")"); g.addColorStop(1, "rgba(255,70,30,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, f.r * 1.7, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 9; i++) { // ไฟลอยขึ้น
+    const ph = (t * 0.9 + i / 9) % 1, x = Math.sin(i * 12.9 + 1.3) * f.r * 0.95, y = f.r * 0.5 - ph * f.r * 2.1;
+    ctx.globalAlpha = (1 - ph) * 0.9; ctx.fillStyle = i % 3 ? "#ff8a2b" : "#ffd25a";
+    ctx.beginPath(); ctx.arc(x, y, 3.2 * (1 - ph) + 1, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.strokeStyle = "rgba(255,50,20," + (0.5 + 0.3 * pulse).toFixed(2) + ")"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, f.r + 5 + 2 * pulse, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+// วงคำรามแผ่ออกตอนเริ่มคลั่ง (events.js: rageRings)
+function drawRageRings() {
+  if (typeof rageRings === "undefined") return;
+  for (const q of rageRings) {
+    const k = Math.min(1, q.t / 0.55);
+    ctx.save(); ctx.translate(q.x, q.y); ctx.globalAlpha = (1 - k) * 0.9;
+    ctx.strokeStyle = "#ff5a2a"; ctx.lineWidth = 10 * (1 - k) + 2; ctx.beginPath(); ctx.arc(0, 0, q.r + k * 170, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#ffd25a"; ctx.lineWidth = 3 * (1 - k) + 1; ctx.beginPath(); ctx.arc(0, 0, q.r + k * 120, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function drawMindAura(f) {
   const lvl = battle && battle.isDazed(f) ? Math.max(0.5, f.mind / 100) : Math.min(1, f.mind / 100);
   const t = performance.now() / 1000;

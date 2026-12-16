@@ -334,6 +334,7 @@ class Battle {
       if (f.vanishT > 0) f.vanishT = Math.max(0, f.vanishT - dt); // หายตัว
       if (f.ambushT > 0) f.ambushT = Math.max(0, f.ambushT - dt); // ซุ่มโจมตี
       if (f.domainT > 0) f.domainT = Math.max(0, f.domainT - dt); // Monarch's Domain: บัฟทหารเงา
+      if (f.rageT > 0) f.rageT = Math.max(0, f.rageT - dt); // โหมดคลั่ง (Barbarian)
       // เวลาที่ตัวนี้ "รู้สึก": ถูกชะลอ (ts) และ/หรือเร่งเอง (rate)
       // cdt = นาฬิกาของสกิลที่กำลังร่าย (ไม่คูณ rate เพราะ duration ของเร่งเวลาเป็นวินาทีจริง)
       const ts = this._timeScale(f.x, f.y, f);

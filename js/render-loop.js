@@ -23,6 +23,7 @@ function render() {
     if (battle.phantom) drawPhantom(battle);
     drawWaves(battle);
     drawKnightFlashes();
+    drawRageRings();
     drawRunningHamsters(battle);
     drawWardenFx(battle, 1 / 60);
     drawWitherRings(1 / 60);
@@ -88,6 +89,7 @@ function render() {
       if (f.tridentAway > 0 && f.def.tridentShield) drawTridentShield(f);
       if (f.freezeT > 0) drawFreezeAura(f);
       if (f.hasteT > 0) drawHasteAura(f);
+      if (f.rageT > 0) drawRageAura(f);
     });
     gray(false);
     drawShockRings(1 / 60);

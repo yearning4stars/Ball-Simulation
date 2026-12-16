@@ -90,7 +90,7 @@ mixin(Battle, class {
     const px = enemy.x - f.x;
     const py = enemy.y - f.y;
     // ใจร้อน (wp.rage): ยิ่งเลือดน้อย หมุนเร็วขึ้นและฟันซ้ำถี่ขึ้น (สูงสุด 1 + rage เท่า)
-    const rage = 1 + (wp.rage || 0) * (1 - Math.max(0, f.hp) / f.maxHp);
+    const rage = (1 + (wp.rage || 0) * (1 - Math.max(0, f.hp) / f.maxHp)) * (f.rageT > 0 ? f.rageSpin || 1 : 1); // + โหมดคลั่ง (สกิล rage)
 
     // เล็งแม่นขึ้น: ศัตรูเข้ามาในระยะ -> หมุนเร็วขึ้นเพื่อกวาดเข้าหา
     const near = Math.hypot(px, py) <= s1 + enemy.r + (wp.aimRange || 40);

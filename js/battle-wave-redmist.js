@@ -98,7 +98,7 @@ mixin(Battle, class {
 
   // ดาเมจที่ผู้โจมตีทำได้จริง: ความมั่นใจลด (mind สูง) ดาเมจลดสูงสุด 35%
   _out(f, dmg) {
-    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f) * (f.shadowPow || 1) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.ambushT > 0 ? f.ambushMult : 1) * (f.domainT > 0 ? f.domainMult : 1)));
+    return Math.max(1, Math.round((dmg + this._fourBonus(f)) * (1 + 0.12 * (f.chem || 0)) * (1 - 0.35 * (f.mind / 100)) * (f.enchantT > 0 && f.enchant ? f.enchant.dmg : 1) * (f.reinforce ? 1.4 : 1) * this._jwDmgMult(f) * (f.shadowPow || 1) * (f.bloodT > 0 ? f.bloodMult : 1) * (f.ambushT > 0 ? f.ambushMult : 1) * (f.domainT > 0 ? f.domainMult : 1) * (f.rageT > 0 ? f.rageDmg || 1 : 1)));
   }
 
   // Hatsu (def.fourPower): ดาเมจเพิ่มเมื่อมี "4" เกี่ยวข้อง (บวกแบบแบน ก่อนหักสติ)

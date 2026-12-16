@@ -212,6 +212,7 @@ mixin(Battle, class {
       if (s2.type === "shadowwarp" && !s2.free && !(this.darkness && this.darkness.owner === f)) continue; // วาร์ปเงาได้เฉพาะในความมืดของตัวเอง (free = วาร์ปได้ตลอด เช่น Enderman)
       if (s2.farRange && this._nearestFoeDist(f) < s2.farRange) continue; // สกิลเข้าหา: ใช้เมื่อศัตรูอยู่ไกลพอ
       if (s2.type === "enchant" && !this._enchantTargets(f, s2).length) continue; // ไม่มีพวกเดียวกันให้เสริม (หรือเสริมอยู่แล้ว): ใช้ท่าอื่นแทน
+      if (s2.type === "rage" && (f.rageT > 0 || this._nearestFoeDist(f) > (s2.useNear || 520))) continue; // คลั่งอยู่แล้ว / ศัตรูยังไกล
       if (s2.type === "shield" && !(this._incomingThreat(f, s2) || this._nearestFoeDist(f) < (s2.useNear || 220))) continue; // ยกโล่เมื่อมีของพุ่งมา หรือศัตรูเข้าใกล้
       if (s2.type === "mine" && this.mines.filter((m) => m.owner === f).length >= (s2.max || 4)) continue; // วางทุ่นได้ไม่เกิน max อัน
       if (s2.type === "drink" && f.hp > f.maxHp * (s2.useBelow || 0.6)) continue; // เลือดยังพอ: ไม่ดื่มยา
@@ -295,6 +296,9 @@ mixin(Battle, class {
       this.events.push({ type: "erase", x: f.x, y: f.y, dazed: inRange });
     } else if (sk.type === "rewind") {
       this._startRewind(f, sk);
+    } else if (sk.type === "rage") {
+      f.rageT = sk.buffTime || 6; f.rageDmg = sk.dmgMult || 1.3; f.rageSpeed = sk.speedMult || 1.3; f.rageSpin = sk.spinMult || 1.6;
+      this.events.push({ type: "rageStart", x: f.x, y: f.y, r: f.r });
     } else if (sk.type === "timeaccel") {
       // เร่งเวลาตัวเอง: ความเร็วเดินจริงถูกคูณ rate ในลูปหลัก (ดู fdt) ที่นี่แค่ประกาศเริ่ม
       this.events.push({ type: "accel", x: f.x, y: f.y, rate: sk.rate || 2 });
@@ -348,6 +352,12 @@ mixin(Battle, class {
   _knightThrustRun(f, enemy, sk, c, dt) {
     const dx = enemy.x - f.x, dy = enemy.y - f.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
     f.dashTimer = Math.max(f.dashTimer, 0.1);
+    if (c.stab) { // แทงโดนแล้ว: ปักดาบค้าง ไม่เด้ง
+      f.dashMult = 0.02;
+      f.vx = ux * 4; f.vy = uy * 4;
+      f.frame = sk.frame;
+      return;
+    }
     if (c.t < sk.windup) {
       c.winding = true;
       f.dashMult = 0.55;

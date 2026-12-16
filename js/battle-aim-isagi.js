@@ -174,7 +174,7 @@ mixin(Battle, class {
         if (da > Math.PI) da = Math.PI * 2 - da;
         if (da > f.shieldArc / 2) continue;
         p.dead = true;
-        this.events.push({ type: "block", x: p.x, y: p.y, style: f.def.shieldStyle || "" });
+        this.events.push({ type: "block", x: p.x, y: p.y, style: f.def.shieldStyle || "", owner: f });
       }
     }
   }

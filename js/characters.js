@@ -290,6 +290,7 @@ const CHARACTERS = {
         name: "แทงดาบพุ่ง",
         desc: "พุ่งแทงดาบใส่ศัตรู ชนแล้วกระเด็นแรง",
         dashFx: "knight", // ง้างดาบถอยก่อน (windup) แล้วพุ่งแทงทั้งตัวเอียงตามทิศ + เอฟเฟกต์เงิน-แดงตามสีภาพ (fx-items.js drawKnightThrust)
+        stabHold: 0.35, // แทงโดนแล้วปักค้างกี่วินาที (ไม่เด้งออก)
         windup: 0.35, // วินาทีที่ถอยง้างดาบก่อนพุ่ง (ยังไม่มีดาเมจช่วงนี้)
         icon: "🗡️",
         cooldown: 6.5,
@@ -396,17 +397,20 @@ const CHARACTERS = {
         sound: "wave",
       },
       {
-        type: "timeaccel",
-        name: "ตะโกนคลั่ง",
-        desc: "ตะโกนปลุกพลัง วิ่ง ฟัน และสกิลเร็วขึ้นชั่วครู่",
+        type: "rage", // บัฟตัวเอง ไม่ใช่การเร่งเวลา (ไม่เร่งสกิล/คูลดาวน์ ไม่มีภาพติดตา)
+        name: "คำรามคลั่ง",
+        desc: "คำรามเข้าโหมดคลั่ง 6 วิ: วิ่งเร็วขึ้น ขวานหมุนไวขึ้น ดาเมจ +30%",
         icon: "😤",
         cooldown: 14,
         initialCooldown: 6,
         frame: "cry",
-        duration: 3.5,
-        rate: 1.6,
-        homing: 3.0,
-        restAfter: 0.6,
+        duration: 0.7, // ช่วงคำราม
+        buffTime: 6,
+        dmgMult: 1.3,
+        speedMult: 1.3,
+        spinMult: 1.6,
+        useNear: 520, // ใช้เมื่อศัตรูอยู่ในระยะนี้
+        restAfter: 0.1,
       },
     ],
   },
