@@ -164,6 +164,24 @@ function drawIllagerSlash(s, k) {
 }
 
 // ลูกธนู: หางเรืองแสงไล่สี + ปลายเหล็กวาววับ + ประกายหลุดตามทาง (ธนูมืดบอดของ Illusioner เป็นสีน้ำเงินม่วง)
+// ขวานขว้างของ Barbarian: ขวานหมุนติ้วพร้อมรอยลมตามหลัง
+function drawAxeProj(p) {
+  const a = Math.atan2(p.dy, p.dx), spin = performance.now() / 70, r = (p.r || 17) * 1.5;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.strokeStyle = "rgba(255,220,190,0.35)"; ctx.lineWidth = 3; ctx.lineCap = "round"; // รอยลม
+  for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-Math.cos(a) * (14 + k * 10), -Math.sin(a) * (14 + k * 10)); ctx.lineTo(-Math.cos(a) * (30 + k * 12), -Math.sin(a) * (30 + k * 12)); ctx.stroke(); }
+  ctx.rotate(spin);
+  ctx.strokeStyle = "#1b1b2a"; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r * 0.8, 0); ctx.stroke();
+  ctx.strokeStyle = "#8a5a2e"; ctx.lineWidth = 3.8;
+  ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r * 0.8, 0); ctx.stroke();
+  ctx.fillStyle = "#dfe6f2"; ctx.strokeStyle = "#1b1b2a"; ctx.lineWidth = 2; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(r * 0.45, 0); ctx.quadraticCurveTo(r * 0.3, r * 0.95, r * 1.05, r * 0.7); ctx.quadraticCurveTo(r * 1.2, r * 0.1, r * 0.95, -r * 0.2); ctx.lineTo(r * 0.45, -r * 0.1); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
 function drawArrow(p) {
   const a = Math.atan2(p.dy, p.dx), blind = !!p.mindDamage;
   const core = p.blue ? "70,170,255" : blind ? "150,170,255" : "255,170,80";

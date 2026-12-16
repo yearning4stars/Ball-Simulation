@@ -363,6 +363,46 @@ function drawSpikedPlungers(f) {
   }
 }
 
+// ---------- ขวานรบที่หมุนรอบตัว (Barbarian): ด้ามไม้ + หัวขวานโค้งเหล็ก ----------
+function drawAxeWeapon(f) {
+  const wp = f.weapon;
+  const s0 = f.r * (wp.startRatio || 0.5);
+  const reach = f.r + wp.length;
+  const dir = f.weaponDir;
+  const hot = f.weaponCd > (wp.hitCooldown || 0.4) - 0.12;
+  const head = (wp.width || 16) * 1.5; // ความกว้างหัวขวาน
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(f.weaponAng);
+  for (let k = 0; k < 6; k++) { // รอยฟันจางๆ
+    const a0 = -dir * k * 0.1, a1 = -dir * (k + 1) * 0.1;
+    ctx.fillStyle = "rgba(255, 190, 150, " + (0.24 * (1 - k / 6)).toFixed(3) + ")";
+    ctx.beginPath();
+    ctx.arc(0, 0, reach, Math.min(a0, a1), Math.max(a0, a1));
+    ctx.arc(0, 0, f.r + 6, Math.max(a0, a1), Math.min(a0, a1), true);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#1b1b2a"; ctx.lineWidth = 8; ctx.lineCap = "round"; // ด้าม
+  ctx.beginPath(); ctx.moveTo(s0, 0); ctx.lineTo(reach - 6, 0); ctx.stroke();
+  ctx.strokeStyle = "#8a5a2e"; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(s0, 0); ctx.lineTo(reach - 6, 0); ctx.stroke();
+  const hx = reach - 24; // หัวขวานโค้งไปด้านที่หมุนนำ
+  const g = ctx.createLinearGradient(hx, 0, reach + 4, 0);
+  g.addColorStop(0, "#9aa5b8"); g.addColorStop(1, "#eef3fb");
+  ctx.shadowColor = hot ? "#ff5a2b" : "#c9d6ee"; ctx.shadowBlur = hot ? 16 : 4;
+  ctx.fillStyle = g; ctx.strokeStyle = "#1b1b2a"; ctx.lineWidth = 2.2; ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(hx, 0);
+  ctx.lineTo(hx - 4, dir * 5);
+  ctx.quadraticCurveTo(hx - 8, dir * head * 0.95, reach + 2, dir * head * 0.55);
+  ctx.quadraticCurveTo(reach + 12, dir * head * 0.1, reach - 2, -dir * 3);
+  ctx.lineTo(hx + 4, -dir * 4);
+  ctx.closePath();
+  ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+  ctx.restore();
+}
+
 // ---------- ดาบคาตานะที่หมุนรอบตัว (วาดด้วยโค้ด) ----------
 function drawKatana(f) {
   const wp = f.weapon;

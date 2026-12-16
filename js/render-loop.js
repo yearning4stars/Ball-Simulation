@@ -72,7 +72,7 @@ function render() {
       if (f.isEnemy && !f.def.decoy) drawEnemyBar(f);
       ctx.globalAlpha = 1;
       if (f === battle.eraser) ctx.filter = "none";
-      if (f.weapon && !f.disarmed && !(f.tridentAway > 0)) (f.weapon.type === "compass" ? drawCompass(f) : f.weapon.type === "trident" ? drawTrident(f) : f.weapon.type === "plunger" ? drawSpikedPlungers(f) : drawKatana(f));
+      if (f.weapon && !f.disarmed && !(f.tridentAway > 0)) (f.weapon.type === "compass" ? drawCompass(f) : f.weapon.type === "trident" ? drawTrident(f) : f.weapon.type === "plunger" ? drawSpikedPlungers(f) : f.weapon.type === "axe" ? drawAxeWeapon(f) : drawKatana(f));
       if (f.cast && f.cast.sk.type === "timeaccel") drawAccelAura(f);
       if (f.cast && f.cast.sk.type === "squeeze") drawHamster(f);
       if (f.cast && f.cast.sk.type === "metavision") drawMetaAura(f);
@@ -166,6 +166,7 @@ function render() {
       if (p.shape === "witherskull") { drawWitherSkull(p); gray(false); continue; }
       if (p.shape === "soccer") { drawSoccer(p); gray(false); continue; }
       if (p.shape === "dart") { drawDart(p); gray(false); continue; }
+      if (p.shape === "axe") { drawAxeProj(p); gray(false); continue; }
       if (p.shape === "arrow") { drawArrow(p); gray(false); continue; }
       if (p.shape === "potion") { drawPotion(p); gray(false); continue; }
       if (p.shape === "grenade") { drawGrenade(p); gray(false); continue; }

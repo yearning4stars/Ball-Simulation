@@ -25,6 +25,7 @@ let pickerTab = "all";
 // ตัวที่ไม่ตรงหมวดไหนจะไปอยู่หมวด "อื่นๆ" ให้อัตโนมัติ
 const CHAR_CATEGORIES = [
   { id: "general", label: "General", match: ["gunner", "dasher", "shielder", "bomber"] },
+  { id: "medieval", label: "Medieval", match: ["knight", "barbarian"] },
   { id: "aoso", label: "Wheel of Aoso", match: ["funx", "johan", "solar", "hatsu"] }, // รวม FuNx (Prime),
   { id: "projectmoon", label: "Project Moon", match: ["red mist", "redmist", "the red mist"] },
   { id: "alien", label: "Alien Stage", match: ["luka"] },
