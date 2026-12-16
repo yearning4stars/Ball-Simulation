@@ -1,6 +1,7 @@
 // events.js — handleEvents + updateEffects
 // (แยกมาจาก main.js เดิม โหลดต่อกันตามลำดับใน index.html ใช้ตัวแปรร่วมกัน)
 
+let knightFlashes = []; // แสงกางเขนตอนโล่อัศวินรับกระสุน {x,y,t}
 function handleEvents(events) {
   for (const e of events) {
     momentCaption(e);
@@ -661,6 +662,7 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 60, text: "หลบ!", life: 0.7, color: "#9fe8ff", size: 26 });
     } else if (e.type === "block") {
       floaters.push({ x: e.x, y: e.y - 48, text: "ป้องกัน!", life: 0.7, color: "#c3c9dc", size: 24 });
+      if (e.style === "knight") { spawnParticles(e.x, e.y, "#ffd86b", 12, 260); spawnParticles(e.x, e.y, "#ffffff", 6, 160); knightFlashes.push({ x: e.x, y: e.y, t: 0 }); } // ประกายทอง + แสงกางเขนวาบ
     } else if (e.type === "bleed") {
       if (e.kind === "wither") {
         spawnParticles(e.x, e.y, "#f4f6fb", 10, 160);
@@ -903,6 +905,8 @@ function updateEffects(dt) {
   }
 
   // เร่งเวลา: ทิ้งภาพติดตาสีเหลืองตามหลัง Johan
+  for (const q of knightFlashes) q.t += dt;
+  knightFlashes = knightFlashes.filter((q) => q.t < 0.3);
   for (const g of ghosts) g.life -= dt;
   ghosts = ghosts.filter((g) => g.life > 0);
   // เอฟเฟกต์ Isagi: วงคลื่น/เส้นความเร็ว, รอยบอลที่ถูกเตะ, ความมืดฟ้ารอบสนามตอน Meta Vision
@@ -963,6 +967,10 @@ function updateEffects(dt) {
       if (f.hp > 0 && f.def.fxStyle) { // Red Mist: ภาพติดตาแดงตอนพุ่ง + ประกายไฟลอยขึ้นตอน E.G.O.
         if (f.cast && f.cast.sk.type === "dash" && ghostAcc >= 0.035) ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.3, tint: "red" });
         if (f.ego && Math.random() < 0.5) particles.push({ x: f.x + (Math.random() - 0.5) * f.r * 1.6, y: f.y + f.r * 0.5, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 80, life: 0.5 + Math.random() * 0.3, color: Math.random() < 0.3 ? "#ffffff" : "#ff2a40", size: 3 + Math.random() * 3 });
+      }
+      if (f.hp > 0 && f.cast && f.cast.sk.dashFx === "knight" && f.dashTimer > 0 && ghostAcc >= 0.035) { // แทงดาบพุ่ง: ภาพติดตาทอง + ประกายตามหลัง
+        ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.26, tint: "gold" });
+        particles.push({ x: f.x, y: f.y, vx: -f.vx * 0.1 + (Math.random() - 0.5) * 40, vy: -f.vy * 0.1 + (Math.random() - 0.5) * 40, life: 0.35, color: Math.random() < 0.4 ? "#ffffff" : "#ffd86b", size: 2.5 + Math.random() * 2.5 });
       }
       if (f.hp > 0 && f.cast && f.cast.sk.zigzag && ghostAcc >= 0.035) { // Lightning Rush: ภาพติดตาสีฟ้า + สายฟ้าล้อมตัว
         ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, form: f.form, life: 0.3, tint: "blue" });

@@ -22,6 +22,7 @@ function render() {
     const gray = (on) => { ctx.filter = on ? "grayscale(0.85) brightness(0.85)" : "none"; };
     if (battle.phantom) drawPhantom(battle);
     drawWaves(battle);
+    drawKnightFlashes();
     drawRunningHamsters(battle);
     drawWardenFx(battle, 1 / 60);
     drawWitherRings(1 / 60);
@@ -54,7 +55,8 @@ function render() {
       if (battle.layout && battle.layout.colors && f.idx >= 0 && battle.layout.colors[f.idx]) drawTeamMark(f, battle.layout.colors[f.idx], f.idx + 1);
       if (f.def.fxStyle) drawRmAura(f);
       if (f.def.decoy) ctx.globalAlpha = 0.42 + 0.18 * Math.sin(performance.now() / 140 + f.x); // ภาพลวงตา: โปร่งแสงกะพริบ
-      if (f.shieldT > 0) drawShield(f); // โล่ของ Shielder
+      if (f.shieldT > 0) (f.def.shieldStyle === "knight" ? drawKnightShield(f) : drawShield(f)); // โล่ของ Shielder / Knight
+      if (f.hp > 0 && f.cast && f.cast.sk.dashFx === "knight" && f.dashTimer > 0) drawKnightThrust(f); // ลำดาบตอนแทงพุ่ง
       if (f.def.bannerAura && f.hp > 0) drawBannerAura(f); // วงธงกัปตัน
       else if (f.bannerT > 0) drawBannerMark(f); // อยู่ในวงธง: ตีเร็วขึ้น
       if (f.enchantT > 0) drawEnchantAura(f); // ถูก Enchanter เสริมมนตร์: ออร่าม่วงใต้เท้า

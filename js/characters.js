@@ -247,7 +247,7 @@ const CHARACTERS = {
     ],
   },
 
-  // Knight (Medieval): อัศวินเกราะเหล็ก ฟันกวาดระยะสั้น + พุ่งชาร์จด้วยหอก + ยกโล่ป้องกัน
+  // Knight (Medieval): อัศวินเกราะเหล็ก ฟันกวาดระยะสั้น + พุ่งแทงด้วยดาบ + ยกโล่ป้องกัน (เอฟเฟกต์ของตัวเอง: style "knightslash", shieldStyle "knight", dashFx "knight")
   // ใส่ PNG ที่ assets/characters/knight/ (idle.png, slash.png, charge.png, guard.png) ภาพชุดนี้เป็นภาพชั่วคราว เปลี่ยนทับได้เลย
   knight: {
     name: "Knight",
@@ -256,6 +256,7 @@ const CHARACTERS = {
     speed: 168,
     radius: 41,
     seek: 1.3,
+    shieldStyle: "knight", // วาดโล่เป็นโล่ตราอัศวิน (fx-items.js drawKnightShield)
     frames: {
       idle: "assets/characters/knight/idle.png",
       slash: "assets/characters/knight/slash.png",
@@ -266,11 +267,12 @@ const CHARACTERS = {
       {
         type: "shockwave",
         name: "ฟันกวาด",
-        desc: "ฟันเป็นเสี้ยววงกลมสั้นๆ ปัดกระสุนทิ้ง",
+        desc: "ฟันเป็นเสี้ยวแสงสั้นๆ ปัดกระสุนทิ้ง",
+        style: "knightslash", // เสี้ยวแสงดาบเงิน-ทอง (fx-redmist-warden.js drawKnightSlash)
         icon: "⚔️",
         cooldown: 2.4,
         initialCooldown: 0.6,
-        frame: "slash",
+        frame: "charge",
         duration: 0.4,
         fireDelay: 0.15,
         damage: 10,
@@ -285,12 +287,13 @@ const CHARACTERS = {
       },
       {
         type: "dash",
-        name: "ชาร์จหอก",
-        desc: "ควบพุ่งใส่ศัตรู ชนแล้วกระเด็นแรง",
-        icon: "🐎",
+        name: "แทงดาบพุ่ง",
+        desc: "พุ่งแทงดาบใส่ศัตรู ชนแล้วกระเด็นแรง",
+        dashFx: "knight", // ลำดาบเรืองแสงนำหน้า + ภาพติดตาทอง (fx-items.js drawKnightThrust)
+        icon: "🗡️",
         cooldown: 6.5,
         initialCooldown: 2.5,
-        frame: "charge",
+        frame: "slash",
         duration: 0.8,
         speedMult: 3.6,
         homing: 3.0,
@@ -299,7 +302,7 @@ const CHARACTERS = {
       },
       {
         type: "shield",
-        name: "ยกโล่",
+        name: "ยกโล่อัศวิน",
         desc: "ยกโล่ตรงหน้า กันกระสุนและลดดาเมจด้านหน้า",
         icon: "🛡️",
         cooldown: 8,

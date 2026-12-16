@@ -16,6 +16,72 @@ function drawShield(f) {
   ctx.restore();
 }
 
+// โล่อัศวินของ Knight: โล่ทรงว่าวสีน้ำเงินเข้ม ขอบเหล็ก กางเขนทอง ลอยหน้าตัวหันตามศัตรู + ออร่าแสงศักดิ์สิทธิ์จางๆ
+function drawKnightShield(f) {
+  const R = f.r + (f.shieldDist || 34) * 0.9, a = Math.min(1, f.shieldT / 0.15), t = performance.now() / 1000;
+  const arc = f.shieldArc || 2.4, h = 52 + f.r * 0.45, w = h * 0.62;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.globalAlpha = a;
+  ctx.strokeStyle = "rgba(255,216,107," + (0.16 + 0.07 * Math.sin(t * 6)).toFixed(2) + ")"; ctx.lineWidth = 16; ctx.lineCap = "round"; // ม่านแสงทอง
+  ctx.beginPath(); ctx.arc(0, 0, R + 6, f.shieldAng - arc / 2, f.shieldAng + arc / 2); ctx.stroke();
+  ctx.translate(Math.cos(f.shieldAng) * R, Math.sin(f.shieldAng) * R);
+  ctx.rotate(f.shieldAng);
+  ctx.shadowColor = "#ffd86b"; ctx.shadowBlur = 14;
+  ctx.beginPath(); // ทรงว่าว: บนแบน ล่างแหลม (แกน x = หันออกจากตัว)
+  ctx.moveTo(-w * 0.5, -h * 0.5); ctx.lineTo(w * 0.35, -h * 0.5); ctx.lineTo(w * 0.62, 0); ctx.lineTo(w * 0.35, h * 0.5); ctx.lineTo(-w * 0.5, h * 0.5);
+  ctx.quadraticCurveTo(-w * 0.8, 0, -w * 0.5, -h * 0.5);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(-w * 0.5, 0, w * 0.6, 0);
+  g.addColorStop(0, "#2d3d78"); g.addColorStop(1, "#4a63b4");
+  ctx.fillStyle = g; ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = "#cfd6e6"; ctx.lineWidth = 4; ctx.lineJoin = "round"; ctx.stroke(); // ขอบเหล็ก
+  ctx.strokeStyle = "#ffd86b"; ctx.lineWidth = 4.5; ctx.lineCap = "butt"; // กางเขนทอง
+  ctx.beginPath(); ctx.moveTo(-w * 0.35, 0); ctx.lineTo(w * 0.42, 0); ctx.moveTo(w * 0.02, -h * 0.34); ctx.lineTo(w * 0.02, h * 0.34); ctx.stroke();
+  ctx.fillStyle = "#fff6cf"; ctx.beginPath(); ctx.arc(w * 0.02, 0, 4.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// ลำดาบตอน Knight แทงพุ่ง: ดาบเรืองแสงชี้ไปทางที่พุ่ง + เส้นความเร็วเงิน-ทองตามหลัง
+function drawKnightThrust(f) {
+  const sp = Math.hypot(f.vx, f.vy) || 1, ux = f.vx / sp, uy = f.vy / sp, a = Math.atan2(uy, ux);
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(a);
+  ctx.lineCap = "round";
+  for (let k = 0; k < 4; k++) { // เส้นความเร็วด้านหลัง
+    const off = (k - 1.5) * f.r * 0.4, len = 50 + ((k * 37 + performance.now() / 12) % 50);
+    ctx.strokeStyle = k % 2 ? "rgba(255,216,107,0.5)" : "rgba(235,240,255,0.55)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-f.r - 6, off); ctx.lineTo(-f.r - 6 - len, off); ctx.stroke();
+  }
+  const x0 = f.r * 0.6, x1 = f.r + 92; // ตัวดาบ
+  ctx.shadowColor = "#ffd86b"; ctx.shadowBlur = 22;
+  ctx.fillStyle = "rgba(255,216,107,0.35)";
+  ctx.beginPath(); ctx.moveTo(x0, -9); ctx.lineTo(x1 - 12, -6); ctx.lineTo(x1 + 18, 0); ctx.lineTo(x1 - 12, 6); ctx.lineTo(x0, 9); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 8;
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, "#b8c2d8"); g.addColorStop(1, "#ffffff");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(x0, -4); ctx.lineTo(x1 - 10, -3); ctx.lineTo(x1 + 12, 0); ctx.lineTo(x1 - 10, 3); ctx.lineTo(x0, 4); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = "#ffd86b"; ctx.fillRect(x0 - 2, -11, 6, 22); // ที่กั้นมือทอง
+  ctx.restore();
+}
+
+// แสงกางเขนวาบตอนโล่ Knight รับกระสุน (events.js: knightFlashes)
+function drawKnightFlashes() {
+  if (typeof knightFlashes === "undefined" || !knightFlashes.length) return;
+  for (const q of knightFlashes) {
+    const k = Math.min(1, q.t / 0.3);
+    ctx.save();
+    ctx.translate(q.x, q.y);
+    ctx.globalAlpha = 1 - k;
+    ctx.fillStyle = "#fff3c4"; ctx.shadowColor = "#ffd86b"; ctx.shadowBlur = 16;
+    const L = 12 + k * 26, W = 3.5 * (1 - k) + 1;
+    ctx.fillRect(-L, -W / 2, L * 2, W); ctx.fillRect(-W / 2, -L, W, L * 2);
+    ctx.restore();
+  }
+}
+
 // ลูกระเบิดของ Bomber: ลอยเป็นวิถีโค้ง มีเงาบนพื้น วงเตือนจุดตก ฟิวส์เป็นประกาย
 function drawGrenade(p) {
   let lift = 0;
