@@ -272,7 +272,7 @@ const CHARACTERS = {
         icon: "⚔️",
         cooldown: 2.4,
         initialCooldown: 0.6,
-        frame: "charge",
+        frame: "slash", // ท่าฟัน = ภาพ slash.png
         duration: 0.4,
         fireDelay: 0.15,
         damage: 10,
@@ -295,7 +295,9 @@ const CHARACTERS = {
         icon: "🗡️",
         cooldown: 6.5,
         initialCooldown: 2.5,
-        frame: "slash",
+        frame: "charge", // ท่าพุ่งแทง = ภาพ charge.png
+        hitFrame: "slash", // แทงโดนแล้วเปลี่ยนเป็นท่าฟัน
+        thrustTilt: 0.05, // มุมที่หักออกตอนเอียงภาพตามทิศพุ่ง (ภาพ charge ตัวพุ่งตรง ไม่ต้องหักมาก)
         duration: 1.05, // รวมช่วงง้างดาบ 0.35 วินาที
         speedMult: 4.0,
         homing: 3.0,

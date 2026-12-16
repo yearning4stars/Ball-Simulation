@@ -355,7 +355,7 @@ mixin(Battle, class {
     if (c.stab) { // แทงโดนแล้ว: ปักดาบค้าง ไม่เด้ง
       f.dashMult = 0.02;
       f.vx = ux * 4; f.vy = uy * 4;
-      f.frame = sk.frame;
+      f.frame = sk.hitFrame || sk.frame;
       return;
     }
     if (c.t < sk.windup) {

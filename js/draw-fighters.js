@@ -210,8 +210,8 @@ function shadowCustom(key) {
 function knightThrustRot(f) {
   if (f.thrustRot !== undefined) return f.thrustRot; // ภาพติดตาเก็บมุมไว้เอง
   const c = f.cast;
-  if (!c || !c.sk || c.sk.dashFx !== "knight" || c.winding || !(f.dashTimer > 0)) return null;
-  return Math.max(-1.1, Math.min(1.1, Math.atan2(f.vy, Math.abs(f.vx) + 1e-6) - 0.3));
+  if (!c || !c.sk || c.sk.dashFx !== "knight" || c.winding || c.stab || !(f.dashTimer > 0)) return null; // แทงโดนแล้ว (stab) = ท่าฟันตั้งตรง ไม่เอียง
+  return Math.max(-1.1, Math.min(1.1, Math.atan2(f.vy, Math.abs(f.vx) + 1e-6) - (c.sk.thrustTilt !== undefined ? c.sk.thrustTilt : 0.3)));
 }
 
 function drawFighter(f, key) {

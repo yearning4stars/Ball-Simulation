@@ -448,6 +448,7 @@ mixin(Battle, class {
     if (attacker.def.fxStyle) this.events.push({ type: "impact", x: attacker.x + nx * attacker.r, y: attacker.y + ny * attacker.r, ang: Math.atan2(ny, nx), power: dsk.damage * mult, fx: "dash", owner: attacker });
     if (dsk.dashFx === "knight") { // แทงปักค้างไว้: ไม่เด้งออกจากศัตรู (ยกเลิกแรงเด้งจากการชน) ยืนนิ่งท่าแทงสั้นๆ แล้วค่อยจบท่า
       c.stab = true;
+      if (dsk.hitFrame) attacker.frame = dsk.hitFrame; // แทงโดนแล้วเปลี่ยนเป็นท่าฟัน
       c.t = dsk.duration - (dsk.stabHold || 0.35); // ปักค้างเต็มเวลา stabHold เสมอ
       attacker.vx = 0; attacker.vy = 0;
     }
