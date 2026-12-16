@@ -206,6 +206,14 @@ function shadowCustom(key) {
   return e.ok ? e.img : null;
 }
 
+// มุมเอียงของภาพ Knight ตอนแทงดาบพุ่ง (ภาพต้นฉบับหันขวา ปลายดาบเอียงลงราว 0.3 เรเดียน เลยหักออก) ไม่ใช่ท่านี้ = null
+function knightThrustRot(f) {
+  if (f.thrustRot !== undefined) return f.thrustRot; // ภาพติดตาเก็บมุมไว้เอง
+  const c = f.cast;
+  if (!c || !c.sk || c.sk.dashFx !== "knight" || c.winding || !(f.dashTimer > 0)) return null;
+  return Math.max(-1.1, Math.min(1.1, Math.atan2(f.vy, Math.abs(f.vx) + 1e-6) - 0.3));
+}
+
 function drawFighter(f, key) {
   const size = f.r * 2.6 * (f.fuse > 0 ? 1 + 0.3 * f.fuse : 1); // Creeper ติดฟิวส์: ตัวบวมขึ้น
   const orig = images[key] && (images[key][poseFrame(f, key)] || images[key].idle);
@@ -226,8 +234,10 @@ function drawFighter(f, key) {
 
   // เอียงตามทิศเคลื่อนที่นิดหน่อยให้ดูมีชีวิต
   const aimSk = f.cast && f.cast.sk && f.cast.sk.aimSprite && f.aimA !== undefined && skinKind(f.skin || skinForKey(key)) !== "ball" ? f.cast.sk.aimSprite : null;
-  if (!aimSk) ctx.rotate(Math.max(-0.25, Math.min(0.25, (f.vy / 800) * f.facing)));
+  const kth = knightThrustRot(f); // Knight ตอนพุ่งแทง: เอียงทั้งตัวให้ปลายดาบชี้ไปทางที่พุ่ง
+  if (!aimSk && kth === null) ctx.rotate(Math.max(-0.25, Math.min(0.25, (f.vy / 800) * f.facing)));
   ctx.scale(f.facing, 1);
+  if (kth !== null) ctx.rotate(kth);
   if (aimSk) { // ยกปืนเล็ง: หมุนภาพรอบมือจับปืนให้ลำกล้องชี้ไปทางเดียวกับกระสุน
     ctx.translate(aimSk.px * f.r, aimSk.py * f.r);
     ctx.rotate(f.aimA);
@@ -645,8 +655,8 @@ function drawGhosts() {
   for (const g of ghosts) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, g.life / 0.3)) * 0.35;
-    ctx.filter = g.tint === "violet" ? "brightness(0.32) sepia(1) hue-rotate(225deg) saturate(6)" : g.tint === "blue" ? "sepia(1) hue-rotate(160deg) saturate(5) brightness(1.2)" : g.tint === "red" ? "sepia(1) hue-rotate(310deg) saturate(8) brightness(0.95)" : "sepia(1) saturate(4) brightness(1.1)";
-    drawFighter({ x: g.x, y: g.y, r: g.r, vy: g.vy, facing: g.facing, frame: g.frame, form: g.form, hitFlash: 0, def: CHARACTERS[g.key] }, g.key);
+    ctx.filter = g.tint === "violet" ? "brightness(0.32) sepia(1) hue-rotate(225deg) saturate(6)" : g.tint === "blue" ? "sepia(1) hue-rotate(160deg) saturate(5) brightness(1.2)" : g.tint === "crimson" ? "sepia(1) hue-rotate(318deg) saturate(5) brightness(0.9)" : g.tint === "red" ? "sepia(1) hue-rotate(310deg) saturate(8) brightness(0.95)" : "sepia(1) saturate(4) brightness(1.1)";
+    drawFighter({ x: g.x, y: g.y, r: g.r, vy: g.vy, facing: g.facing, frame: g.frame, form: g.form, hitFlash: 0, thrustRot: g.rot, def: CHARACTERS[g.key] }, g.key);
     ctx.restore();
   }
   ctx.filter = "none";

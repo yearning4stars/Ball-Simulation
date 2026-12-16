@@ -289,16 +289,17 @@ const CHARACTERS = {
         type: "dash",
         name: "แทงดาบพุ่ง",
         desc: "พุ่งแทงดาบใส่ศัตรู ชนแล้วกระเด็นแรง",
-        dashFx: "knight", // ลำดาบเรืองแสงนำหน้า + ภาพติดตาทอง (fx-items.js drawKnightThrust)
+        dashFx: "knight", // ง้างดาบถอยก่อน (windup) แล้วพุ่งแทงทั้งตัวเอียงตามทิศ + เอฟเฟกต์เงิน-แดงตามสีภาพ (fx-items.js drawKnightThrust)
+        windup: 0.35, // วินาทีที่ถอยง้างดาบก่อนพุ่ง (ยังไม่มีดาเมจช่วงนี้)
         icon: "🗡️",
         cooldown: 6.5,
         initialCooldown: 2.5,
         frame: "slash",
-        duration: 0.8,
-        speedMult: 3.6,
+        duration: 1.05, // รวมช่วงง้างดาบ 0.35 วินาที
+        speedMult: 4.0,
         homing: 3.0,
-        damage: 17,
-        knockback: 620,
+        damage: 19,
+        knockback: 640,
       },
       {
         type: "shield",

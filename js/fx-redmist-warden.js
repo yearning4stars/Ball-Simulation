@@ -450,7 +450,7 @@ function drawWardenFx(b, dt) {
   sonicBlasts = sonicBlasts.filter((s) => s.t < 0.45);
 }
 
-// ---------- Knight ฟันกวาด: เสี้ยวแสงดาบเงิน-ทอง 3 ชั้นไล่กัน + ประกายที่ปลาย ----------
+// ---------- Knight ฟันกวาด: เสี้ยวแสงดาบสีเหล็ก ขอบแดงเลือดหมู (สีเดียวกับภาพ) 3 ชั้นไล่กัน + ประกายที่ปลาย ----------
 function drawKnightSlash(w) {
   const fade = Math.max(0, 1 - w.r / w.maxR), cx = Math.cos(w.ang), cy = Math.sin(w.ang);
   for (let k = 0; k < 3; k++) {
@@ -458,20 +458,20 @@ function drawKnightSlash(w) {
     if (r < 14) continue;
     const h = w.halfArc * (1 - k * 0.12), a0 = w.ang - h, a1 = w.ang + h;
     const p0x = w.x + Math.cos(a0) * r, p0y = w.y + Math.sin(a0) * r, p1x = w.x + Math.cos(a1) * r, p1y = w.y + Math.sin(a1) * r;
-    const c = r * (0.9 - k * 0.03); // ยิ่งใกล้ 1 ยิ่งบาง
+    const c = r * (0.9 - k * 0.03);
     ctx.save();
     ctx.globalAlpha = Math.min(1, fade * 1.5) * (1 - k * 0.32);
-    ctx.shadowColor = "#ffd86b"; ctx.shadowBlur = 18;
+    ctx.shadowColor = "#b02347"; ctx.shadowBlur = 18;
     const g = ctx.createLinearGradient(w.x + cx * r * 0.6, w.y + cy * r * 0.6, w.x + cx * r, w.y + cy * r);
-    g.addColorStop(0, "rgba(255,216,107,0.55)"); g.addColorStop(1, "#ffffff");
+    g.addColorStop(0, "rgba(142,138,168,0.5)"); g.addColorStop(0.7, "#cfcbe6"); g.addColorStop(1, "#f1eefb");
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(p0x, p0y);
     ctx.arc(w.x, w.y, r, a0, a1);
     ctx.quadraticCurveTo(w.x + cx * c, w.y + cy * c, p0x, p0y);
     ctx.closePath(); ctx.fill();
-    ctx.shadowBlur = 0; ctx.strokeStyle = k === 0 ? "#ffe9a8" : "rgba(255,216,107,0.7)"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.arc(w.x, w.y, r, a0, a1); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = k === 0 ? "#e0365a" : "rgba(176,35,71,0.8)"; ctx.lineWidth = 3; ctx.lineCap = "round"; // ขอบนอกสีแดงเลือดหมู
+    ctx.beginPath(); ctx.arc(w.x, w.y, r + 2, a0, a1); ctx.stroke();
     if (k === 0) { // ประกายสี่แฉกที่ปลายเสี้ยวทั้งสองด้าน
       for (const [sx, sy] of [[p0x, p0y], [p1x, p1y]]) {
         ctx.fillStyle = "#ffffff";

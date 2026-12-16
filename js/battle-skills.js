@@ -141,6 +141,8 @@ mixin(Battle, class {
         this._metaVision(f, enemy, sk, c, dt); // มองเห็นอนาคต: หลบกระสุน/คลื่น/การพุ่งของศัตรู
       } else if (sk.type === "dash" && sk.zigzag) {
         this._zigzagRun(f, enemy, sk, c, dt); // พุ่งไปๆ มาๆ ทะลุศัตรู (Lightning Rush)
+      } else if (sk.type === "dash" && sk.windup) {
+        this._knightThrustRun(f, enemy, sk, c, dt); // ง้างดาบถอยหลัง -> พุ่งแทงทั้งตัว (Knight)
       } else if (sk.type === "dash" && sk.homing && !sk.away) {
         this._steer(f, enemy, sk.homing * dt); // เลี้ยวเข้าหาศัตรูเล็กน้อยระหว่างพุ่ง
       } else if (sk.type === "timeerase") {
@@ -273,7 +275,8 @@ mixin(Battle, class {
       const sp = f.def.speed * sk.speedMult;
       f.vx = (dx / len) * sp;
       f.vy = (dy / len) * sp;
-      this.events.push({ type: "dash", x: f.x, y: f.y });
+      if (sk.windup) { if (f.cast) f.cast.winding = true; f.dashMult = 0.6; } // ช่วงง้างดาบ: ยังไม่พุ่ง
+      else this.events.push({ type: "dash", x: f.x, y: f.y });
     } else if (sk.type === "timeerase") {
       // ตัดเวลา: ตัวเองเร็วขึ้นและพุ่งหาศัตรู ศัตรูถูกแช่แข็งตลอด sk.duration วินาที
       f.dashTimer = sk.duration;
@@ -339,6 +342,29 @@ mixin(Battle, class {
         }
       }
     }
+  }
+
+  // ---------- แทงดาบพุ่ง (Knight): ถอยหลังง้างดาบ windup วินาที (ชาร์จแสงที่ปลายดาบ ยังไม่มีดาเมจ) แล้วพุ่งแทงด้วยความเร็ว speedMult เท่า ----------
+  _knightThrustRun(f, enemy, sk, c, dt) {
+    const dx = enemy.x - f.x, dy = enemy.y - f.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    f.dashTimer = Math.max(f.dashTimer, 0.1);
+    if (c.t < sk.windup) {
+      c.winding = true;
+      f.dashMult = 0.55;
+      f.vx = -ux * f.def.speed * 0.55; f.vy = -uy * f.def.speed * 0.55; // ถอยหลังเบาๆ
+      f.frame = "idle";
+      return;
+    }
+    if (c.winding) { // ปล่อยตัว
+      c.winding = false;
+      f.dashMult = sk.speedMult;
+      const sp = f.def.speed * sk.speedMult;
+      f.vx = ux * sp; f.vy = uy * sp;
+      f.frame = sk.frame;
+      this.events.push({ type: "dash", x: f.x, y: f.y });
+      this.events.push({ type: "thrustLaunch", x: f.x, y: f.y, ang: Math.atan2(uy, ux) });
+    }
+    this._steer(f, enemy, (sk.homing || 3) * dt);
   }
 
   // ---------- Lightning Rush (dash + zigzag): วิ่งวนรอบศัตรูเร็วๆ -> พุ่งทะลุตัวศัตรู (ตีเร็ว) -> พุ่งต่อให้เลยแล้วถอยสร้างระยะ -> วนซ้ำ z.strikes ครั้ง ----------

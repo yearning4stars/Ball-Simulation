@@ -1,6 +1,7 @@
 // events.js — handleEvents + updateEffects
 // (แยกมาจาก main.js เดิม โหลดต่อกันตามลำดับใน index.html ใช้ตัวแปรร่วมกัน)
 
+let knightPierces = []; // เส้นแทงทะลุตอน Knight แทงโดน {x,y,ang,t}
 let knightFlashes = []; // แสงกางเขนตอนโล่อัศวินรับกระสุน {x,y,t}
 function handleEvents(events) {
   for (const e of events) {
@@ -24,7 +25,7 @@ function handleEvents(events) {
       spawnParticles(e.x, e.y, "#ffffff", 8, 220);
       sfx.deflect();
     } else if (e.type === "wave") {
-      spawnParticles(e.x, e.y, e.style === "witherburst" ? "#ffffff" : e.style ? "#2de0d0" : "#ffffff", 14, 260);
+      spawnParticles(e.x, e.y, e.style === "witherburst" ? "#ffffff" : e.style === "knightslash" ? "#cfcbe6" : e.style ? "#2de0d0" : "#ffffff", 14, 260);
       shake = Math.max(shake, e.style === "roar" || e.style === "witherburst" ? 9 : 5);
       if (e.style === "roar" || e.style === "witherburst") screenFlash = Math.max(screenFlash, 0.12);
       if (e.sound === "singerWave") sfx.singerWave();
@@ -662,7 +663,13 @@ function handleEvents(events) {
       floaters.push({ x: e.x, y: e.y - 60, text: "หลบ!", life: 0.7, color: "#9fe8ff", size: 26 });
     } else if (e.type === "block") {
       floaters.push({ x: e.x, y: e.y - 48, text: "ป้องกัน!", life: 0.7, color: "#c3c9dc", size: 24 });
-      if (e.style === "knight") { spawnParticles(e.x, e.y, "#ffd86b", 12, 260); spawnParticles(e.x, e.y, "#ffffff", 6, 160); knightFlashes.push({ x: e.x, y: e.y, t: 0 }); } // ประกายทอง + แสงกางเขนวาบ
+      if (e.style === "knight") { spawnParticles(e.x, e.y, "#cfcbe6", 12, 260); spawnParticles(e.x, e.y, "#c22a4a", 6, 200); knightFlashes.push({ x: e.x, y: e.y, t: 0 }); } // ประกายเหล็ก-แดงเลือดหมู + แสงกางเขนวาบ
+    } else if (e.type === "knightPierce") { // แทงโดน: เส้นแทงทะลุ + วงกระแทก
+      knightPierces.push({ x: e.x, y: e.y, ang: e.ang, t: 0 });
+      spawnParticles(e.x, e.y, "#f1eefb", 14, 340); spawnParticles(e.x, e.y, "#c22a4a", 12, 300);
+      shake = Math.max(shake, 9); sfx.hit();
+    } else if (e.type === "thrustLaunch") { // ปล่อยตัว: ประกายระเบิดออกด้านหลัง
+      spawnParticles(e.x, e.y, "#cfcbe6", 10, 240); spawnParticles(e.x, e.y, "#c22a4a", 6, 200);
     } else if (e.type === "bleed") {
       if (e.kind === "wither") {
         spawnParticles(e.x, e.y, "#f4f6fb", 10, 160);
@@ -905,6 +912,8 @@ function updateEffects(dt) {
   }
 
   // เร่งเวลา: ทิ้งภาพติดตาสีเหลืองตามหลัง Johan
+  for (const q of knightPierces) q.t += dt;
+  knightPierces = knightPierces.filter((q) => q.t < 0.35);
   for (const q of knightFlashes) q.t += dt;
   knightFlashes = knightFlashes.filter((q) => q.t < 0.3);
   for (const g of ghosts) g.life -= dt;
@@ -969,8 +978,10 @@ function updateEffects(dt) {
         if (f.ego && Math.random() < 0.5) particles.push({ x: f.x + (Math.random() - 0.5) * f.r * 1.6, y: f.y + f.r * 0.5, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 80, life: 0.5 + Math.random() * 0.3, color: Math.random() < 0.3 ? "#ffffff" : "#ff2a40", size: 3 + Math.random() * 3 });
       }
       if (f.hp > 0 && f.cast && f.cast.sk.dashFx === "knight" && f.dashTimer > 0 && ghostAcc >= 0.035) { // แทงดาบพุ่ง: ภาพติดตาทอง + ประกายตามหลัง
-        ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.26, tint: "gold" });
-        particles.push({ x: f.x, y: f.y, vx: -f.vx * 0.1 + (Math.random() - 0.5) * 40, vy: -f.vy * 0.1 + (Math.random() - 0.5) * 40, life: 0.35, color: Math.random() < 0.4 ? "#ffffff" : "#ffd86b", size: 2.5 + Math.random() * 2.5 });
+        if (!f.cast.winding) { // เฉพาะตอนพุ่งจริง (ไม่ใช่ตอนง้างดาบ)
+          ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.26, tint: "crimson", rot: knightThrustRot(f) });
+          particles.push({ x: f.x, y: f.y, vx: -f.vx * 0.1 + (Math.random() - 0.5) * 40, vy: -f.vy * 0.1 + (Math.random() - 0.5) * 40, life: 0.35, color: Math.random() < 0.4 ? "#e4e1f4" : "#b02347", size: 2.5 + Math.random() * 2.5 });
+        }
       }
       if (f.hp > 0 && f.cast && f.cast.sk.zigzag && ghostAcc >= 0.035) { // Lightning Rush: ภาพติดตาสีฟ้า + สายฟ้าล้อมตัว
         ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, form: f.form, life: 0.3, tint: "blue" });

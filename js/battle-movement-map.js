@@ -433,7 +433,7 @@ mixin(Battle, class {
   // สกิลพุ่ง: ชนศัตรูครั้งแรกในการพุ่งแต่ละครั้งเท่านั้นที่เป็นดาเมจ
   _dashHit(attacker, target, nx, ny) {
     const c = attacker.cast;
-    if (!c || c.sk.type !== "dash" || c.hit) return;
+    if (!c || c.sk.type !== "dash" || c.hit || c.winding) return; // ช่วงง้างดาบ (winding) ยังไม่นับว่าแทง
     c.hit = true;
     const dsk = c.sk;
     // ตัวคูณดาเมจพิเศษ (Onrush): เป้าเลือดต่ำกว่า lowHpBelow = x lowHpMult, ฆ่าได้ครั้งก่อน = x killMult (chainMult)
@@ -446,6 +446,7 @@ mixin(Battle, class {
     if (dsk.breakGuard) this._breakGuard(target, dsk); // ทำลายการ์ดก่อนคิดดาเมจ จะได้ไม่ถูกลดดาเมจ
     this._damage(target, this._out(attacker, dsk.damage * mult), attacker.x + nx * attacker.r, attacker.y + ny * attacker.r, true);
     if (attacker.def.fxStyle) this.events.push({ type: "impact", x: attacker.x + nx * attacker.r, y: attacker.y + ny * attacker.r, ang: Math.atan2(ny, nx), power: dsk.damage * mult, fx: "dash", owner: attacker });
+    if (dsk.dashFx === "knight") this.events.push({ type: "knightPierce", x: attacker.x + nx * attacker.r, y: attacker.y + ny * attacker.r, ang: Math.atan2(ny, nx) });
     if (target.hp <= 0) this._noteKill(attacker);
     if (dsk.killChain && target.hp <= 0) {
       // ฆ่าได้: ครั้งต่อไปดาเมจ x killMult แล้วพุ่งใส่ตัวต่อไปทันที (ไม่รอคูลดาวน์) ทำซ้ำได้ไม่จำกัด
