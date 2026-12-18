@@ -489,6 +489,7 @@ function drawWaves(b) {
     if (w.style === "roar") { drawRoarRing(w); continue; }
     if (w.style === "witherburst") { drawWitherBurst(w); continue; }
     if (w.style === "knightslash") { drawKnightSlash(w); continue; }
+    if (w.style === "beruroar") { drawBeruRoar(w); continue; }
     const fade = Math.max(0, 1 - w.r / w.maxR);
     for (let k = 0; k < 4; k++) {
       const rr = w.r - k * 24;

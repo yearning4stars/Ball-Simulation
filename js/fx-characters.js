@@ -589,7 +589,9 @@ function drawSlashFx(dt) {
     ctx.save();
     ctx.translate(o.x, o.y); // รอยฟันตามตัวคนฟัน
     ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.35) / 0.65);
-    if (s.jw) {
+    if (s.ib) {
+      drawIbSlash(s, k); // Igris / Beru: รอยฟันของตัวเอง (fx-igris-beru.js)
+    } else if (s.jw) {
       drawJwSlash(s, k);
     } else if (s.ill) {
       drawIllagerSlash(s, k);

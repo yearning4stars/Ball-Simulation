@@ -1,6 +1,8 @@
 // events.js — handleEvents + updateEffects
 // (แยกมาจาก main.js เดิม โหลดต่อกันตามลำดับใน index.html ใช้ตัวแปรร่วมกัน)
 
+// สีภาพติดตาและประกายตอนพุ่ง แยกตามตัวละคร (sk.dashFx)
+const DASHFX_COL = { knight: { tint: "crimson", c: ["#e4e1f4", "#b02347"] }, igris: { tint: "crimson", c: ["#ffd8d0", "#c4162a"] }, beru: { tint: "violet", c: ["#e8b0ff", "#8a2ab0"] } };
 let rageRings = []; // วงคำรามตอนเริ่มคลั่ง {x,y,r,t}
 let knightPierces = []; // เส้นแทงทะลุตอน Knight แทงโดน {x,y,ang,t}
 let knightFlashes = []; // แสงกางเขนตอนโล่อัศวินรับกระสุน {x,y,t}
@@ -27,8 +29,8 @@ function handleEvents(events) {
       sfx.deflect();
     } else if (e.type === "wave") {
       spawnParticles(e.x, e.y, e.style === "witherburst" ? "#ffffff" : e.style === "knightslash" ? "#cfcbe6" : e.style ? "#2de0d0" : "#ffffff", 14, 260);
-      shake = Math.max(shake, e.style === "roar" || e.style === "witherburst" ? 9 : 5);
-      if (e.style === "roar" || e.style === "witherburst") screenFlash = Math.max(screenFlash, 0.12);
+      shake = Math.max(shake, e.style === "roar" || e.style === "witherburst" || e.style === "beruroar" ? 9 : 5);
+      if (e.style === "roar" || e.style === "witherburst" || e.style === "beruroar") screenFlash = Math.max(screenFlash, 0.12);
       if (e.sound === "singerWave") sfx.singerWave();
       else sfx.wave();
     } else if (e.type === "hear") {
@@ -649,8 +651,12 @@ function handleEvents(events) {
           illDust(tx, ty + 6, 9, 170);
         }
       }
-      slashFxList.push({ jw: /^jw_/.test(e.fx || ""), n: e.n || 0, ill, heavy: ilHeavy, x: e.x, y: e.y, ang: e.ang, arc: e.arc, reach: e.reach, color: e.color, owner: e.owner, img: key && fxImages[key] ? fxImages[key][e.fx] || null : null, t: 0, rm, fx: e.fx, life: rm ? (e.fx === "split" ? 0.6 : e.fx === "vertical" ? 0.55 : e.fx === "counter" ? 0.3 : 0.38) : 0.28 });
+      slashFxList.push({ ib: /^(ig|be)_/.test(e.fx || ""), jw: /^jw_/.test(e.fx || ""), n: e.n || 0, ill, heavy: ilHeavy, x: e.x, y: e.y, ang: e.ang, arc: e.arc, reach: e.reach, color: e.color, owner: e.owner, img: key && fxImages[key] ? fxImages[key][e.fx] || null : null, t: 0, rm, fx: e.fx, life: rm ? (e.fx === "split" ? 0.6 : e.fx === "vertical" ? 0.55 : e.fx === "counter" ? 0.3 : 0.38) : 0.28 });
       if (rm) rmSlashSparks(e);
+      if (/^(ig|be)_/.test(e.fx || "")) { // ประกายตรงปลายรอยฟัน: Igris = ถ่านไฟแดง/ขาว, Beru = ม่วง/ชมพู
+        const tx = e.x + Math.cos(e.ang) * e.reach * 0.85, ty = e.y + Math.sin(e.ang) * e.reach * 0.85, ig = /^ig_/.test(e.fx);
+        spawnParticles(tx, ty, ig ? "#ff3a3a" : "#c070ff", 8, 280); spawnParticles(tx, ty, ig ? "#ffe6dc" : "#ffd6f4", 4, 200);
+      }
       shake = Math.max(shake, e.arc >= 360 ? 10 : 6);
       sfx.slash();
     } else if (e.type === "ego") {
@@ -665,6 +671,7 @@ function handleEvents(events) {
     } else if (e.type === "block") {
       floaters.push({ x: e.x, y: e.y - 48, text: e.reflect ? "สะท้อน!" : "ป้องกัน!", life: 0.7, color: e.reflect ? "#f1eefb" : "#c3c9dc", size: e.reflect ? 28 : 24 });
       if (e.reflect) { for (let k = 0; k < 7; k++) { const a = e.ang + (Math.random() - 0.5) * 0.5, sp = 200 + Math.random() * 260; particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35, color: k % 2 ? "#f1eefb" : "#e0365a", size: 2.5 + Math.random() * 2 }); } } // ประกายพุ่งตามทิศที่สะท้อน
+      if (e.style === "igris") { spawnParticles(e.x, e.y, "#ff3a3a", 12, 280); spawnParticles(e.x, e.y, "#ffe6dc", 6, 180); if (e.owner) e.owner.shieldHitAt = performance.now(); }
       if (e.style === "knight") { spawnParticles(e.x, e.y, "#cfcbe6", 12, 260); spawnParticles(e.x, e.y, "#c22a4a", 6, 200); knightFlashes.push({ x: e.x, y: e.y, t: 0 }); if (e.owner) e.owner.shieldHitAt = performance.now(); } // ประกายเหล็ก-แดงเลือดหมู + แสงกางเขนวาบ
     } else if (e.type === "knightPierce") { // แทงโดน: เส้นแทงทะลุ + วงกระแทก
       knightPierces.push({ x: e.x, y: e.y, ang: e.ang, t: 0 });
@@ -986,10 +993,10 @@ function updateEffects(dt) {
         if (f.cast && f.cast.sk.type === "dash" && ghostAcc >= 0.035) ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.3, tint: "red" });
         if (f.ego && Math.random() < 0.5) particles.push({ x: f.x + (Math.random() - 0.5) * f.r * 1.6, y: f.y + f.r * 0.5, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 80, life: 0.5 + Math.random() * 0.3, color: Math.random() < 0.3 ? "#ffffff" : "#ff2a40", size: 3 + Math.random() * 3 });
       }
-      if (f.hp > 0 && f.cast && f.cast.sk.dashFx === "knight" && f.dashTimer > 0 && ghostAcc >= 0.035) { // แทงดาบพุ่ง: ภาพติดตาทอง + ประกายตามหลัง
+      if (f.hp > 0 && f.cast && DASHFX_COL[f.cast.sk.dashFx] && f.dashTimer > 0 && ghostAcc >= 0.035) { // แทงดาบพุ่ง: ภาพติดตาทอง + ประกายตามหลัง
         if (!f.cast.winding) { // เฉพาะตอนพุ่งจริง (ไม่ใช่ตอนง้างดาบ)
-          ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.26, tint: "crimson", rot: knightThrustRot(f) });
-          particles.push({ x: f.x, y: f.y, vx: -f.vx * 0.1 + (Math.random() - 0.5) * 40, vy: -f.vy * 0.1 + (Math.random() - 0.5) * 40, life: 0.35, color: Math.random() < 0.4 ? "#e4e1f4" : "#b02347", size: 2.5 + Math.random() * 2.5 });
+          ghosts.push({ key: charKey(f.def), x: f.x, y: f.y, r: f.r, vy: f.vy, facing: f.facing, frame: f.frame, life: 0.26, tint: DASHFX_COL[f.cast.sk.dashFx].tint, rot: knightThrustRot(f) });
+          particles.push({ x: f.x, y: f.y, vx: -f.vx * 0.1 + (Math.random() - 0.5) * 40, vy: -f.vy * 0.1 + (Math.random() - 0.5) * 40, life: 0.35, color: Math.random() < 0.4 ? DASHFX_COL[f.cast.sk.dashFx].c[0] : DASHFX_COL[f.cast.sk.dashFx].c[1], size: 2.5 + Math.random() * 2.5 });
         }
       }
       if (f.hp > 0 && f.cast && f.cast.sk.zigzag && ghostAcc >= 0.035) { // Lightning Rush: ภาพติดตาสีฟ้า + สายฟ้าล้อมตัว
