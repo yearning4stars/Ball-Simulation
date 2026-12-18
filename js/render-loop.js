@@ -65,6 +65,7 @@ function render() {
       if (f.reinforce) drawReinforceMark(f); // กองเสริมของกัปตัน: วงแดงทองใต้เท้า
       if (f.def.book) drawEnchanterBook(f); // สมุดเวทของ Enchanter (ลอยข้างตัว / ฟาดตอนโดนประชิด)
       if (isJwFx(f)) drawJwAura(f); // ออร่าเงาของ Jin-Woo อยู่หลังตัว
+      if (typeof drawIbAura === "function") drawIbAura(f); // ออร่า Igris (เปลวเลือด) / Beru (หมอกม่วงดำ) อยู่หลังตัว
       if (f.vanishT > 0 && isJwFx(f)) ctx.globalAlpha = 0.2 + 0.08 * Math.sin(performance.now() / 90); // หายตัว: จางเกือบมองไม่เห็น
       if (f.shadowSoldier) drawShadowMark(f); // ทหารเงา: วงม่วงใต้เท้า (ตัวภาพย้อมม่วงใน draw-fighters.js shadowImg)
       drawFighter(f, keyOf(f.def));
